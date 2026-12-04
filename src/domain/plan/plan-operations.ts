@@ -1,0 +1,187 @@
+import { type Dimensions, dimensions } from '../shared/dimensions'
+import { InvalidStateError, NotFoundError, ValidationError } from '../shared/errors'
+import type { Vec2 } from '../shared/vec2'
+import type { Furniture, Opening, Plan, ScanReference, Wall } from './plan'
+import { wallLength } from './plan-geometry'
+
+/**
+ * Pure plan edits. Every function returns a new Plan and never mutates its input,
+ * which is what makes undo/redo in the editor reliable.
+ */
+
+export const emptyPlan = (): Plan => ({ walls: [], openings: [], furniture: [], scan: null })
+
+const positive = (v: number) => Number.isFinite(v) && v > 0
+const nonNegative = (v: number) => Number.isFinite(v) && v >= 0
+
+function findWall(plan: Plan, id: string): Wall {
+  const wall = plan.walls.find(w => w.id === id)
+  if (!wall) throw new NotFoundError(`Wall ${id} not found`)
+  return wall
+}
+
+function findFurniture(plan: Plan, id: string): Furniture {
+  const item = plan.furniture.find(f => f.id === id)
+  if (!item) throw new NotFoundError(`Furniture ${id} not found`)
+  return item
+}
+
+function assertUniqueId(plan: Plan, id: string) {
+  const ids = [...plan.walls, ...plan.openings, ...plan.furniture].map(e => e.id)
+  if (ids.includes(id)) throw new ValidationError(`Id ${id} is already used in this plan`)
+}
+
+function validateWall(wall: Wall) {
+  if (!positive(wall.thickness) || !positive(wall.height)) {
+    throw new ValidationError(`Wall ${wall.id} needs positive thickness and height`)
+  }
+  if (wallLength(wall) === 0) throw new ValidationError(`Wall ${wall.id} has zero length`)
+}
+
+function validateOpening(plan: Plan, opening: Opening) {
+  const wall = findWall(plan, opening.wallId)
+  if (!positive(opening.width) || !positive(opening.height) || !nonNegative(opening.offset) || !nonNegative(opening.sill)) {
+    throw new ValidationError(`Opening ${opening.id} has invalid size or position`)
+  }
+  if (opening.offset + opening.width > wallLength(wall)) {
+    throw new ValidationError(`Opening ${opening.id} extends past the end of wall ${wall.id}`)
+  }
+  if (opening.sill + opening.height > wall.height) {
+    throw new ValidationError(`Opening ${opening.id} is taller than wall ${wall.id}`)
+  }
+  if ((opening.kind === 'door') !== (opening.swing !== undefined)) {
+    throw new ValidationError(`Opening ${opening.id}: doors need a swing, other openings must not have one`)
+  }
+  const clash = plan.openings.find(
+    o =>
+      o.id !== opening.id &&
+      o.wallId === opening.wallId &&
+      o.offset < opening.offset + opening.width &&
+      opening.offset < o.offset + o.width,
+  )
+  if (clash) throw new ValidationError(`Opening ${opening.id} overlaps opening ${clash.id}`)
+}
+
+function assertUnlocked(item: Furniture) {
+  if (item.locked) throw new InvalidStateError(`Furniture ${item.id} is locked`)
+}
+
+function replaceFurniture(plan: Plan, id: string, change: (f: Furniture) => Furniture): Plan {
+  const item = findFurniture(plan, id)
+  return { ...plan, furniture: plan.furniture.map(f => (f.id === id ? change(item) : f)) }
+}
+
+// ── Walls ──────────────────────────────────────────────────────────────
+
+export function addWall(plan: Plan, wall: Wall): Plan {
+  assertUniqueId(plan, wall.id)
+  validateWall(wall)
+  return { ...plan, walls: [...plan.walls, wall] }
+}
+
+export function updateWall(plan: Plan, wall: Wall): Plan {
+  findWall(plan, wall.id)
+  validateWall(wall)
+  const next = { ...plan, walls: plan.walls.map(w => (w.id === wall.id ? wall : w)) }
+  next.openings.filter(o => o.wallId === wall.id).forEach(o => validateOpening(next, o))
+  return next
+}
+
+/** Removes a wall together with its doors and windows. */
+export function removeWall(plan: Plan, wallId: string): Plan {
+  findWall(plan, wallId)
+  return {
+    ...plan,
+    walls: plan.walls.filter(w => w.id !== wallId),
+    openings: plan.openings.filter(o => o.wallId !== wallId),
+  }
+}
+
+// ── Openings ───────────────────────────────────────────────────────────
+
+export function addOpening(plan: Plan, opening: Opening): Plan {
+  assertUniqueId(plan, opening.id)
+  validateOpening(plan, opening)
+  return { ...plan, openings: [...plan.openings, opening] }
+}
+
+export function updateOpening(plan: Plan, opening: Opening): Plan {
+  if (!plan.openings.some(o => o.id === opening.id)) throw new NotFoundError(`Opening ${opening.id} not found`)
+  validateOpening(plan, opening)
+  return { ...plan, openings: plan.openings.map(o => (o.id === opening.id ? opening : o)) }
+}
+
+export function removeOpening(plan: Plan, openingId: string): Plan {
+  if (!plan.openings.some(o => o.id === openingId)) throw new NotFoundError(`Opening ${openingId} not found`)
+  return { ...plan, openings: plan.openings.filter(o => o.id !== openingId) }
+}
+
+// ── Furniture ──────────────────────────────────────────────────────────
+
+export function addFurniture(plan: Plan, item: Furniture): Plan {
+  assertUniqueId(plan, item.id)
+  dimensions(item.dims.w, item.dims.d, item.dims.h)
+  if (!nonNegative(item.elevation)) throw new ValidationError(`Furniture ${item.id} has a negative elevation`)
+  return { ...plan, furniture: [...plan.furniture, item] }
+}
+
+export function moveFurniture(plan: Plan, id: string, position: Vec2): Plan {
+  return replaceFurniture(plan, id, f => {
+    assertUnlocked(f)
+    return { ...f, position }
+  })
+}
+
+export function rotateFurniture(plan: Plan, id: string, rotationDeg: number): Plan {
+  return replaceFurniture(plan, id, f => {
+    assertUnlocked(f)
+    return { ...f, rotationDeg: ((rotationDeg % 360) + 360) % 360 }
+  })
+}
+
+export function resizeFurniture(plan: Plan, id: string, dims: Dimensions): Plan {
+  return replaceFurniture(plan, id, f => {
+    assertUnlocked(f)
+    return { ...f, dims: dimensions(dims.w, dims.d, dims.h) }
+  })
+}
+
+export function setFurnitureElevation(plan: Plan, id: string, elevation: number): Plan {
+  if (!nonNegative(elevation)) throw new ValidationError('Elevation cannot be negative')
+  return replaceFurniture(plan, id, f => {
+    assertUnlocked(f)
+    return { ...f, elevation }
+  })
+}
+
+export function setFurnitureLocked(plan: Plan, id: string, locked: boolean): Plan {
+  return replaceFurniture(plan, id, f => ({ ...f, locked }))
+}
+
+/** Swaps a true-size placeholder for its finished 3D model. */
+export function attachModel(plan: Plan, id: string, modelUrl: string): Plan {
+  return replaceFurniture(plan, id, f => ({ ...f, modelUrl }))
+}
+
+export function removeFurniture(plan: Plan, id: string): Plan {
+  findFurniture(plan, id)
+  return { ...plan, furniture: plan.furniture.filter(f => f.id !== id) }
+}
+
+// ── Scan reference ─────────────────────────────────────────────────────
+
+export function setScanReference(plan: Plan, scan: ScanReference): Plan {
+  if (!positive(scan.unitsPerCm)) throw new ValidationError('Scan scale must be positive')
+  return { ...plan, scan }
+}
+
+// ── Whole-plan validation (used when a plan arrives from outside, e.g. on save) ──
+
+export function assertValidPlan(plan: Plan): Plan {
+  let rebuilt = emptyPlan()
+  for (const w of plan.walls) rebuilt = addWall(rebuilt, w)
+  for (const o of plan.openings) rebuilt = addOpening(rebuilt, o)
+  for (const f of plan.furniture) rebuilt = addFurniture(rebuilt, f)
+  if (plan.scan) rebuilt = setScanReference(rebuilt, plan.scan)
+  return rebuilt
+}

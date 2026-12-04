@@ -1,0 +1,61 @@
+import type { Dimensions } from '../shared/dimensions'
+import type { Vec2 } from '../shared/vec2'
+
+/** A straight wall along its centreline from `a` to `b`. All values in cm. */
+export type Wall = Readonly<{
+  id: string
+  a: Vec2
+  b: Vec2
+  thickness: number
+  height: number
+}>
+
+/**
+ * Which way a door swings. `side: 'in'` is the left-hand side when walking from wall.a to wall.b;
+ * `hinge` is the opening's end nearest wall.a ('start') or wall.b ('end').
+ */
+export type DoorSwing = Readonly<{ side: 'in' | 'out'; hinge: 'start' | 'end' }>
+
+export type Opening = Readonly<{
+  id: string
+  wallId: string
+  kind: 'door' | 'window' | 'opening'
+  /** Distance from wall.a to the opening's near edge, along the wall. */
+  offset: number
+  width: number
+  height: number
+  /** Height of the opening's bottom edge above the floor (0 for doors). */
+  sill: number
+  /** Required for doors, absent otherwise. */
+  swing?: DoorSwing
+}>
+
+export type Furniture = Readonly<{
+  id: string
+  name: string
+  /** True size. The 3D model is scaled to exactly these dimensions. */
+  dims: Dimensions
+  /** Centre of the footprint on the plan. */
+  position: Vec2
+  /** Rotation around the vertical axis, degrees, counter-clockwise. */
+  rotationDeg: number
+  /** Height of the item's base above the floor (shelves, wall-mounted TVs). */
+  elevation: number
+  locked: boolean
+  /** Null while the item is a true-size placeholder waiting for its Hi3D model. */
+  modelUrl: string | null
+  generationJobId: string | null
+  sourceImageUrl: string | null
+  priceRM: number | null
+  sellerUrl: string | null
+}>
+
+/** Imported room scan used as a tracing reference in the workspace. */
+export type ScanReference = Readonly<{ url: string; unitsPerCm: number }>
+
+export type Plan = Readonly<{
+  walls: readonly Wall[]
+  openings: readonly Opening[]
+  furniture: readonly Furniture[]
+  scan: ScanReference | null
+}>

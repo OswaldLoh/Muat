@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Muat
 
-## Getting Started
+Furniture fit-planning app: build or scan your room, turn furniture photos into true-size 3D
+models with Hi3D, and check that everything fits before you buy.
 
-First, run the development server:
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local   # fill in Supabase, Hi3D and LLM keys
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Create the database tables and storage buckets by running `supabase/migrations/0001_init.sql`
+in the Supabase SQL editor.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Script | What it does |
+|---|---|
+| `npm run dev` | Dev server on http://localhost:3000 |
+| `npm test` | Domain and use-case tests (Vitest) |
+| `npm run lint` | ESLint, including the layer-boundary rules |
+| `npm run typecheck` | TypeScript |
+| `npm run build` | Production build |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Architecture (clean architecture)
 
-## Learn More
+Dependencies point inwards only; `npm run lint` fails if a layer imports the wrong way.
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+├─ domain/          Pure TypeScript rules. Imports nothing from other layers.
+│  ├─ shared/       Vec2, Dimensions (cm), domain errors
+│  ├─ geometry/     Polygon maths, walk-mode collision
+│  ├─ plan/         Wall, Opening, Furniture, Plan + pure plan operations
+│  ├─ fit-check/    Overlap, wall, door-swing, doorway and walkway rules
+│  ├─ generation/   Hi3D generation job lifecycle
+│  └─ project/      Project entity
+├─ application/     Use cases + ports (interfaces for everything external)
+├─ infrastructure/  Adapters: Supabase, Hi3D, vision LLM, glTF-Transform; container.ts wires them
+├─ presentation/    UI and HTTP helpers (request schemas, error → status mapping)
+└─ app/             Next.js routing only; API route handlers call use cases from the container
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Conventions:
+- Units are **centimetres** everywhere in the domain. Convert to three.js metres only in the scene.
+- Plan operations are pure and return a new `Plan` (needed for undo/redo in the editor).
+- Live editor actions (drag, rotate, fit check, walk collision) call domain functions directly
+  from the client store. Anything that talks to an external service goes through a use case.
+- Errors fail fast: the domain throws `ValidationError`, `NotFoundError` or `InvalidStateError`,
+  which API routes map to 400, 404 and 409.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## API
 
-## Deploy on Vercel
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/projects` | Create a project `{ name }` |
+| GET | `/api/projects/:id` | Load a project |
+| PUT | `/api/projects/:id` | Save `{ name, plan }` (validated by the domain) |
+| POST | `/api/projects/:id/share` | Get a read-only share token |
+| GET | `/api/shared/:token` | Read-only shared room |
+| POST | `/api/uploads` | Upload an image (multipart `file`) → `{ url }` |
+| POST | `/api/listings/extract` | Read name, price, W × D × H from an image `{ imageUrl }` |
+| POST | `/api/generations` | Start Hi3D generation `{ projectId, imageUrls }` |
+| GET | `/api/generations/:id` | Poll a job until `ready` (with `modelUrl`, `nativeSize`) or `failed` |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Not wired yet
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/infrastructure/hi3d/hi3d-asset-generator.ts`: waiting on Hi3D API access and docs.
+- `src/infrastructure/llm/vision-listing-extractor.ts`: choose the LLM provider.
+
+Both throw a clear error until implemented; nothing else needs to change when they are.
