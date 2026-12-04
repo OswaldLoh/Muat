@@ -83,14 +83,19 @@ const sellerNames = ["Jati Muar Living", "Rumah Rotan Co.", "Seri Perabot", "Tea
 export function LogoCloud() {
   return (
     <section className="logos ruled">
-      <div className="shell">
+      <div className="logos__label-wrap">
         <p className="section-label">Trusted by furniture sellers from Muar to Penang</p>
-        <div className="logos__grid">
-          {sellerNames.map((name, i) => (
-            <span key={name} className={`logo-type logo-type--${i}`}>
-              {name}
-            </span>
-          ))}
+      </div>
+      <div className="logos__ticker">
+        <div className="logos__track">
+          {/* duplicated twice for a seamless loop */}
+          {[0, 1].map((pass) =>
+            sellerNames.map((name, i) => (
+              <span key={`${pass}-${name}`} className={`logo-type logo-type--${i}`} aria-hidden={pass === 1 ? "true" : undefined}>
+                {name}
+              </span>
+            ))
+          )}
         </div>
       </div>
     </section>
