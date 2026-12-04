@@ -1,0 +1,590 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import type { Plan } from "@/domain/plan/plan";
+import { roomInterior } from "@/domain/plan/rooms";
+import { formatDimensions } from "@/domain/shared/dimensions";
+import { DEMO_USER } from "../auth/demo-user";
+import { Icon } from "../ui/icon";
+import { AppLogo, Status } from "../ui/primitives";
+import { api, ApiError, type ServiceStatusDto } from "./api";
+import { useAutosave, useEditorShortcuts, useGenerationPoller, useServiceStatus } from "./hooks";
+import { AddFurnitureFlow } from "./panels/add-furniture-flow";
+import { FitPanel } from "./panels/fit-panel";
+import { floorArea, Inspector } from "./panels/inspector";
+import { ShareDialog } from "./panels/share-dialog";
+import { WalkOverlay } from "./panels/walk-overlay";
+import { viewEvents } from "./scene/view-events";
+import { editorStore, useEditor, useFit, useHistory, usePlan, type Tool, type ViewMode } from "./store";
+
+// WebGL only runs in the browser.
+const PlanCanvas = dynamic(() => import("./scene/plan-canvas").then((m) => m.PlanCanvas), {
+  ssr: false,
+  loading: () => <div className="canvas-loading">Loading 3D view…</div>,
+});
+
+const LOCK_ID = "walk-lock";
+
+type Mode = "edit" | "shared";
+
+function roomStats(plan: Plan) {
+  const area = floorArea(plan);
+  const ceiling = plan.walls.length ? Math.max(...plan.walls.map((w) => w.height)) : 0;
+  return { area, ceiling };
+}
+
+/** Editable room editor for /planner/[id]. */
+export function EditorWorkspace({ projectId, openAdd = false }: { projectId: string; openAdd?: boolean }) {
+  const [state, setState] = useState<"loading" | "ready" | { error: string; notFound: boolean }>("loading");
+  useEffect(() => {
+    let live = true;
+    api
+      .getProject(projectId)
+      .then((p) => {
+        if (!live) return;
+        editorStore.getState().load({ projectId: p.id, kind: p.kind ?? "room", name: p.name, plan: p.plan, readOnly: false });
+        setState("ready");
+      })
+      .catch((e) => live && setState({ error: e instanceof ApiError ? e.message : "Couldn't open this room", notFound: e instanceof ApiError && e.status === 404 }));
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+
+  if (state === "loading") return <WorkspaceMessage title="Opening your room…" />;
+  if (state !== "ready") {
+    return (
+      <WorkspaceMessage title={state.notFound ? "We couldn't find this room" : "Something went wrong"} text={state.error}>
+        <Link className="app-button app-button--primary" href="/app">
+          Back to my rooms <Icon name="arrow" size={16} />
+        </Link>
+      </WorkspaceMessage>
+    );
+  }
+  return <EditorShell mode="edit" openAdd={openAdd} />;
+}
+
+/** Read-only viewer for /shared/[token], e.g. a seller opening a buyer's link. */
+export function SharedRoomViewer({ token }: { token: string }) {
+  const [state, setState] = useState<"loading" | "ready" | { error: string }>("loading");
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    api
+      .getShared(token)
+      .then((p) => {
+        if (!live) return;
+        editorStore.getState().load({ projectId: null, name: p.name, plan: p.plan, readOnly: true });
+        setUpdatedAt(p.updatedAt);
+        setState("ready");
+      })
+      .catch((e) => live && setState({ error: e instanceof ApiError ? e.message : "Couldn't open this room" }));
+    return () => {
+      live = false;
+    };
+  }, [token]);
+
+  if (state === "loading") return <WorkspaceMessage title="Opening shared room…" />;
+  if (state !== "ready") {
+    return (
+      <WorkspaceMessage title="This link doesn't work" text={`${state.error}. Ask the buyer to share the room again.`}>
+        <Link className="app-button app-button--primary" href="/">
+          About Muat <Icon name="arrow" size={16} />
+        </Link>
+      </WorkspaceMessage>
+    );
+  }
+  return <EditorShell mode="shared" updatedAt={updatedAt} />;
+}
+
+function WorkspaceMessage({ title, text, children }: { title: string; text?: string; children?: React.ReactNode }) {
+  return (
+    <main className="workspace workspace--message">
+      <div className="workspace-message">
+        <AppLogo />
+        <h1>{title}</h1>
+        {text && <p>{text}</p>}
+        {children}
+      </div>
+    </main>
+  );
+}
+
+function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updatedAt?: string | null; openAdd?: boolean }) {
+  const status = useServiceStatus();
+  const viewMode = useEditor((s) => s.viewMode);
+  const [panel, setPanel] = useState<"properties" | "fit">("properties");
+  // "Add furniture" from the dashboard opens the dialog straight away (once the room has walls).
+  const [adding, setAdding] = useState(() => openAdd && editorStore.getState().plan.walls.length > 0);
+  const [sharing, setSharing] = useState(false);
+  const fit = useFit();
+
+  useGenerationPoller();
+  useAutosave();
+  useEditorShortcuts();
+
+  // Selecting something brings its properties forward (subscription, not a render-time effect).
+  useEffect(
+    () =>
+      editorStore.subscribe((state, prev) => {
+        if (state.selection && state.selection !== prev.selection) setPanel("properties");
+      }),
+    [],
+  );
+
+  const closeAdd = useCallback(() => setAdding(false), []);
+  const closeShare = useCallback(() => setSharing(false), []);
+
+  return (
+    <main className={`workspace room-editor ${mode === "shared" ? "room-editor--shared" : ""}`}>
+      <TopBar mode={mode} updatedAt={updatedAt} issues={fit.issues.length} onFit={() => setPanel("fit")} onShare={() => setSharing(true)} />
+      <div className={`workspace-layout editor-layout ${viewMode === "walk" ? "editor-layout--walk" : ""}`}>
+        <aside className="workspace-left editor-left">
+          {mode === "edit" ? (
+            <LayersPanel onAdd={() => setAdding(true)} onAddRoom={() => setPanel("properties")} status={status} />
+          ) : (
+            <SharedItemsPanel />
+          )}
+        </aside>
+        <section className="workspace-canvas editor-stage" aria-label="Room view">
+          <Stage mode={mode} />
+        </section>
+        <aside className="workspace-right editor-right">
+          <div className="right-tabs" role="tablist">
+            <button className={panel === "properties" ? "active" : ""} type="button" role="tab" aria-selected={panel === "properties"} onClick={() => setPanel("properties")}>
+              Properties
+            </button>
+            <button className={panel === "fit" ? "active" : ""} type="button" role="tab" aria-selected={panel === "fit"} onClick={() => setPanel("fit")}>
+              Fit check {fit.issues.length > 0 && <b>{fit.issues.length}</b>}
+            </button>
+          </div>
+          {panel === "properties" ? <Inspector status={status} /> : <FitPanel />}
+        </aside>
+      </div>
+      {adding && <AddFurnitureFlow status={status} onClose={closeAdd} />}
+      {sharing && <ShareDialog onClose={closeShare} />}
+      <NoticeToast />
+    </main>
+  );
+}
+
+const saveLabel = { saved: "All changes saved", dirty: "Unsaved changes", saving: "Saving…", error: "Not saved — retrying on next change" } as const;
+
+function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updatedAt?: string | null; issues: number; onFit: () => void; onShare: () => void }) {
+  const name = useEditor((s) => s.name);
+  const saveState = useEditor((s) => s.saveState);
+  const viewMode = useEditor((s) => s.viewMode);
+  const modes: { id: ViewMode; label: string }[] =
+    mode === "edit"
+      ? [
+          { id: "2d", label: "2D plan" },
+          { id: "3d", label: "3D" },
+          { id: "split", label: "Split" },
+          { id: "walk", label: "Walk" },
+        ]
+      : [
+          { id: "2d", label: "2D plan" },
+          { id: "3d", label: "3D" },
+          { id: "walk", label: "Walk" },
+        ];
+
+  return (
+    <header className="workspace-topbar">
+      <AppLogo />
+      <div className="workspace-room-title">
+        {mode === "edit" ? (
+          <>
+            <Link href="/app">
+              <Icon name="chevron" size={16} /> Dashboard
+            </Link>
+            <span />
+            <div>
+              <input
+                className="room-name-input"
+                aria-label="Room name"
+                value={name}
+                maxLength={120}
+                onChange={(e) => editorStore.getState().setName(e.target.value)}
+              />
+              <small className={`save-state save-state--${saveState}`} aria-live="polite">
+                {saveLabel[saveState]}
+              </small>
+            </div>
+          </>
+        ) : (
+          <div>
+            <b>{name}</b>
+            <small className="save-state">
+              Shared room · read-only{updatedAt ? ` · updated ${new Date(updatedAt).toLocaleDateString("en-MY", { day: "numeric", month: "short" })}` : ""}
+            </small>
+          </div>
+        )}
+      </div>
+      <div className="workspace-modes" role="tablist" aria-label="View">
+        {modes.map((m) => (
+          <button
+            key={m.id}
+            className={viewMode === m.id ? "active" : ""}
+            type="button"
+            role="tab"
+            aria-selected={viewMode === m.id}
+            onClick={() => editorStore.getState().setViewMode(m.id)}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <div className="workspace-tools">
+        <button type="button" onClick={onFit}>
+          <Icon name="check" /> <span>Fit check</span>
+          {issues > 0 && <b>{issues}</b>}
+        </button>
+        {mode === "edit" ? (
+          <>
+            <button className="workspace-share" type="button" onClick={onShare}>
+              Share
+            </button>
+            <span className="app-avatar" title={DEMO_USER.name}>
+              {DEMO_USER.initials}
+            </span>
+          </>
+        ) : (
+          <Link className="workspace-share editor-cta" href="/">
+            Try Muat
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}
+
+const toolHints: Record<Tool, string> = {
+  select: "Drag items to move them · R to rotate · drag empty space to pan",
+  wall: "Click to start a wall, click again to place it · type a length + Enter · Alt for free angles · Esc to finish",
+  door: "Click on a wall to place an 80 cm door",
+  window: "Click on a wall to place a 120 cm window",
+  opening: "Click on a wall to place a 90 cm open passage",
+};
+
+function Stage({ mode }: { mode: Mode }) {
+  const viewMode = useEditor((s) => s.viewMode);
+  const tool = useEditor((s) => s.tool);
+  const plan = usePlan();
+  const stats = roomStats(plan);
+  const editable = mode === "edit";
+
+  return (
+    <>
+      {viewMode !== "walk" && <CanvasToolbar editable={editable} />}
+      <div className={`editor-views editor-views--${viewMode}`}>
+        {viewMode === "split" ? (
+          <>
+            <div className="editor-view" data-label="2D plan">
+              <PlanCanvas mode="2d" interactive />
+            </div>
+            <div className="editor-view" data-label="3D">
+              <PlanCanvas mode="3d" interactive />
+            </div>
+          </>
+        ) : (
+          <div className="editor-view">
+            <PlanCanvas mode={viewMode} interactive lockSelector={`#${LOCK_ID}`} />
+            {viewMode === "walk" && <WalkOverlay lockId={LOCK_ID} />}
+          </div>
+        )}
+      </div>
+      {viewMode !== "walk" && (
+        <div className="canvas-bottom">
+          <span>
+            <b>{stats.area.toFixed(1)} m²</b> room area
+          </span>
+          <span>
+            <b>{plan.furniture.length}</b> items
+          </span>
+          {stats.ceiling > 0 && (
+            <span>
+              <b>{(stats.ceiling / 100).toFixed(2)} m</b> ceiling
+            </span>
+          )}
+          {editable && (viewMode === "2d" || viewMode === "split" || tool === "select") && <span className="canvas-hint">{toolHints[tool]}</span>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function CanvasToolbar({ editable }: { editable: boolean }) {
+  const tool = useEditor((s) => s.tool);
+  const viewMode = useEditor((s) => s.viewMode);
+  const snap = useEditor((s) => s.snap);
+  const selection = useEditor((s) => s.selection);
+  const history = useHistory();
+  const store = editorStore.getState();
+  const drawing = viewMode === "2d" || viewMode === "split";
+  const tools: { id: Tool; label: string; key: string; icon: React.ReactNode }[] = [
+    { id: "select", label: "Select and move", key: "V", icon: <Icon name="move" size={16} /> },
+    { id: "wall", label: "Draw walls", key: "W", icon: <span aria-hidden="true">▬</span> },
+    { id: "door", label: "Add door", key: "D", icon: <Icon name="door" size={16} /> },
+    { id: "window", label: "Add window", key: "N", icon: <span aria-hidden="true">▭</span> },
+    { id: "opening", label: "Add opening", key: "O", icon: <span aria-hidden="true">┊</span> },
+  ];
+
+  return (
+    <div className="canvas-toolbar editor-toolbar" role="toolbar" aria-label="Editor tools">
+      {editable && drawing &&
+        tools.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={tool === t.id ? "active" : ""}
+            aria-pressed={tool === t.id}
+            title={`${t.label} (${t.key})`}
+            aria-label={t.label}
+            onClick={() => store.setTool(t.id)}
+          >
+            {t.icon}
+          </button>
+        ))}
+      {editable && drawing && <span />}
+      {editable && (
+        <>
+          <button type="button" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!history.canUndo} onClick={history.undo}>
+            ↶
+          </button>
+          <button type="button" aria-label="Redo" title="Redo (Ctrl ⇧ Z)" disabled={!history.canRedo} onClick={history.redo}>
+            ↷
+          </button>
+          <button
+            type="button"
+            aria-label="Rotate selected 15°"
+            title="Rotate selected 15° (R)"
+            disabled={selection?.kind !== "furniture"}
+            onClick={() => selection && store.rotateBy(selection.id, 15)}
+          >
+            ⟲
+          </button>
+          <button type="button" aria-label="Delete selected" title="Delete (Del)" disabled={!selection} onClick={() => store.removeSelected()}>
+            <Icon name="x" size={15} />
+          </button>
+          <span />
+        </>
+      )}
+      <button type="button" aria-label="Fit room in view" title="Fit room in view" onClick={() => viewEvents.getState().requestFit()}>
+        <Icon name="scan" size={16} />
+      </button>
+      {editable && (
+        <button type="button" className={`editor-toolbar__snap ${snap ? "active" : ""}`} aria-pressed={snap} onClick={() => store.setSnap(!snap)}>
+          Snap {snap ? "on" : "off"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoom: () => void; status: ServiceStatusDto | null }) {
+  const plan = usePlan();
+  const selection = useEditor((s) => s.selection);
+  const jobs = useEditor((s) => s.jobs);
+  const itemGen = useEditor((s) => s.itemGen);
+  const kind = useEditor((s) => s.kind);
+  const rooms = plan.rooms ?? [];
+  const fit = useFit();
+  const store = editorStore.getState();
+  const severity = (id: string) => {
+    const mine = fit.issues.filter((i) => i.furnitureIds.includes(id));
+    return mine.some((i) => i.severity === "doesnt-fit") ? "fail" : mine.length ? "tight" : "fits";
+  };
+  const doors = plan.openings.filter((o) => o.kind === "door");
+  const windows = plan.openings.filter((o) => o.kind === "window");
+
+  return (
+    <>
+      <div className="workspace-left__head">
+        <span className="eyebrow">Room layers</span>
+      </div>
+      {kind === "house" && (
+        <div className="layer-group editor-layers">
+          <b className="layer-title">
+            Rooms <small>{rooms.length}</small>
+          </b>
+          {rooms.length === 0 && <p className="layer-empty">No rooms yet. Add the first one on the right.</p>}
+          {rooms.map((r) => {
+            const b = roomInterior(plan, r);
+            return (
+              <button
+                type="button"
+                key={r.id}
+                className={`workspace-item workspace-item--room ${selection?.kind === "room" && selection.id === r.id ? "workspace-item--selected" : ""}`}
+                onClick={() => {
+                  store.select({ kind: "room", id: r.id });
+                  store.focusOn({ x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 });
+                }}
+              >
+                <span className="layer-thumb layer-thumb--room" aria-hidden="true" />
+                <div>
+                  <b>{r.name}</b>
+                  <small>
+                    {Math.round(b.max.x - b.min.x)} × {Math.round(b.max.y - b.min.y)} cm
+                  </small>
+                </div>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="layer-add"
+            onClick={() => {
+              store.select(null);
+              store.setTool("select");
+              onAddRoom();
+            }}
+          >
+            + Add room
+          </button>
+        </div>
+      )}
+      <div className="layer-group editor-layers">
+        <b className="layer-title">{kind === "house" ? "Walls and openings" : "Room shell"}</b>
+        <button type="button" onClick={() => plan.walls[0] && store.select({ kind: "wall", id: plan.walls[0].id })}>
+          Walls <small>{plan.walls.length}</small>
+        </button>
+        <button type="button" onClick={() => doors[0] && store.select({ kind: "opening", id: doors[0].id })}>
+          Doors <small>{doors.length}</small>
+        </button>
+        <button type="button" onClick={() => windows[0] && store.select({ kind: "opening", id: windows[0].id })}>
+          Windows <small>{windows.length}</small>
+        </button>
+      </div>
+      <div className="layer-group editor-layers">
+        <b className="layer-title">
+          Furniture <small>{plan.furniture.length}</small>
+        </b>
+        {plan.furniture.length === 0 && <p className="layer-empty">No furniture yet.</p>}
+        {plan.furniture.map((f) => {
+          const sev = severity(f.id);
+          const job = f.generationJobId ? jobs[f.generationJobId] : undefined;
+          const gen = itemGen[f.id];
+          const generating = !f.modelUrl && ((f.generationJobId && job?.status !== "failed") || gen?.status === "starting");
+          const genFailed = !f.modelUrl && (gen?.status === "error" || job?.status === "failed");
+          return (
+            <button
+              type="button"
+              key={f.id}
+              className={`workspace-item ${selection?.kind === "furniture" && selection.id === f.id ? "workspace-item--selected" : ""}`}
+              onClick={() => {
+                store.select({ kind: "furniture", id: f.id });
+                store.focusOn(f.position);
+              }}
+            >
+              <span className={`layer-thumb ${f.modelUrl ? "layer-thumb--model" : ""}`} aria-hidden="true">
+                {f.sourceImageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={f.sourceImageUrl} alt="" />
+                ) : null}
+              </span>
+              <div>
+                <b>{f.name}</b>
+                <small className={genFailed ? "layer-error" : undefined}>
+                  {genFailed
+                    ? gen?.status === "error"
+                      ? gen.reason
+                      : "Hi3D failed — select to retry"
+                    : generating
+                      ? gen?.status === "starting"
+                        ? "Sending to Hi3D…"
+                        : job?.status === "pending" && job.step
+                          ? job.step
+                          : "Generating 3D…"
+                      : formatDimensions(f.dims)}
+                </small>
+              </div>
+              {genFailed ? (
+                <Status type="fail">Hi3D</Status>
+              ) : generating ? (
+                <span className="layer-spinner" role="img" aria-label="Generating" />
+              ) : (
+                <Status type={sev}>{sev === "fits" ? "Fits" : sev === "tight" ? "Tight" : "Issue"}</Status>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <button className="add-furniture" type="button" onClick={onAdd} disabled={plan.walls.length === 0} title={plan.walls.length ? undefined : "Add a room first"}>
+        <span>+</span> Add furniture
+      </button>
+      {status && (status.storage === "local" || !status.hi3d || !status.llm) && (
+        <div className="service-note" role="note">
+          <b>Demo setup</b>
+          {status.storage === "local" && <span>Saving to this computer (Supabase not configured)</span>}
+          {!status.hi3d && <span>Hi3D API off: upload GLBs from Hi3D Agent</span>}
+          {!status.llm && <span>AI size reading off: type sizes in</span>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function SharedItemsPanel() {
+  const plan = usePlan();
+  const fit = useFit();
+  const total = plan.furniture.reduce((sum, f) => sum + (f.priceRM ?? 0), 0);
+  const store = editorStore.getState();
+  return (
+    <>
+      <div className="workspace-left__head">
+        <span className="eyebrow">In this room</span>
+      </div>
+      <div className="layer-group editor-layers">
+        {plan.furniture.length === 0 && <p className="layer-empty">No furniture placed yet.</p>}
+        {plan.furniture.map((f) => {
+          const flagged = fit.issues.some((i) => i.furnitureIds.includes(f.id));
+          return (
+            <button type="button" key={f.id} className="workspace-item" onClick={() => store.select({ kind: "furniture", id: f.id })}>
+              <span className="layer-thumb" aria-hidden="true">
+                {f.sourceImageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={f.sourceImageUrl} alt="" />
+                ) : null}
+              </span>
+              <div>
+                <b>{f.name}</b>
+                <small>
+                  {formatDimensions(f.dims)}
+                  {f.priceRM !== null ? ` · RM ${f.priceRM.toLocaleString("en-MY")}` : ""}
+                </small>
+              </div>
+              <Status type={flagged ? "tight" : "fits"}>{flagged ? "Check" : "Fits"}</Status>
+            </button>
+          );
+        })}
+      </div>
+      {total > 0 && (
+        <div className="shared-total">
+          <span>Total</span>
+          <b>RM {total.toLocaleString("en-MY")}</b>
+        </div>
+      )}
+    </>
+  );
+}
+
+function NoticeToast() {
+  const notice = useEditor((s) => s.notice);
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => editorStore.getState().clearNotice(), notice.kind === "error" ? 6000 : 4500);
+    return () => window.clearTimeout(t);
+  }, [notice]);
+  if (!notice) return null;
+  return (
+    <div className={`editor-toast editor-toast--${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
+      <span aria-hidden="true">{notice.kind === "error" ? "!" : "✓"}</span>
+      <p>{notice.text}</p>
+      <button type="button" aria-label="Dismiss" onClick={() => editorStore.getState().clearNotice()}>
+        <Icon name="x" size={14} />
+      </button>
+    </div>
+  );
+}

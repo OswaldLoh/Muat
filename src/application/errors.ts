@@ -1,0 +1,10 @@
+/**
+ * An external service the use case needs is not configured or not reachable (no API key,
+ * provider outage). Mapped to HTTP 503 so the UI can offer a manual fallback.
+ */
+export class ServiceUnavailableError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ServiceUnavailableError'
+  }
+}

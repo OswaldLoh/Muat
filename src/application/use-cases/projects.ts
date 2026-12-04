@@ -1,6 +1,6 @@
 import type { Plan } from '@/domain/plan/plan'
 import { assertValidPlan } from '@/domain/plan/plan-operations'
-import { newProject, renameProject, replacePlan, shareProject, type Project } from '@/domain/project/project'
+import { newProject, renameProject, replacePlan, shareProject, type Project, type ProjectKind } from '@/domain/project/project'
 import type { ProjectRepository } from '../ports/project-repository'
 import type { Clock, IdGenerator } from '../ports/system'
 
@@ -11,8 +11,8 @@ export class CreateProject {
     private readonly clock: Clock,
   ) {}
 
-  async execute(input: { name: string }): Promise<Project> {
-    const project = newProject({ id: this.ids.next(), name: input.name, now: this.clock.now() })
+  async execute(input: { name: string; kind?: ProjectKind }): Promise<Project> {
+    const project = newProject({ id: this.ids.next(), name: input.name, kind: input.kind, now: this.clock.now() })
     await this.projects.save(project)
     return project
   }
@@ -60,5 +60,21 @@ export class GetSharedProject {
 
   execute(input: { shareToken: string }): Promise<Project> {
     return this.projects.getByShareToken(input.shareToken)
+  }
+}
+
+export class ListProjects {
+  constructor(private readonly projects: ProjectRepository) {}
+
+  execute(): Promise<Project[]> {
+    return this.projects.list()
+  }
+}
+
+export class DeleteProject {
+  constructor(private readonly projects: ProjectRepository) {}
+
+  execute(input: { id: string }): Promise<void> {
+    return this.projects.delete(input.id)
   }
 }

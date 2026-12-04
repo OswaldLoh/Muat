@@ -2,6 +2,9 @@ import { z } from 'zod'
 
 /** Request shapes for the API. Validation of domain rules happens in the domain layer. */
 
+/** Absolute URL, or a same-origin path such as /api/files/models/x.glb (local storage). */
+const fileUrl = z.union([z.url(), z.string().regex(/^\/(?![/\\])/, 'Expected a URL or an absolute path')])
+
 const vec2 = z.object({ x: z.number(), y: z.number() })
 const dims = z.object({ w: z.number(), d: z.number(), h: z.number() })
 
@@ -26,24 +29,29 @@ const furniture = z.object({
   rotationDeg: z.number(),
   elevation: z.number(),
   locked: z.boolean(),
-  modelUrl: z.url().nullable(),
+  modelUrl: fileUrl.nullable(),
   generationJobId: z.string().nullable(),
-  sourceImageUrl: z.url().nullable(),
+  sourceImageUrl: fileUrl.nullable(),
   priceRM: z.number().nonnegative().nullable(),
   sellerUrl: z.url().nullable(),
 })
+
+const room = z.object({ id: z.string(), name: z.string(), wallIds: z.array(z.string()) })
 
 export const planSchema = z.object({
   walls: z.array(wall),
   openings: z.array(opening),
   furniture: z.array(furniture),
-  scan: z.object({ url: z.url(), unitsPerCm: z.number() }).nullable(),
+  scan: z.object({ url: fileUrl, unitsPerCm: z.number() }).nullable(),
+  rooms: z.array(room).optional(),
 })
 
-export const createProjectSchema = z.object({ name: z.string() })
+export const createProjectSchema = z.object({ name: z.string(), kind: z.enum(['room', 'house']).optional() })
 export const saveProjectSchema = z.object({ name: z.string(), plan: planSchema })
-export const extractListingSchema = z.object({ imageUrl: z.url() })
+export const extractListingSchema = z.object({ imageUrl: fileUrl })
 export const requestGenerationSchema = z.object({
   projectId: z.uuid(),
-  imageUrls: z.array(z.url()).min(1).max(4),
+  imageUrls: z.array(fileUrl).min(1).max(4),
 })
+
+export const loginSchema = z.object({ email: z.string().trim().toLowerCase(), password: z.string() })

@@ -2,9 +2,13 @@ import { ValidationError } from '../shared/errors'
 import type { Plan } from '../plan/plan'
 import { emptyPlan } from '../plan/plan-operations'
 
+/** A single room, or a house with several rooms; both use the same plan and editor. */
+export type ProjectKind = 'room' | 'house'
+
 export type Project = Readonly<{
   id: string
   name: string
+  kind: ProjectKind
   plan: Plan
   /** Present once the owner has created a read-only share link. */
   shareToken: string | null
@@ -20,10 +24,11 @@ function validName(name: string): string {
   return trimmed
 }
 
-export function newProject(input: { id: string; name: string; now: Date }): Project {
+export function newProject(input: { id: string; name: string; kind?: ProjectKind; now: Date }): Project {
   return {
     id: input.id,
     name: validName(input.name),
+    kind: input.kind ?? 'room',
     plan: emptyPlan(),
     shareToken: null,
     createdAt: input.now,

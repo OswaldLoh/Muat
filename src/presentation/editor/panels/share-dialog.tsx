@@ -1,0 +1,128 @@
+"use client";
+
+import QRCode from "qrcode";
+import { useEffect, useState } from "react";
+import { Icon } from "../../ui/icon";
+import { api, ApiError } from "../api";
+import { useEditor } from "../store";
+
+/** Takes a PNG of the visible room view (the canvas keeps its drawing buffer for this). */
+function snapshot(): string | null {
+  const canvas = document.querySelector<HTMLCanvasElement>(".editor-stage canvas");
+  try {
+    return canvas?.toDataURL("image/png") ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Read-only link + QR code for the seller, and a snapshot of the room with the item placed. */
+export function ShareDialog({ onClose }: { onClose: () => void }) {
+  const projectId = useEditor((s) => s.projectId);
+  const name = useEditor((s) => s.name);
+  const [link, setLink] = useState<string | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [image] = useState(() => snapshot());
+
+  useEffect(() => {
+    if (!projectId) return;
+    let live = true;
+    api
+      .shareProject(projectId)
+      .then(async ({ shareToken }) => {
+        const url = `${window.location.origin}/shared/${shareToken}`;
+        const code = await QRCode.toDataURL(url, { margin: 1, width: 360, color: { dark: "#201F20", light: "#FFFFFF" } });
+        if (!live) return;
+        setLink(url);
+        setQr(code);
+      })
+      .catch((e) => live && setError(e instanceof ApiError ? e.message : "Couldn't create a share link"));
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const copy = async () => {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError("Copy failed. Select the link and copy it manually.");
+    }
+  };
+
+  const fileBase = (name.trim() || "muat-room").replace(/[^\w-]+/g, "-").toLowerCase();
+
+  return (
+    <div className="flow-overlay" role="dialog" aria-modal="true" aria-label="Share this room">
+      <div className="flow-panel share-panel">
+        <header className="flow-panel__header">
+          <div>
+            <span className="eyebrow">Confirm with the seller</span>
+            <h2>Share this room</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close">
+            <Icon name="x" />
+          </button>
+        </header>
+        <div className="share-body">
+          <div className="share-link">
+            <p>Anyone with the link sees a read-only copy of this room: the walls, the doorway and exactly where each item goes. It updates as you edit.</p>
+            {error && <p className="form-error">{error}</p>}
+            <label>
+              <span>Share link</span>
+              <div className="share-link__row">
+                <input readOnly value={link ?? "Creating link…"} onFocus={(e) => e.currentTarget.select()} />
+                <button className="app-button app-button--primary" type="button" onClick={copy} disabled={!link}>
+                  {copied ? "Copied" : "Copy link"}
+                </button>
+              </div>
+            </label>
+            {link && (
+              <a className="app-button app-button--secondary" href={link} target="_blank" rel="noreferrer">
+                Open shared view <Icon name="arrow" size={16} />
+              </a>
+            )}
+            {image && (
+              <div className="share-snapshot">
+                {/* A data: URL from the canvas; next/image adds nothing here. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={image} alt="Snapshot of the current room view" />
+                <a className="app-button app-button--ghost" href={image} download={`${fileBase}.png`}>
+                  Download snapshot
+                </a>
+              </div>
+            )}
+          </div>
+          <div className="share-qr">
+            {qr ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={qr} alt="QR code for the share link" />
+                <b>Scan to open this room</b>
+                <small>Show it at the store counter, or print it.</small>
+                <a className="app-button app-button--ghost" href={qr} download={`${fileBase}-qr.png`}>
+                  Download QR
+                </a>
+              </>
+            ) : (
+              <div className="share-qr__loading" aria-live="polite">
+                {error ? "No link" : "Creating QR…"}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

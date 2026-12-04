@@ -23,6 +23,12 @@ class InMemoryProjects implements ProjectRepository {
   async getByShareToken(): Promise<Project> {
     throw new Error('not used')
   }
+  async list() {
+    return [...this.items.values()]
+  }
+  async delete(id: string) {
+    this.items.delete(id)
+  }
   async save(p: Project) {
     this.items.set(p.id, p)
   }
@@ -52,11 +58,14 @@ class ScriptedGenerator implements AssetGenerator {
   }
 }
 
+const normalized = { glb: new Uint8Array([1, 2, 3]), nativeSize: { w: 2, d: 1, h: 0.8 } }
 const processor: ModelProcessor = {
-  normalize: async () => ({ glb: new Uint8Array([1, 2, 3]), nativeSize: { w: 2, d: 1, h: 0.8 } }),
+  normalize: async () => normalized,
+  normalizeBytes: async () => normalized,
 }
 const storage: FileStorage = {
   upload: async ({ bucket, path }) => ({ url: `https://storage/${bucket}/${path}` }),
+  read: async () => ({ bytes: new Uint8Array(), contentType: 'image/png' }),
 }
 
 describe('furniture generation use cases', () => {

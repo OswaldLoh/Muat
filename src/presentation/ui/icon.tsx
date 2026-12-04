@@ -1,0 +1,68 @@
+import type { ReactNode } from "react";
+
+export type IconName =
+  | "arrow"
+  | "check"
+  | "chevron"
+  | "door"
+  | "layers"
+  | "measure"
+  | "menu"
+  | "move"
+  | "scan"
+  | "spark"
+  | "x";
+
+const paths: Record<IconName, ReactNode> = {
+  arrow: <path d="M5 12h14M14 7l5 5-5 5" />,
+  check: <path d="m5 12 4 4L19 7" />,
+  chevron: <path d="m7 10 5 5 5-5" />,
+  door: (
+    <>
+      <path d="M5 20V4h11v16" />
+      <path d="M16 5c3 2 4 6 4 10" />
+    </>
+  ),
+  layers: (
+    <>
+      <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+      <path d="m3 12 9 5 9-5M3 16l9 5 9-5" />
+    </>
+  ),
+  measure: (
+    <>
+      <path d="m4 17 13-13 3 3L7 20l-3-3Z" />
+      <path d="m10 10 2 2m1-5 2 2M7 13l2 2" />
+    </>
+  ),
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  move: (
+    <>
+      <path d="M12 2v20M2 12h20" />
+      <path d="m9 5 3-3 3 3M19 9l3 3-3 3M9 19l3 3 3-3M5 9l-3 3 3 3" />
+    </>
+  ),
+  scan: (
+    <>
+      <path d="M4 8V4h4m8 0h4v4M4 16v4h4m8 0h4v-4" />
+      <path d="M7 12h10" />
+    </>
+  ),
+  spark: (
+    <>
+      <path d="m12 2 1.4 5.1L18 9l-4.6 1.9L12 16l-1.4-5.1L6 9l4.6-1.9L12 2Z" />
+      <path d="m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7L19 15Z" />
+    </>
+  ),
+  x: <path d="m6 6 12 12M18 6 6 18" />,
+};
+
+export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <g stroke="currentColor" strokeWidth="1.7" strokeLinecap="square" strokeLinejoin="miter">
+        {paths[name]}
+      </g>
+    </svg>
+  );
+}

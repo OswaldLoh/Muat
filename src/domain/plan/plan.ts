@@ -50,6 +50,9 @@ export type Furniture = Readonly<{
   sellerUrl: string | null
 }>
 
+/** A named room made of some of the plan's walls (houses hold several). */
+export type Room = Readonly<{ id: string; name: string; wallIds: readonly string[] }>
+
 /** Imported room scan used as a tracing reference in the workspace. */
 export type ScanReference = Readonly<{ url: string; unitsPerCm: number }>
 
@@ -58,4 +61,6 @@ export type Plan = Readonly<{
   openings: readonly Opening[]
   furniture: readonly Furniture[]
   scan: ScanReference | null
+  /** Optional for plans saved before rooms existed. */
+  rooms?: readonly Room[]
 }>

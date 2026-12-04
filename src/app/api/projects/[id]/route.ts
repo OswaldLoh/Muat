@@ -16,3 +16,11 @@ export async function PUT(request: Request, ctx: RouteContext<'/api/projects/[id
     return Response.json(await getContainer().saveProject.execute({ id, ...input }))
   })
 }
+
+export async function DELETE(_request: Request, ctx: RouteContext<'/api/projects/[id]'>) {
+  return handle(async () => {
+    const { id } = await ctx.params
+    await getContainer().deleteProject.execute({ id })
+    return new Response(null, { status: 204 })
+  })
+}

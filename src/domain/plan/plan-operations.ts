@@ -1,7 +1,7 @@
 import { type Dimensions, dimensions } from '../shared/dimensions'
 import { InvalidStateError, NotFoundError, ValidationError } from '../shared/errors'
 import type { Vec2 } from '../shared/vec2'
-import type { Furniture, Opening, Plan, ScanReference, Wall } from './plan'
+import type { Furniture, Opening, Plan, Room, ScanReference, Wall } from './plan'
 import { wallLength } from './plan-geometry'
 
 /**
@@ -9,7 +9,7 @@ import { wallLength } from './plan-geometry'
  * which is what makes undo/redo in the editor reliable.
  */
 
-export const emptyPlan = (): Plan => ({ walls: [], openings: [], furniture: [], scan: null })
+export const emptyPlan = (): Plan => ({ walls: [], openings: [], furniture: [], scan: null, rooms: [] })
 
 const positive = (v: number) => Number.isFinite(v) && v > 0
 const nonNegative = (v: number) => Number.isFinite(v) && v >= 0
@@ -87,13 +87,16 @@ export function updateWall(plan: Plan, wall: Wall): Plan {
   return next
 }
 
-/** Removes a wall together with its doors and windows. */
+/** Removes a wall together with its doors and windows; a room left with no walls goes too. */
 export function removeWall(plan: Plan, wallId: string): Plan {
   findWall(plan, wallId)
   return {
     ...plan,
     walls: plan.walls.filter(w => w.id !== wallId),
     openings: plan.openings.filter(o => o.wallId !== wallId),
+    rooms: (plan.rooms ?? [])
+      .map(r => ({ ...r, wallIds: r.wallIds.filter(id => id !== wallId) }))
+      .filter(r => r.wallIds.length > 0),
   }
 }
 
@@ -183,5 +186,18 @@ export function assertValidPlan(plan: Plan): Plan {
   for (const o of plan.openings) rebuilt = addOpening(rebuilt, o)
   for (const f of plan.furniture) rebuilt = addFurniture(rebuilt, f)
   if (plan.scan) rebuilt = setScanReference(rebuilt, plan.scan)
+  for (const r of plan.rooms ?? []) rebuilt = addRoomRecord(rebuilt, r)
   return rebuilt
+}
+
+// ── Rooms ──────────────────────────────────────────────────────────────
+
+/** Registers a room over walls already in the plan. */
+export function addRoomRecord(plan: Plan, room: Room): Plan {
+  assertUniqueId(plan, room.id)
+  if ((plan.rooms ?? []).some(r => r.id === room.id)) throw new ValidationError(`Room id ${room.id} is already used`)
+  if (room.name.trim().length === 0 || room.name.length > 80) throw new ValidationError('Room name must be 1–80 characters')
+  room.wallIds.forEach(id => findWall(plan, id))
+  if (room.wallIds.length === 0) throw new ValidationError(`Room ${room.id} has no walls`)
+  return { ...plan, rooms: [...(plan.rooms ?? []), room] }
 }

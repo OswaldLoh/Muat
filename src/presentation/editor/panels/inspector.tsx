@@ -1,0 +1,619 @@
+"use client";
+
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import type { Furniture, Opening, Plan, Room, Wall } from "@/domain/plan/plan";
+import { moveFurniture, resizeFurniture, rotateFurniture, setFurnitureElevation } from "@/domain/plan/plan-operations";
+import { moveRoom, roomInterior } from "@/domain/plan/rooms";
+import { wallDirection, wallLength } from "@/domain/plan/plan-geometry";
+import { planBounds } from "@/domain/plan/snapping";
+import { formatDimensions } from "@/domain/shared/dimensions";
+import { add, scale } from "@/domain/shared/vec2";
+import { Icon } from "../../ui/icon";
+import { Status } from "../../ui/primitives";
+import { api, ApiError, type ServiceStatusDto } from "../api";
+import { innerLength } from "../scene/labels";
+import { editorStore, useEditor, useFit, usePlan } from "../store";
+
+/**
+ * Number input. With `live`, every valid keystroke updates the room immediately (a preview) and
+ * blur/Enter keeps it as one undo step; Escape cancels. Without it, the value commits on blur/Enter.
+ */
+function NumberField({
+  label,
+  value,
+  min,
+  step = 1,
+  disabled,
+  live,
+  onCommit,
+}: {
+  label: string;
+  value: number;
+  min?: number;
+  step?: number;
+  disabled?: boolean;
+  live?: (value: number) => (plan: Plan) => Plan;
+  onCommit?: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? String(Math.round(value * 10) / 10);
+  const parse = (text: string) => (text.trim() === "" ? NaN : Number(text));
+  const change = (text: string) => {
+    setDraft(text);
+    const n = parse(text);
+    if (live && Number.isFinite(n) && (min === undefined || n >= min)) editorStore.getState().previewEdit(live(n));
+  };
+  const commit = () => {
+    if (draft === null) return;
+    const n = parse(draft);
+    setDraft(null);
+    const store = editorStore.getState();
+    if (live) {
+      if (store.preview) store.commitPreview();
+      return;
+    }
+    if (Number.isFinite(n) && n !== value) onCommit?.(n);
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") e.currentTarget.blur();
+    if (e.key === "Escape") {
+      setDraft(null);
+      if (live) editorStore.getState().setPreview(null);
+      e.currentTarget.blur();
+    }
+  };
+  return (
+    <label>
+      <span>{label}</span>
+      <input
+        type="number"
+        inputMode="decimal"
+        min={min}
+        step={step}
+        value={shown}
+        disabled={disabled}
+        onChange={(e) => change(e.target.value)}
+        onBlur={commit}
+        onKeyDown={onKey}
+      />
+    </label>
+  );
+}
+
+export function Inspector({ status }: { status: ServiceStatusDto | null }) {
+  const plan = usePlan();
+  const selection = useEditor((s) => s.selection);
+  const readOnly = useEditor((s) => s.readOnly);
+  const kind = useEditor((s) => s.kind);
+
+  if (selection?.kind === "furniture") {
+    const item = plan.furniture.find((f) => f.id === selection.id);
+    if (item) return <FurnitureInspector key={item.id} item={item} readOnly={readOnly} status={status} />;
+  }
+  if (selection?.kind === "wall") {
+    const wall = plan.walls.find((w) => w.id === selection.id);
+    if (wall) return <WallInspector key={wall.id} plan={plan} wall={wall} readOnly={readOnly} />;
+  }
+  if (selection?.kind === "opening") {
+    const opening = plan.openings.find((o) => o.id === selection.id);
+    if (opening) return <OpeningInspector key={opening.id} opening={opening} readOnly={readOnly} />;
+  }
+  if (selection?.kind === "room") {
+    const room = (plan.rooms ?? []).find((r) => r.id === selection.id);
+    if (room) return <RoomInspector key={room.id} plan={plan} room={room} readOnly={readOnly} />;
+  }
+  if (kind === "house" && !readOnly) {
+    return (
+      <>
+        <QuickRoom house roomCount={(plan.rooms ?? []).length} />
+        {plan.walls.length > 0 && <RoomSummary plan={plan} readOnly={readOnly} compact />}
+      </>
+    );
+  }
+  if (plan.walls.length === 0 && !readOnly) return <QuickRoom />;
+  return <RoomSummary plan={plan} readOnly={readOnly} />;
+}
+
+function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readOnly: boolean; status: ServiceStatusDto | null }) {
+  const store = editorStore.getState();
+  const job = useEditor((s) => (item.generationJobId ? s.jobs[item.generationJobId] : undefined));
+  const gen = useEditor((s) => s.itemGen[item.id]);
+  const projectId = useEditor((s) => s.projectId);
+  const fit = useFit();
+  const issues = fit.issues.filter((i) => i.furnitureIds.includes(item.id));
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const locked = item.locked || readOnly;
+
+  const attachGlb = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy("Uploading model…");
+    try {
+      const { modelUrl } = await api.uploadModel(file);
+      editorStore.getState().attachItemModel(item.id, modelUrl);
+      editorStore.getState().notify("info", `3D model attached and scaled to ${formatDimensions(item.dims)}`);
+    } catch (error) {
+      editorStore.getState().notify("error", error instanceof ApiError ? error.message : "Uploading the model failed");
+    } finally {
+      setBusy(null);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  const retryHi3d = async () => {
+    if (!projectId || !item.sourceImageUrl) return;
+    const store = editorStore.getState();
+    store.setItemGen(item.id, { status: "starting" });
+    try {
+      const started = await api.requestGeneration(projectId, [item.sourceImageUrl]);
+      store.setItemGen(item.id, null);
+      store.setItemJob(item.id, started.id);
+      store.setJob(started.id, { status: "pending", step: null });
+    } catch (error) {
+      store.setItemGen(item.id, { status: "error", reason: error instanceof ApiError ? error.message : "Could not start Hi3D" });
+    }
+  };
+
+  const modelState = item.modelUrl
+    ? { type: "fits" as const, label: "3D model", note: `Scaled to ${formatDimensions(item.dims)}` }
+    : gen?.status === "starting"
+      ? { type: "tight" as const, label: "Sending to Hi3D", note: "Uploading the photo to Hi3D…" }
+      : gen?.status === "error"
+        ? { type: "fail" as const, label: "Hi3D failed", note: gen.reason }
+        : job?.status === "pending"
+      ? { type: "tight" as const, label: "Generating", note: job.step ?? "Hi3D is building the model" }
+      : job?.status === "failed"
+        ? { type: "fail" as const, label: "Generation failed", note: job.reason }
+        : { type: "tight" as const, label: "True-size box", note: "Placeholder until a 3D model is attached" };
+
+  return (
+    <div className="properties-panel">
+      <div className="selection-title">
+        <div className="selection-thumb">
+          {item.sourceImageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.sourceImageUrl} alt="" />
+          ) : (
+            <span />
+          )}
+        </div>
+        <div>
+          <span className="eyebrow">Selected item</span>
+          <h2>{item.name}</h2>
+          <p>{item.priceRM !== null ? `RM ${item.priceRM.toLocaleString("en-MY")}` : "No price"}</p>
+        </div>
+      </div>
+
+      <div className="property-section">
+        <div className="model-state">
+          <Status type={modelState.type}>{modelState.label}</Status>
+          <small>{modelState.note}</small>
+        </div>
+        {issues.length > 0 && (
+          <ul className="inspector-issues">
+            {issues.map((i, n) => (
+              <li key={n} className={i.severity === "doesnt-fit" ? "fail" : "tight"}>
+                {i.message}
+              </li>
+            ))}
+          </ul>
+        )}
+        {!readOnly && !item.modelUrl && (
+          <div className="inspector-model-actions">
+            <input ref={fileRef} type="file" accept=".glb,model/gltf-binary" hidden onChange={(e) => attachGlb(e.target.files?.[0])} />
+            <button className="app-button app-button--secondary" type="button" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
+              {busy ?? "Attach 3D model (.glb)"}
+            </button>
+            {(job?.status === "failed" || gen?.status === "error") && item.sourceImageUrl && status?.hi3d && (
+              <button className="app-button app-button--ghost" type="button" disabled={Boolean(busy)} onClick={retryHi3d}>
+                Retry Hi3D
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {!readOnly && (
+        <div className="property-section">
+          <b>Name and price</b>
+          <div className="inspector-stack">
+            <label>
+              <span>Name</span>
+              <input
+                defaultValue={item.name}
+                onBlur={(e) => e.target.value !== item.name && store.renameItem(item.id, { name: e.target.value })}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              />
+            </label>
+            <NumberField
+              label="Price (RM)"
+              value={item.priceRM ?? 0}
+              min={0}
+              onCommit={(v) => store.renameItem(item.id, { priceRM: v > 0 ? v : null })}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="property-section">
+        <b>Dimensions</b>
+        <div className="property-grid">
+          <NumberField label="W · cm" value={item.dims.w} min={1} disabled={locked} live={(w) => (p) => resizeFurniture(p, item.id, { ...item.dims, w })} />
+          <NumberField label="D · cm" value={item.dims.d} min={1} disabled={locked} live={(d) => (p) => resizeFurniture(p, item.id, { ...item.dims, d })} />
+          <NumberField label="H · cm" value={item.dims.h} min={1} disabled={locked} live={(h) => (p) => resizeFurniture(p, item.id, { ...item.dims, h })} />
+        </div>
+      </div>
+
+      <div className="property-section">
+        <b>Position</b>
+        <div className="property-grid">
+          <NumberField label="X · cm" value={item.position.x} disabled={locked} live={(x) => (p) => moveFurniture(p, item.id, { ...item.position, x })} />
+          <NumberField label="Y · cm" value={item.position.y} disabled={locked} live={(y) => (p) => moveFurniture(p, item.id, { ...item.position, y })} />
+          <NumberField label="Z · cm" value={item.elevation} min={0} disabled={locked} live={(z) => (p) => setFurnitureElevation(p, item.id, z)} />
+        </div>
+        <p className="inspector-hint">Z is the height of the item&apos;s base above the floor: shelves, wall-mounted TVs, items stacked on others.</p>
+        <div className="property-grid property-grid--two">
+          <NumberField label="Rotate °" value={item.rotationDeg} step={15} disabled={locked} live={(r) => (p) => rotateFurniture(p, item.id, r)} />
+          {!readOnly && (
+            <div className="rotate-buttons">
+              <span>Turn</span>
+              <div>
+                <button type="button" disabled={locked} onClick={() => store.rotateBy(item.id, -15)} aria-label="Rotate 15° clockwise">
+                  ↻ 15°
+                </button>
+                <button type="button" disabled={locked} onClick={() => store.rotateBy(item.id, 15)} aria-label="Rotate 15° anticlockwise">
+                  ↺ 15°
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+        {!readOnly && <SnapToggle />}
+      </div>
+
+      {!readOnly && (
+        <div className="property-actions">
+          <button type="button" onClick={() => store.duplicateItem(item.id)}>
+            Duplicate
+          </button>
+          <button type="button" aria-pressed={item.locked} onClick={() => store.toggleLock(item.id)}>
+            {item.locked ? "Unlock" : "Lock"}
+          </button>
+          <button type="button" onClick={() => store.removeSelected()}>
+            Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SnapToggle() {
+  const snap = useEditor((s) => s.snap);
+  return (
+    <label className="snap-toggle">
+      <input type="checkbox" checked={snap} onChange={(e) => editorStore.getState().setSnap(e.target.checked)} />
+      <span>Snap to walls and grid</span>
+    </label>
+  );
+}
+
+function WallInspector({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readOnly: boolean }) {
+  const store = editorStore.getState();
+  const len = wallLength(wall);
+  const setLength = (next: number) => {
+    if (!(next > 0)) return;
+    store.changeWall({ ...wall, b: add(wall.a, scale(wallDirection(wall), next)) });
+  };
+  const openings = plan.openings.filter((o) => o.wallId === wall.id);
+  return (
+    <div className="properties-panel">
+      <div className="inspector-head">
+        <span className="eyebrow">Selected wall</span>
+        <h2>{Math.round(innerLength(plan, wall))} cm inside</h2>
+        <p>
+          {openings.length ? `${openings.length} ${openings.length === 1 ? "opening" : "openings"}` : "No doors or windows"}
+        </p>
+      </div>
+      <div className="property-section">
+        <b>Wall</b>
+        <div className="property-grid">
+          <NumberField label="Length · cm" value={len} min={10} disabled={readOnly} onCommit={setLength} />
+          <NumberField label="Thick · cm" value={wall.thickness} min={1} disabled={readOnly} onCommit={(t) => store.changeWall({ ...wall, thickness: t })} />
+          <NumberField label="Height · cm" value={wall.height} min={100} disabled={readOnly} onCommit={(h) => store.changeWall({ ...wall, height: h })} />
+        </div>
+        <p className="inspector-hint">Length is measured along the wall centre, from its start point.</p>
+      </div>
+      {!readOnly && (
+        <>
+          <div className="property-section">
+            <b>Add to this wall</b>
+            <div className="wall-tools">
+              <button type="button" onClick={() => store.setTool("door")}>
+                <Icon name="door" size={18} /> Door
+              </button>
+              <button type="button" onClick={() => store.setTool("window")}>
+                <span aria-hidden="true">▭</span> Window
+              </button>
+              <button type="button" onClick={() => store.setTool("opening")}>
+                <span aria-hidden="true">┊</span> Opening
+              </button>
+            </div>
+            <p className="inspector-hint">Then click the spot on the wall.</p>
+          </div>
+          <div className="inspector-footer">
+            <button className="app-button app-button--danger" type="button" onClick={() => store.removeSelected()}>
+              Delete wall
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const openingName: Record<Opening["kind"], string> = { door: "Door", window: "Window", opening: "Open passage" };
+
+function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: boolean }) {
+  const store = editorStore.getState();
+  const change = (patch: Partial<Opening>) => store.changeOpening({ ...opening, ...patch });
+  return (
+    <div className="properties-panel">
+      <div className="inspector-head">
+        <span className="eyebrow">Selected {openingName[opening.kind].toLowerCase()}</span>
+        <h2>
+          {openingName[opening.kind]} · {opening.width} cm
+        </h2>
+        <p>{opening.kind === "window" ? `Sill at ${opening.sill} cm` : `${opening.height} cm high`}</p>
+      </div>
+      <div className="property-section">
+        <b>Size and position</b>
+        <div className="property-grid">
+          <NumberField label="Width · cm" value={opening.width} min={30} disabled={readOnly} onCommit={(width) => change({ width })} />
+          <NumberField label="Height · cm" value={opening.height} min={30} disabled={readOnly} onCommit={(height) => change({ height })} />
+          <NumberField label="From start" value={opening.offset} min={0} disabled={readOnly} onCommit={(offset) => change({ offset })} />
+        </div>
+        {opening.kind === "window" && (
+          <div className="property-grid property-grid--two">
+            <NumberField label="Sill · cm" value={opening.sill} min={0} disabled={readOnly} onCommit={(sill) => change({ sill })} />
+          </div>
+        )}
+      </div>
+      {opening.kind === "door" && opening.swing && !readOnly && (
+        <div className="property-section">
+          <b>Door swing</b>
+          <div className="segmented">
+            {(["in", "out"] as const).map((side) => (
+              <button key={side} type="button" aria-pressed={opening.swing?.side === side} onClick={() => change({ swing: { ...opening.swing!, side } })}>
+                {side === "in" ? "Opens this side" : "Opens other side"}
+              </button>
+            ))}
+          </div>
+          <div className="segmented">
+            {(["start", "end"] as const).map((hinge) => (
+              <button key={hinge} type="button" aria-pressed={opening.swing?.hinge === hinge} onClick={() => change({ swing: { ...opening.swing!, hinge } })}>
+                Hinge {hinge === "start" ? "left" : "right"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {!readOnly && (
+        <div className="inspector-footer">
+          <button className="app-button app-button--danger" type="button" onClick={() => store.removeSelected()}>
+            Delete {openingName[opening.kind].toLowerCase()}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The panel's creation form when nothing is selected: the room shell for a single room, or
+ * "add a room" for a house (placed beside the existing rooms).
+ */
+function QuickRoom({ house = false, roomCount = 0 }: { house?: boolean; roomCount?: number }) {
+  const [name, setName] = useState(house ? (roomCount === 0 ? "Living room" : "Bedroom") : "");
+  const [width, setWidth] = useState(house && roomCount > 0 ? 360 : 420);
+  const [depth, setDepth] = useState(house && roomCount > 0 ? 300 : 340);
+  const [height, setHeight] = useState(270);
+  const [withDoor, setWithDoor] = useState(true);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const store = editorStore.getState();
+    if (house) store.addHouseRoom({ name, width, depth, height, withDoor });
+    else store.addRoom({ width, depth, height, withDoor });
+  };
+  return (
+    <form className="quick-room-form" onSubmit={submit}>
+      <div className="quick-room-form__head">
+        <div className="quick-room-form__icon">+</div>
+        <span className="eyebrow">{house ? (roomCount ? "Nothing selected" : "Start your house") : "Start with the room"}</span>
+        <h2>{house ? "Add a room" : "Add the room shell"}</h2>
+        <p>
+          {house
+            ? "Enter the inside measurements. The room goes beside the others; drag it in the plan to move it, and it snaps to neighbouring walls."
+            : "Enter the inside measurements. You can also draw walls one by one with the wall tool."}
+        </p>
+      </div>
+      <div className="quick-room-form__fields">
+        {house && (
+          <label>
+            <span>Room name</span>
+            <input value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
+          </label>
+        )}
+        <div className="quick-dimensions">
+          <label>
+            <span>Width</span>
+            <div>
+              <input type="number" min="100" required value={width} onChange={(e) => setWidth(Number(e.target.value))} />
+              <b>cm</b>
+            </div>
+          </label>
+          <label>
+            <span>Depth</span>
+            <div>
+              <input type="number" min="100" required value={depth} onChange={(e) => setDepth(Number(e.target.value))} />
+              <b>cm</b>
+            </div>
+          </label>
+        </div>
+        <label>
+          <span>Ceiling height</span>
+          <div className="quick-field-unit">
+            <input type="number" min="180" required value={height} onChange={(e) => setHeight(Number(e.target.value))} />
+            <b>cm</b>
+          </div>
+        </label>
+        <label className="snap-toggle">
+          <input type="checkbox" checked={withDoor} onChange={(e) => setWithDoor(e.target.checked)} />
+          <span>Add an 80 cm door</span>
+        </label>
+      </div>
+      <div className="quick-room-summary">
+        <span>
+          <Icon name="layers" size={16} /> Inside area
+        </span>
+        <span>{((width * depth) / 10000).toFixed(1)} m²</span>
+      </div>
+      <button className="quick-room-submit" type="submit">
+        {house ? "Add room to house" : "Add room"} <Icon name="arrow" size={16} />
+      </button>
+    </form>
+  );
+}
+
+function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readOnly: boolean }) {
+  const store = editorStore.getState();
+  const b = roomInterior(plan, room);
+  const w = b.max.x - b.min.x;
+  const d = b.max.y - b.min.y;
+  const openings = plan.openings.filter((o) => room.wallIds.includes(o.wallId));
+  return (
+    <div className="properties-panel">
+      <div className="inspector-head">
+        <span className="eyebrow">Selected room</span>
+        <h2>{room.name}</h2>
+        <p>
+          {Math.round(w)} × {Math.round(d)} cm inside · {((w * d) / 10000).toFixed(1)} m² · {openings.length}{" "}
+          {openings.length === 1 ? "opening" : "openings"}
+        </p>
+      </div>
+      {!readOnly && (
+        <div className="property-section">
+          <b>Name</b>
+          <div className="inspector-stack">
+            <label>
+              <span>Room name</span>
+              <input
+                defaultValue={room.name}
+                maxLength={80}
+                onBlur={(e) => e.target.value.trim() && e.target.value !== room.name && store.renameRoomTo(room.id, e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              />
+            </label>
+          </div>
+        </div>
+      )}
+      <div className="property-section">
+        <b>Position (inside corner)</b>
+        <div className="property-grid property-grid--two-even">
+          <NumberField label="X · cm" value={b.min.x} disabled={readOnly} live={(x) => (p) => moveRoom(p, room.id, { x: x - b.min.x, y: 0 })} />
+          <NumberField label="Y · cm" value={b.min.y} disabled={readOnly} live={(y) => (p) => moveRoom(p, room.id, { x: 0, y: y - b.min.y })} />
+        </div>
+        <p className="inspector-hint">Or drag the room in the plan; furniture inside moves with it. Select a wall to change its length.</p>
+      </div>
+      {!readOnly && (
+        <>
+          <div className="property-section">
+            <b>Add to this room</b>
+            <div className="wall-tools">
+              <button type="button" onClick={() => store.setTool("door")}>
+                <Icon name="door" size={18} /> Door
+              </button>
+              <button type="button" onClick={() => store.setTool("window")}>
+                <span aria-hidden="true">▭</span> Window
+              </button>
+              <button type="button" onClick={() => store.setTool("opening")}>
+                <span aria-hidden="true">┊</span> Opening
+              </button>
+            </div>
+            <p className="inspector-hint">Then click the spot on one of its walls.</p>
+          </div>
+          <div className="inspector-footer">
+            <button className="app-button app-button--danger" type="button" onClick={() => store.removeSelected()}>
+              Delete room
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function RoomSummary({ plan, readOnly, compact = false }: { plan: Plan; readOnly: boolean; compact?: boolean }) {
+  const area = floorArea(plan);
+  const doors = plan.openings.filter((o) => o.kind === "door").length;
+  const windows = plan.openings.filter((o) => o.kind === "window").length;
+  return (
+    <div className="properties-panel">
+      <div className="inspector-head">
+        <span className="eyebrow">{(plan.rooms ?? []).length > 1 ? `${plan.rooms!.length} rooms` : "Room"}</span>
+        <h2>{area.toFixed(1)} m² inside</h2>
+        <p>
+          {plan.walls.length} walls · {doors} {doors === 1 ? "door" : "doors"} · {windows} {windows === 1 ? "window" : "windows"} · {plan.furniture.length} items
+        </p>
+      </div>
+      {compact ? null : !readOnly ? (
+        <>
+          <div className="property-section">
+            <b>Next</b>
+            <ul className="inspector-steps">
+              <li>Add furniture from a photo or screenshot: AI reads the size, Hi3D builds the model.</li>
+              <li>Drag items in 2D or 3D; press R to turn them 15°.</li>
+              <li>Open the Fit check tab, then walk through the room.</li>
+            </ul>
+            <SnapToggle />
+          </div>
+          <div className="property-section">
+            <b>Shortcuts</b>
+            <dl className="shortcut-list">
+              <dt>Ctrl Z / Ctrl ⇧ Z</dt>
+              <dd>Undo / redo</dd>
+              <dt>R / ⇧ R</dt>
+              <dd>Rotate selected 15°</dd>
+              <dt>Arrows</dt>
+              <dd>Nudge 1 cm (⇧ 10 cm)</dd>
+              <dt>Delete</dt>
+              <dd>Remove selected</dd>
+              <dt>W · D · N · O</dt>
+              <dd>Wall · door · window · opening tool</dd>
+              <dt>Esc</dt>
+              <dd>Finish wall / back to select</dd>
+            </dl>
+          </div>
+        </>
+      ) : (
+        <div className="property-section">
+          <p className="inspector-hint">This is a read-only copy of the buyer&apos;s room. Click an item to see its size and fit.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Inside floor area: the sum of named rooms, or the walls' bounds for older plans without rooms. */
+export function floorArea(plan: Plan): number {
+  const rooms = plan.rooms ?? [];
+  if (rooms.length) {
+    return rooms.reduce((sum, r) => {
+      const b = roomInterior(plan, r);
+      return sum + Math.max(0, (b.max.x - b.min.x) * (b.max.y - b.min.y)) / 10000;
+    }, 0);
+  }
+  const b = planBounds(plan);
+  const t = plan.walls[0]?.thickness ?? 0;
+  return b ? Math.max(0, ((b.max.x - b.min.x - t) * (b.max.y - b.min.y - t)) / 10000) : 0;
+}
