@@ -6,4 +6,6 @@ contextBridge.exposeInMainWorld('muatDesktop', {
   getKeyStatus: () => ipcRenderer.invoke('muat:key-status'),
   saveKeys: keys => ipcRenderer.invoke('muat:save-keys', keys),
   clearKeys: () => ipcRenderer.invoke('muat:clear-keys'),
+  saveWebAccount: account => ipcRenderer.invoke('muat:save-web-account', account),
+  forgetWebAccount: () => ipcRenderer.invoke('muat:forget-web-account'),
 })

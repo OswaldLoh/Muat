@@ -21,10 +21,11 @@ export class SupabaseProjectRepository implements ProjectRepository {
     return this.findOne('share_token', token, 'Shared project not found')
   }
 
-  async list(): Promise<Project[]> {
+  async list(ownerId: string): Promise<Project[]> {
     const { data, error } = await this.db
       .from('projects')
       .select(PROJECT_WITH_FURNITURE)
+      .eq('owner_id', ownerId)
       .order('updated_at', { ascending: false })
       .limit(100)
       .returns<ProjectRowWithFurniture[]>()
@@ -36,6 +37,11 @@ export class SupabaseProjectRepository implements ProjectRepository {
   async save(project: Project): Promise<void> {
     const { error } = await this.db.rpc('save_project', toSaveArgs(project))
     if (error) throw new Error(`Saving project ${project.id} failed: ${error.message}`)
+    // save_project() does not know about owners (and never changes one): claim an unowned row here, once.
+    if (project.ownerId) {
+      const claim = await this.db.from('projects').update({ owner_id: project.ownerId }).eq('id', project.id).is('owner_id', null)
+      if (claim.error) throw new Error(`Saving project ${project.id} failed: ${claim.error.message}`)
+    }
   }
 
   async delete(id: string): Promise<void> {
@@ -59,16 +65,18 @@ export class SupabaseProjectRepository implements ProjectRepository {
 
 type LibraryRow = FurnitureItemRow & {
   created_at: string
-  project_furniture: { id: string; project_id: string; projects: { name: string } | null }[] | null
+  project_furniture: { id: string; project_id: string; projects: { name: string; owner_id: string } | null }[] | null
 }
 
 export class SupabaseFurnitureLibrary implements FurnitureLibrary {
   constructor(private readonly db: SupabaseClient) {}
 
-  async list(): Promise<LibraryItem[]> {
+  async list(ownerId: string): Promise<LibraryItem[]> {
+    // Inner joins: only items placed in one of this owner's rooms.
     const { data, error } = await this.db
       .from('furniture_items')
-      .select('*, project_furniture(id, project_id, projects(name))')
+      .select('*, project_furniture!inner(id, project_id, projects!inner(name, owner_id))')
+      .eq('project_furniture.projects.owner_id', ownerId)
       // Catalogue presets have their own list (Catalogue); "My furniture" is what users added.
       .eq('is_preset', false)
       .order('created_at', { ascending: false })

@@ -6,7 +6,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { Plan } from "@/domain/plan/plan";
 import { roomInterior } from "@/domain/plan/rooms";
 import { formatDimensions } from "@/domain/shared/dimensions";
-import { DEMO_USER } from "../auth/demo-user";
+import { useCurrentUser } from "../auth/current-user";
 import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
 import { AppLogo, Status } from "../ui/primitives";
@@ -174,6 +174,7 @@ function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updated
 const saveLabel = { saved: "All changes saved", dirty: "Unsaved changes", saving: "Saving…", error: "Not saved — retrying on next change" } as const;
 
 function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updatedAt?: string | null; issues: number; onFit: () => void; onShare: () => void }) {
+  const user = useCurrentUser();
   const name = useEditor((s) => s.name);
   const saveState = useEditor((s) => s.saveState);
   const viewMode = useEditor((s) => s.viewMode);
@@ -247,8 +248,8 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
             <button className="workspace-share" type="button" onClick={onShare}>
               Share
             </button>
-            <span className="app-avatar" title={DEMO_USER.name}>
-              {DEMO_USER.initials}
+            <span className="app-avatar" title={user?.name}>
+              {user?.initials}
             </span>
           </>
         ) : (

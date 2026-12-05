@@ -44,7 +44,7 @@ export class PublishRoom {
     )
   }
 
-  async finish(input: { name: string; kind: ProjectKind; plan: Plan; token?: string }): Promise<{ shareToken: string }> {
+  async finish(input: { ownerId: string; name: string; kind: ProjectKind; plan: Plan; token?: string }): Promise<{ shareToken: string }> {
     const plan = assertValidPlan(input.plan)
     for (const f of plan.furniture) {
       for (const url of [f.modelUrl, f.sourceImageUrl]) {
@@ -58,12 +58,13 @@ export class PublishRoom {
         if (error instanceof NotFoundError) return null
         throw error
       })
-      if (existing) {
+      // Only the account that published a room may update it; anyone else's token is ignored and a new room is made.
+      if (existing && existing.ownerId === input.ownerId) {
         await this.projects.save(replacePlan(renameProject(existing, input.name, now), plan, now))
         return { shareToken: input.token }
       }
     }
-    const created = newProject({ id: this.ids.next(), name: input.name, kind: input.kind, now })
+    const created = newProject({ id: this.ids.next(), name: input.name, kind: input.kind, ownerId: input.ownerId, now })
     const project = shareProject(replacePlan(created, plan, now), this.ids.next(), now)
     await this.projects.save(project)
     return { shareToken: project.shareToken! }

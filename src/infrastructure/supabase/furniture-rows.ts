@@ -60,6 +60,8 @@ export type ProjectRow = {
   kind: 'room' | 'house' | null
   plan: Plan & { wallItems?: WallMeta }
   share_token: string | null
+  /** Set by the server after save_project (migration 0008); never sent to it. */
+  owner_id?: string | null
   created_at: string
   updated_at: string
 }
@@ -158,6 +160,7 @@ export function toProject(row: ProjectRowWithFurniture): Project {
     name: row.name,
     kind: row.kind ?? 'room',
     plan: { ...plan, furniture },
+    ownerId: row.owner_id ?? null,
     shareToken: row.share_token,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),

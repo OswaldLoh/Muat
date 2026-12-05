@@ -18,6 +18,8 @@ export interface WebPublisher {
    * Creates the read-only shared room and returns its token. With the `token` of a room shared before, that
    * room is updated in place, so the link and QR code never change; an unknown token creates a new room.
    */
+  /** Signs in to a Muat web account; the token is what later calls present. Throws UnauthorizedError when refused. */
+  signIn(input: { email: string; password: string }): Promise<{ token: string; email: string; name: string }>
   finish(input: { name: string; kind: ProjectKind; plan: Plan; token?: string }): Promise<{ shareToken: string }>
   /** Reads a room shared from the web version, or null when the link is unknown. */
   getShared(token: string): Promise<SharedRoom | null>

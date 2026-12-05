@@ -23,6 +23,7 @@ const project = (furniture: Furniture[]): Project => ({
   name: 'Living room',
   kind: 'room',
   plan: { ...roomWithDoor(), furniture },
+  ownerId: null,
   shareToken: 'tok',
   createdAt: new Date('2026-12-01T00:00:00Z'),
   updatedAt: new Date('2026-12-05T00:00:00Z'),

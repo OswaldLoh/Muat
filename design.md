@@ -331,7 +331,7 @@ The header CTA (`.header__cta`) is the 44px compact version.
 - **Catalogue admin** (`/app/catalogue`, in the sidebar's own "Administrator" subsection, shown only to the
   administrator): a table report of all furniture (catalogue presets and items users added) with filters for
   search, source, category, 3D model and price range, sortable columns, rows that open the item in the focused furniture editor (catalogue items at `/app/catalogue/[id]`, saving back to the catalogue; user items in their room's `/planner/[id]/furniture/[itemId]`), and "+ Add furniture" (dialog: name, category,
-  true W × D × H, optional price, seller link, photo, .glb). Catalogue rows can be removed. Mockup: the demo account is the administrator (optionally also ADMIN_EMAIL / ADMIN_PASSWORD). Removing hides a preset from the
+  true W × D × H, optional price, seller link, photo, .glb). Catalogue rows can be removed. Administrators are the accounts listed in ADMIN_EMAILS. Removing hides a preset from the
   catalogue; rooms that use it keep it.
 - Walls have an optional paint colour (Properties > Colour: 8 preset swatches, a custom picker, "apply to the
   whole room"). It shows in 3D and walk; 2D keeps dark plan walls. In 3D a selected wall keeps its colour and
@@ -348,8 +348,8 @@ The header CTA (`.header__cta`) is the 44px compact version.
 ### Sign in (`/login`)
 
 Split screen: inverse brand panel with a line-diagram room on the left, a single white form card on
-the right. It is a mockup with one demo account, so the card always shows the credentials with a
-"Fill in" action and says plainly that there is no sign-up yet.
+the right. Email and password, with a link to `/signup` (same layout, plus a name field and a password hint)
+and back.
 
 ## 11. Motion
 

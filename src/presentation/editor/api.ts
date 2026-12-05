@@ -49,7 +49,7 @@ export type ServiceStatusDto = {
   llm: boolean
   imageGen: boolean
   /** Desktop app only: whether Share publishes to the web version. */
-  webShare?: 'off' | 'needs-key' | 'ready'
+  webShare?: 'off' | 'needs-signin' | 'ready'
   webUrl?: string | null
 }
 
@@ -81,7 +81,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   if (response.status === 204) return undefined as T
   // Session missing or expired: back to sign-in, then return here. Not for the login call itself,
   // where 401 means a wrong password and the form shows the message.
-  if (response.status === 401 && url !== '/api/auth/login' && typeof window !== 'undefined') {
+  if (response.status === 401 && url !== '/api/auth/login' && url !== '/api/auth/signup' && typeof window !== 'undefined') {
     const login = new URL('/login', window.location.origin)
     login.searchParams.set('next', window.location.pathname + window.location.search)
     window.location.assign(login)
@@ -159,5 +159,6 @@ export const api = {
   uploadModel,
   generateConcept: (prompt: string) => request<ConceptDto>('/api/concepts', json('POST', { prompt })),
   login: (email: string, password: string) => request<{ ok: true }>('/api/auth/login', json('POST', { email, password })),
+  signup: (name: string, email: string, password: string) => request<{ ok: true }>('/api/auth/signup', json('POST', { name, email, password })),
   logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
 }

@@ -6,6 +6,8 @@ import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { ConceptRepository } from '@/application/ports/concept-repository'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
 import type { ProjectRepository } from '@/application/ports/project-repository'
+import { EmailTakenError, type UserRepository } from '@/application/ports/user-repository'
+import type { User } from '@/domain/user/user'
 import type { LibraryItem } from '@/domain/furniture/library-item'
 import type { Concept } from '@/domain/generation/concept'
 import type { GenerationJob } from '@/domain/generation/generation-job'
@@ -58,6 +60,7 @@ type StoredProject = Omit<Project, 'createdAt' | 'updatedAt'> & { createdAt: str
 const fromStoredProject = (p: StoredProject): Project => ({
   ...p,
   kind: p.kind ?? 'room',
+  ownerId: p.ownerId ?? null,
   createdAt: new Date(p.createdAt),
   updatedAt: new Date(p.updatedAt),
 })
@@ -77,9 +80,10 @@ export class LocalProjectRepository implements ProjectRepository {
     return fromStoredProject(match)
   }
 
-  async list(): Promise<Project[]> {
+  async list(ownerId: string): Promise<Project[]> {
     return (await listJson<StoredProject>(this.dir))
       .map(fromStoredProject)
+      .filter(p => p.ownerId === ownerId)
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
   }
 
@@ -101,9 +105,9 @@ export class LocalProjectRepository implements ProjectRepository {
 export class LocalFurnitureLibrary implements FurnitureLibrary {
   constructor(private readonly projects: LocalProjectRepository) {}
 
-  async list(): Promise<LibraryItem[]> {
+  async list(ownerId: string): Promise<LibraryItem[]> {
     const items = new Map<string, LibraryItem>()
-    for (const p of await this.projects.list()) {
+    for (const p of await this.projects.list(ownerId)) {
       for (const f of p.plan.furniture) {
         const id = f.itemId || f.id
         if (items.has(id)) continue
@@ -123,6 +127,38 @@ export class LocalFurnitureLibrary implements FurnitureLibrary {
       }
     }
     return [...items.values()]
+  }
+}
+
+type StoredUser = Omit<User, 'createdAt'> & { createdAt: string }
+
+/** Development / desktop accounts: one JSON file per user under `.data/users/`. */
+export class LocalUserRepository implements UserRepository {
+  private readonly dir = path.join(LOCAL_DATA_DIR, 'users')
+  /** Serialises sign-ups so two at once cannot both take the same email. */
+  private queue: Promise<unknown> = Promise.resolve()
+
+  private async all(): Promise<User[]> {
+    return (await listJson<StoredUser>(this.dir)).map(u => ({ ...u, createdAt: new Date(u.createdAt) }))
+  }
+
+  async findByEmail(email: string): Promise<User | null> {
+    return (await this.all()).find(u => u.email === email) ?? null
+  }
+
+  async findById(id: string): Promise<User | null> {
+    const stored = await readJson<StoredUser>(path.join(this.dir, `${safeId(id)}.json`))
+    return stored ? { ...stored, createdAt: new Date(stored.createdAt) } : null
+  }
+
+  create(user: User): Promise<void> {
+    const run = async () => {
+      if (await this.findByEmail(user.email)) throw new EmailTakenError()
+      await writeJson(path.join(this.dir, `${safeId(user.id)}.json`), { ...user, createdAt: user.createdAt.toISOString() })
+    }
+    const result = this.queue.then(run, run)
+    this.queue = result.catch(() => {})
+    return result
   }
 }
 

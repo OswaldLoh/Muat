@@ -5,6 +5,7 @@ UI work: follow `design.md` (tokens, type scale, buttons, forms, spacing). Updat
 - Architecture, scripts and API: see `README.md`. Layers point inwards only (`domain` → `application` → `infrastructure` / `presentation` → `app`); `npm run lint` enforces it.
 - Units are centimetres in the domain. Plan operations are pure and return a new `Plan`.
 - Furniture has `placement: 'floor' | 'wall'`. Wall items are positioned only through `src/domain/plan/wall-mount.ts` and `moveFurniture`; never set their x/y/rotation by hand.
+- Accounts: every project, library and generation route takes `ownerId` from `requireSession()` (`src/infrastructure/auth/current-session.ts`) and use cases check it with `getOwnedProject`; someone else's room answers 404. Sessions are HMAC-signed with `AUTH_SECRET`; admins come from `ADMIN_EMAILS`. Share links stay public.
 - Desktop app: `electron/main.cjs` (secrets via `safeStorage`, never in env files or the installer). Keep `.data/`, `dist-server/` and `release*/` out of commits and bundles.
 - Before finishing, run `npm run typecheck`, `npm run lint` and `npm test`.
 

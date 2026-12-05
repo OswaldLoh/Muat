@@ -10,6 +10,8 @@ export type Project = Readonly<{
   name: string
   kind: ProjectKind
   plan: Plan
+  /** The account that owns this project. Null for rooms made before accounts existed (nobody can open them). */
+  ownerId: string | null
   /** Present once the owner has created a read-only share link. */
   shareToken: string | null
   createdAt: Date
@@ -24,12 +26,13 @@ function validName(name: string): string {
   return trimmed
 }
 
-export function newProject(input: { id: string; name: string; kind?: ProjectKind; now: Date }): Project {
+export function newProject(input: { id: string; name: string; kind?: ProjectKind; ownerId: string | null; now: Date }): Project {
   return {
     id: input.id,
     name: validName(input.name),
     kind: input.kind ?? 'room',
     plan: emptyPlan(),
+    ownerId: input.ownerId,
     shareToken: null,
     createdAt: input.now,
     updatedAt: input.now,

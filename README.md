@@ -51,11 +51,25 @@ A desktop room lives only on your computer, so **Share** in the desktop app publ
 shows a link and QR code that open in any browser or in the desktop app. Nothing leaves your computer
 until you press the publish button. A room keeps one link: publishing again updates the same shared room, and the link and QR code keep working.
 
-- **Web host setup:** set `PUBLISH_KEY` (a long random string) in the Vercel environment variables and redeploy.
-  Without it, `/api/publish` answers 503.
-- **Desktop setup:** enter the same key under Settings, "Web share key".
+- **Web host setup:** run migration `0008_accounts.sql`, set `AUTH_SECRET` (see Accounts below) and redeploy.
+- **Desktop setup:** create an account on the web version (`/signup`), then under Settings, "Web account", sign in with it.
+  The session token is stored encrypted on the computer; the password is not kept. Without it, Share asks you to sign in.
 - **Opening a link in the desktop app:** Settings, "Open a shared room", paste the link.
-- Published rooms appear in the web version's room list, because the web version has no per-user data yet.
+- Published rooms belong to the account that published them (only that account can update the same link), and also
+  show in that account's room list on the web version. Anyone with the link can view, without an account.
+
+## Accounts
+
+Sign up at `/signup`, sign in at `/login`. Each account sees only its own rooms, furniture library and generations;
+someone else's room answers 404. Shared links (`/shared/<token>`) stay public and read-only.
+
+- Passwords are hashed with scrypt (salted). Sessions are signed cookies (HMAC-SHA256, 30 days) carrying only the user id.
+- **`AUTH_SECRET`** (server environment, at least 16 characters, required in production): signs sessions. Changing it signs everyone out.
+  `npm run dev` falls back to a development secret. The desktop app creates its own, encrypted on the computer.
+- **`ADMIN_EMAILS`** (comma-separated): these accounts get the furniture catalogue tools.
+- Accounts live in `public.app_users` (Supabase, migration `0008`) or `.data/users/` (local mode, per-computer; the desktop app has its own accounts).
+- Rooms made before accounts existed have no owner and are visible to nobody. Hand them over in the SQL editor:
+  `update public.projects set owner_id = '<user id>' where owner_id is null;`
 
 ## Furniture: ground and wall items
 
@@ -106,7 +120,8 @@ Conventions:
 | PUT | `/api/projects/:id` | Save `{ name, plan }` (validated by the domain) |
 | POST | `/api/projects/:id/share` | Get a read-only share token |
 | GET | `/api/shared/:token` | Read-only shared room (the desktop app also finds rooms shared from the web version) |
-| POST | `/api/publish/uploads`, `/api/publish` | Desktop publishing: signed upload targets, then the room. Needs the `x-muat-publish-key` header |
+| POST | `/api/publish/uploads`, `/api/publish` | Desktop publishing: signed upload targets, then the room. Needs a signed-in account (`Authorization: Bearer <token>` from `POST /api/auth/login`) |
+| POST | `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout` · GET `/api/auth/me` | Create an account, sign in (sets the session cookie, returns a token), sign out, who am I |
 | POST | `/api/uploads` | Upload an image (multipart `file`) → `{ url }` |
 | POST | `/api/listings/extract` | Read name, price, W × D × H from an image `{ imageUrl }` |
 | POST | `/api/generations` | Start Hi3D generation `{ projectId, imageUrls }` |

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatDimensions } from "@/domain/shared/dimensions";
-import { DEMO_USER } from "../auth/demo-user";
+import { useCurrentUser } from "../auth/current-user";
 import { api, ApiError, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
 import { useServiceStatus } from "../editor/hooks";
 import { Icon } from "../ui/icon";
@@ -31,6 +31,7 @@ function greeting(hour: number) {
 }
 
 export function SignedInHome() {
+  const user = useCurrentUser();
   const router = useRouter();
   const status = useServiceStatus();
   const [projects, setProjects] = useState<ProjectDto[] | null>(null);
@@ -97,8 +98,8 @@ export function SignedInHome() {
           </div>
           <p>{now?.toLocaleDateString("en-MY", { weekday: "long", day: "numeric", month: "long" }) ?? " "}</p>
           <div>
-            <span className="app-avatar" title={DEMO_USER.name}>
-              {DEMO_USER.initials}
+            <span className="app-avatar" title={user?.name}>
+              {user?.initials}
             </span>
           </div>
         </header>
@@ -106,7 +107,7 @@ export function SignedInHome() {
           <div className="home-greeting">
             <div>
               <span className="section-index">
-                {now ? greeting(now.getHours()) : "HELLO"}, {DEMO_USER.firstName.toUpperCase()}
+                {now ? greeting(now.getHours()) : "HELLO"}, {(user?.firstName ?? "").toUpperCase()}
               </span>
               <h1>
                 What are we

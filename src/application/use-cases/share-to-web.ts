@@ -3,6 +3,7 @@ import type { Furniture, Plan } from '@/domain/plan/plan'
 import type { FileStorage } from '../ports/file-storage'
 import type { ProjectRepository } from '../ports/project-repository'
 import type { SharedRoom, WebPublisher } from '../ports/web-publisher'
+import { getOwnedProject } from './projects'
 
 /**
  * Desktop sharing: a room lives only on this computer, so pressing Share publishes a read-only
@@ -18,8 +19,8 @@ export class ShareToWeb {
     private readonly web: WebPublisher,
   ) {}
 
-  async execute(input: { id: string }): Promise<{ shareToken: string; shareUrl: string }> {
-    const project = await this.projects.get(input.id)
+  async execute(input: { id: string; ownerId: string }): Promise<{ shareToken: string; shareUrl: string }> {
+    const project = await getOwnedProject(this.projects, input.id, input.ownerId)
     const local = new Set<string>()
     for (const f of project.plan.furniture) for (const url of fileUrls(f)) if (!this.published.has(url)) local.add(url)
 
@@ -66,5 +67,14 @@ export class GetSharedRoom {
     const remote = await this.web.getShared(input.shareToken)
     if (!remote) throw new NotFoundError('Shared project not found')
     return remote
+  }
+}
+
+/** Desktop Settings: sign in to the user's web account so shared rooms are published under it. */
+export class SignInToWeb {
+  constructor(private readonly web: WebPublisher) {}
+
+  execute(input: { email: string; password: string }) {
+    return this.web.signIn(input)
   }
 }

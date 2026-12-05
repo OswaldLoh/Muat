@@ -10,6 +10,8 @@ import type { ImageGenerator } from '@/application/ports/image-generator'
 import type { ListingExtractor } from '@/application/ports/listing-extractor'
 import type { PresetCatalogue } from '@/application/ports/preset-catalogue'
 import type { ProjectRepository } from '@/application/ports/project-repository'
+import type { UserRepository } from '@/application/ports/user-repository'
+import { GetUser, SignIn, SignUp } from '@/application/use-cases/accounts'
 import { ExtractListingDetails } from '@/application/use-cases/extract-listing-details'
 import { ListFurnitureLibrary } from '@/application/use-cases/furniture-library'
 import { GenerateConcepts } from '@/application/use-cases/generate-concepts'
@@ -26,7 +28,7 @@ import {
 } from '@/application/use-cases/projects'
 import { AddPreset, ListPresets, RetirePreset, UpdatePreset } from '@/application/use-cases/preset-catalogue'
 import { PublishRoom } from '@/application/use-cases/publish-room'
-import { GetSharedRoom, ShareToWeb } from '@/application/use-cases/share-to-web'
+import { GetSharedRoom, ShareToWeb, SignInToWeb } from '@/application/use-cases/share-to-web'
 import { UploadImage } from '@/application/use-cases/upload-image'
 import { ChatWithImagine } from '@/application/use-cases/imagine-chat'
 import type { ChatModel } from '@/application/ports/chat-model'
@@ -37,7 +39,9 @@ import { UnavailableChatModel, UnavailableConceptBriefWriter, UnavailableImageGe
 import { GltfTransformModelProcessor } from './gltf/gltf-transform-model-processor'
 import { Hi3DAssetGenerator, hi3dQuality, UnavailableAssetGenerator } from './hi3d/hi3d-asset-generator'
 import { UnavailableListingExtractor, VisionListingExtractor } from './llm/vision-listing-extractor'
-import { LocalConceptRepository, LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalProjectRepository } from './local/local-store'
+import { ScryptPasswordHasher } from './auth/scrypt-hasher'
+import { SupabaseUserRepository } from './supabase/user-repository'
+import { LocalConceptRepository, LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalProjectRepository, LocalUserRepository } from './local/local-store'
 import { LocalPresetCatalogue } from './local/local-presets'
 import { createSupabaseServerClient } from './supabase/client'
 import { SupabaseConceptRepository } from './supabase/concept-repository'
@@ -73,7 +77,7 @@ export type ServiceStatus = {
   hi3d: boolean
   llm: boolean
   imageGen: boolean
-  webShare: 'off' | 'needs-key' | 'ready'
+  webShare: 'off' | 'needs-signin' | 'ready'
   webUrl: string | null
 }
 
@@ -82,7 +86,7 @@ export function serviceStatus(): ServiceStatus {
     storage: env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY') ? 'supabase' : 'local',
     hi3d: Boolean(env('HI3D_ACCESS_KEY') && env('HI3D_SECRET_KEY')),
     llm: Boolean(env('LLM_API_KEY')),
-    webShare: !env('MUAT_WEB_URL') ? 'off' : env('MUAT_PUBLISH_KEY') ? 'ready' : 'needs-key',
+    webShare: !env('MUAT_WEB_URL') ? 'off' : env('MUAT_WEB_TOKEN') ? 'ready' : 'needs-signin',
     webUrl: env('MUAT_WEB_URL') ?? null,
     imageGen: Boolean(env('GEMINI_API_KEY')),
   }
@@ -97,6 +101,7 @@ function buildContainer() {
   let concepts: ConceptRepository
   let library: FurnitureLibrary
   let catalogue: PresetCatalogue
+  let users: UserRepository
   if (status.storage === 'supabase') {
     const db = createSupabaseServerClient()
     projects = new SupabaseProjectRepository(db)
@@ -105,6 +110,7 @@ function buildContainer() {
     concepts = new SupabaseConceptRepository(db)
     library = new SupabaseFurnitureLibrary(db)
     catalogue = new SupabasePresetCatalogue(db)
+    users = new SupabaseUserRepository(db)
   } else {
     console.warn('[muat] Supabase is not configured: storing projects and files under .data/ (development only)')
     const local = new LocalProjectRepository()
@@ -114,6 +120,7 @@ function buildContainer() {
     jobs = new LocalGenerationJobRepository()
     storage = new LocalFileStorage()
     concepts = new LocalConceptRepository()
+    users = new LocalUserRepository()
   }
 
   // The Hi3D API takes the image as a file upload, so it reads the stored image back.
@@ -133,7 +140,7 @@ function buildContainer() {
   const processor = new GltfTransformModelProcessor()
   // Set only by the desktop app: where a room is published so its link and QR code work for anyone.
   const webUrl = env('MUAT_WEB_URL')
-  const web = webUrl ? new HttpWebPublisher(webUrl, env('MUAT_PUBLISH_KEY') ?? null) : null
+  const web = webUrl ? new HttpWebPublisher(webUrl, env('MUAT_WEB_TOKEN') ?? null) : null
 
   // Text to 3D: a Gemini text model reads the description, Nano Banana draws it, Hi3D builds it.
   const geminiKey = env('GEMINI_API_KEY')
@@ -143,8 +150,13 @@ function buildContainer() {
   // MuatImagine chat: Gemini only (GEMINI_API_KEY from Google AI Studio).
   const chatModel: ChatModel = gemini ? new GeminiChatModel(gemini, env('GEMINI_CHAT_MODEL')) : new UnavailableChatModel()
 
+  const hasher = new ScryptPasswordHasher()
+
   return {
     storage,
+    signUp: new SignUp(users, hasher, uuidGenerator, systemClock),
+    signIn: new SignIn(users, hasher),
+    getUser: new GetUser(users),
     createProject: new CreateProject(projects, uuidGenerator, systemClock),
     listProjects: new ListProjects(projects),
     getProject: new GetProject(projects),
@@ -158,6 +170,7 @@ function buildContainer() {
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),
     getSharedProject: new GetSharedProject(projects),
     getSharedRoom: new GetSharedRoom(projects, web),
+    webSignIn: web ? new SignInToWeb(web) : null,
     shareToWeb: web ? new ShareToWeb(projects, storage, web) : null,
     publishRoom: new PublishRoom(storage, projects, uuidGenerator, systemClock),
     uploadImage: new UploadImage(storage, uuidGenerator),

@@ -27,7 +27,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
   const [image] = useState(() => snapshot());
 
   // Desktop app: a room lives on this computer, so sharing publishes a copy to the web version first.
-  const [desktop, setDesktop] = useState<"unknown" | "no" | "ready" | "needs-key">("unknown");
+  const [desktop, setDesktop] = useState<"unknown" | "no" | "ready" | "needs-signin">("unknown");
   const [publishing, setPublishing] = useState(false);
 
   const create = useCallback(async () => {
@@ -114,17 +114,17 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
                 ? "Anyone with the link sees a read-only copy of this room: the walls, the doorway and exactly where each item goes. It updates as you edit."
                 : "Anyone with the link or QR code sees a read-only copy of this room, in the web version of Muat and in the desktop app. Nothing leaves this computer until you press the button. The link stays the same and keeps working, and publishing again updates the room it shows."}
             </p>
-            {(desktop === "ready" || desktop === "needs-key") && (
-              <button className="app-button app-button--primary" type="button" onClick={create} disabled={publishing || desktop === "needs-key"}>
+            {(desktop === "ready" || desktop === "needs-signin") && (
+              <button className="app-button app-button--primary" type="button" onClick={create} disabled={publishing || desktop === "needs-signin"}>
                 {publishing ? "Publishing…" : link ? "Update the shared room (same link)" : "Publish a copy and get the link"}
               </button>
             )}
-            {desktop === "needs-key" && <p className="form-error">Add the web share key in Settings first.</p>}
+            {desktop === "needs-signin" && <p className="form-error">Sign in to your web account in Settings first.</p>}
             {error && <p className="form-error">{error}</p>}
             <label>
               <span>Share link</span>
               <div className="share-link__row">
-                <input readOnly value={link ?? (desktop === "ready" || desktop === "needs-key" ? "Not published yet" : "Creating link…")} onFocus={(e) => e.currentTarget.select()} />
+                <input readOnly value={link ?? (desktop === "ready" || desktop === "needs-signin" ? "Not published yet" : "Creating link…")} onFocus={(e) => e.currentTarget.select()} />
                 <button className="app-button app-button--primary" type="button" onClick={copy} disabled={!link}>
                   {copied ? "Copied" : "Copy link"}
                 </button>
@@ -159,7 +159,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
               </>
             ) : (
               <div className="share-qr__loading" aria-live="polite">
-                {error ? "No link" : desktop === "ready" || desktop === "needs-key" ? "Publish to get a QR code" : "Creating QR…"}
+                {error ? "No link" : desktop === "ready" || desktop === "needs-signin" ? "Publish to get a QR code" : "Creating QR…"}
               </div>
             )}
           </div>

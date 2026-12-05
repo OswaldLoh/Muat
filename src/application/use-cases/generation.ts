@@ -11,6 +11,7 @@ import type { FileStorage } from '../ports/file-storage'
 import type { GenerationJobRepository } from '../ports/generation-job-repository'
 import type { ModelProcessor } from '../ports/model-processor'
 import type { ProjectRepository } from '../ports/project-repository'
+import { getOwnedProject } from './projects'
 import type { Clock, IdGenerator } from '../ports/system'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -29,8 +30,8 @@ export class RequestFurnitureGeneration {
     private readonly dailyLimit: number,
   ) {}
 
-  async execute(input: { projectId: string; imageUrls: readonly string[] }): Promise<GenerationJob> {
-    await this.projects.get(input.projectId) // fail before spending Hi3D credits on a missing project
+  async execute(input: { projectId: string; ownerId: string; imageUrls: readonly string[] }): Promise<GenerationJob> {
+    await getOwnedProject(this.projects, input.projectId, input.ownerId) // fail before spending Hi3D credits on a missing project
     const recent = await this.jobs.countCreatedSince(new Date(this.clock.now().getTime() - DAY_MS))
     if (recent >= this.dailyLimit) {
       throw new QuotaExceededError(

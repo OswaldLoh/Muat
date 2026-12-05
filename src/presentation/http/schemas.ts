@@ -78,4 +78,5 @@ export const presetSchema = z.object({
   priceRM: z.number().nonnegative().nullable(),
 })
 
-export const loginSchema = z.object({ email: z.string().trim().toLowerCase(), password: z.string() })
+export const loginSchema = z.object({ email: z.string().max(254), password: z.string().max(200) })
+export const signupSchema = z.object({ email: z.string().max(254), name: z.string().max(200), password: z.string().max(200) })

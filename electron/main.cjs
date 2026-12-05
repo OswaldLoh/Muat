@@ -1,6 +1,7 @@
 // Electron main process: starts the bundled Next.js server on loopback and shows it in a locked-down window.
 const { app, BrowserWindow, ipcMain, safeStorage, session, shell } = require('electron')
 const { fork } = require('node:child_process')
+const crypto = require('node:crypto')
 const fs = require('node:fs')
 const http = require('node:http')
 const net = require('node:net')
@@ -15,7 +16,9 @@ let restarting = false
 
 // Third-party keys the user enters on the Settings page. Stored encrypted (Windows DPAPI via safeStorage),
 // then passed to the bundled server as environment variables at launch.
-const SECRET_KEYS = ['HI3D_ACCESS_KEY', 'HI3D_SECRET_KEY', 'LLM_API_KEY', 'MUAT_PUBLISH_KEY']
+const SECRET_KEYS = ['HI3D_ACCESS_KEY', 'HI3D_SECRET_KEY', 'LLM_API_KEY']
+// Session of the user's Muat web account (set from Settings), used to publish shared rooms under that account.
+const WEB_KEYS = ['MUAT_WEB_TOKEN', 'MUAT_WEB_EMAIL']
 // Rooms are published here so a share link and QR code work for anyone, and for the web version.
 const WEB_URL = process.env.MUAT_WEB_URL || 'https://muat3d.vercel.app'
 // Hi3D model quality is a preference, not a secret, but it lives in the same encrypted file and is handed
@@ -32,7 +35,7 @@ function readSecrets() {
   try {
     if (!safeStorage.isEncryptionAvailable() || !fs.existsSync(secretsFile())) return {}
     const parsed = JSON.parse(safeStorage.decryptString(fs.readFileSync(secretsFile())))
-    return Object.fromEntries([...SECRET_KEYS, 'HI3D_QUALITY'].filter(k => typeof parsed[k] === 'string' && parsed[k]).map(k => [k, parsed[k]]))
+    return Object.fromEntries([...SECRET_KEYS, ...WEB_KEYS, 'AUTH_SECRET', 'HI3D_QUALITY'].filter(k => typeof parsed[k] === 'string' && parsed[k]).map(k => [k, parsed[k]]))
   } catch {
     return {} // unreadable (for example another Windows user): behave as if no keys were saved
   }
@@ -42,6 +45,15 @@ function readSecrets() {
 function serverEnv(stored) {
   const { HI3D_QUALITY, ...secrets } = stored
   return { ...secrets, ...(QUALITY_ENV[HI3D_QUALITY] ?? QUALITY_ENV[DEFAULT_QUALITY]) }
+}
+
+/** Signs this computer's local accounts. Random per install, kept encrypted beside the other secrets. */
+function ensureAuthSecret() {
+  const secrets = readSecrets()
+  if (secrets.AUTH_SECRET || !safeStorage.isEncryptionAvailable()) return secrets
+  const next = { ...secrets, AUTH_SECRET: crypto.randomBytes(32).toString('hex') }
+  writeSecrets(next)
+  return next
 }
 
 function writeSecrets(secrets) {
@@ -86,7 +98,7 @@ function launchServer(port) {
     env: {
       ...process.env,
       MUAT_WEB_URL: WEB_URL,
-      ...serverEnv(readSecrets()),
+      ...serverEnv(ensureAuthSecret()),
       ELECTRON_RUN_AS_NODE: '1',
       NODE_ENV: 'production',
       PORT: String(port),
@@ -160,7 +172,8 @@ function registerKeyHandlers() {
         secureStorage: safeStorage.isEncryptionAvailable(),
         hi3d: Boolean(secrets.HI3D_ACCESS_KEY && secrets.HI3D_SECRET_KEY),
         llm: Boolean(secrets.LLM_API_KEY),
-        share: Boolean(secrets.MUAT_PUBLISH_KEY),
+        share: Boolean(secrets.MUAT_WEB_TOKEN),
+        webEmail: secrets.MUAT_WEB_EMAIL ?? null,
         webUrl: WEB_URL,
         quality: QUALITY_ENV[secrets.HI3D_QUALITY] ? secrets.HI3D_QUALITY : DEFAULT_QUALITY,
         devServer: Boolean(DEV_URL),
@@ -193,10 +206,32 @@ function registerKeyHandlers() {
   ipcMain.handle(
     'muat:clear-keys',
     guard(async () => {
-      // Removing keys keeps the quality choice.
-      const { HI3D_QUALITY } = readSecrets()
+      // Removing keys keeps the quality choice and the key that signs local accounts in.
+      const { HI3D_QUALITY, AUTH_SECRET } = readSecrets()
       fs.rmSync(secretsFile(), { force: true })
-      if (HI3D_QUALITY) writeSecrets({ HI3D_QUALITY })
+      const keep = { ...(HI3D_QUALITY ? { HI3D_QUALITY } : {}), ...(AUTH_SECRET ? { AUTH_SECRET } : {}) }
+      if (Object.keys(keep).length) writeSecrets(keep)
+      return apply()
+    }),
+  )
+
+  // Web account: Settings signs in on the web version and hands the session token here, to be stored encrypted.
+  ipcMain.handle(
+    'muat:save-web-account',
+    guard(async input => {
+      const token = typeof input?.token === 'string' ? input.token.trim() : ''
+      const email = typeof input?.email === 'string' ? input.email.trim() : ''
+      if (!token || token.length > 512 || /\s/.test(token) || !email || email.length > 254) throw new Error('The web account details look invalid')
+      writeSecrets({ ...readSecrets(), MUAT_WEB_TOKEN: token, MUAT_WEB_EMAIL: email })
+      return apply()
+    }),
+  )
+
+  ipcMain.handle(
+    'muat:forget-web-account',
+    guard(async () => {
+      const { MUAT_WEB_TOKEN, MUAT_WEB_EMAIL, ...rest } = readSecrets()
+      writeSecrets(rest)
       return apply()
     }),
   )

@@ -5,15 +5,13 @@ import type { Plan } from '@/domain/plan/plan'
 import type { ProjectKind } from '@/domain/project/project'
 import { NotFoundError, ValidationError } from '@/domain/shared/errors'
 
-export const PUBLISH_KEY_HEADER = 'x-muat-publish-key'
-
 /** Talks to the deployed web version over HTTPS. Only https addresses (or localhost, for tests) are accepted. */
 export class HttpWebPublisher implements WebPublisher {
   readonly webUrl: string
 
   constructor(
     webUrl: string,
-    private readonly key: string | null,
+    private readonly token: string | null,
   ) {
     const url = new URL(webUrl)
     const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
@@ -21,9 +19,9 @@ export class HttpWebPublisher implements WebPublisher {
     this.webUrl = url.origin
   }
 
-  private requireKey(): string {
-    if (!this.key) throw new ServiceUnavailableError('Add the web share key in Settings to share rooms from the desktop app')
-    return this.key
+  private requireToken(): string {
+    if (!this.token) throw new ServiceUnavailableError('Sign in to your Muat web account in Settings to share rooms from the desktop app')
+    return this.token
   }
 
   private async call<T>(path: string, init: RequestInit): Promise<T> {
@@ -34,7 +32,8 @@ export class HttpWebPublisher implements WebPublisher {
       throw new ServiceUnavailableError('Could not reach the web version of Muat. Check your internet connection.')
     }
     const body = (await response.json().catch(() => null)) as { error?: string } | null
-    if (response.status === 401) throw new UnauthorizedError('The web share key was refused. Check it in Settings.')
+    if (response.status === 401 && path === '/api/auth/login') throw new UnauthorizedError(body?.error ?? 'Email or password is incorrect')
+    if (response.status === 401) throw new UnauthorizedError('Your web account session expired. Sign in again in Settings.')
     if (response.status === 404) throw new NotFoundError(body?.error ?? 'Not found')
     if (response.status === 400) throw new ValidationError(body?.error ?? 'The web version rejected the room')
     if (!response.ok) throw new ServiceUnavailableError(body?.error ?? `The web version answered HTTP ${response.status}`)
@@ -44,9 +43,19 @@ export class HttpWebPublisher implements WebPublisher {
   private post<T>(path: string, body: unknown): Promise<T> {
     return this.call<T>(path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', [PUBLISH_KEY_HEADER]: this.requireKey() },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.requireToken()}` },
       body: JSON.stringify(body),
     })
+  }
+
+  async signIn(input: { email: string; password: string }): Promise<{ token: string; email: string; name: string }> {
+    const result = await this.call<{ token?: string; email?: string; name?: string }>('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+    if (!result.token || !result.email) throw new ServiceUnavailableError('The web version returned an unexpected answer')
+    return { token: result.token, email: result.email, name: result.name ?? result.email }
   }
 
   async prepare(files: PublishFileSpec[]): Promise<PublishTarget[]> {
@@ -73,7 +82,7 @@ export class HttpWebPublisher implements WebPublisher {
     if (!response.ok) throw new ServiceUnavailableError(`Uploading a file failed (HTTP ${response.status})`)
   }
 
-  finish(input: { name: string; kind: ProjectKind; plan: Plan }): Promise<{ shareToken: string }> {
+  finish(input: { name: string; kind: ProjectKind; plan: Plan; token?: string }): Promise<{ shareToken: string }> {
     return this.post('/api/publish', input)
   }
 

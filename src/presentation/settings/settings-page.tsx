@@ -7,7 +7,7 @@ import { Icon } from "../ui/icon";
 import { AppLogo } from "../ui/primitives";
 
 type Quality = "cheapest" | "balanced" | "best";
-type KeyStatus = { ok: true; secureStorage: boolean; hi3d: boolean; llm: boolean; share: boolean; webUrl: string; quality: Quality; devServer: boolean };
+type KeyStatus = { ok: true; secureStorage: boolean; hi3d: boolean; llm: boolean; share: boolean; webEmail: string | null; webUrl: string; quality: Quality; devServer: boolean };
 
 const QUALITIES: { id: Quality; label: string; credits: number; note: string }[] = [
   { id: "cheapest", label: "Cheapest", credits: 15, note: "Low-detail textures, flat materials. Fine for checking fit." },
@@ -19,8 +19,10 @@ type Result = { ok: true; restarted?: boolean } | { ok: false; error: string };
 /** Provided by electron/preload.cjs. Absent in a normal browser. */
 type MuatDesktop = {
   getKeyStatus: () => Promise<KeyStatus | { ok: false; error: string }>;
-  saveKeys: (keys: { HI3D_ACCESS_KEY?: string; HI3D_SECRET_KEY?: string; LLM_API_KEY?: string; MUAT_PUBLISH_KEY?: string; HI3D_QUALITY?: Quality }) => Promise<Result>;
+  saveKeys: (keys: { HI3D_ACCESS_KEY?: string; HI3D_SECRET_KEY?: string; LLM_API_KEY?: string; HI3D_QUALITY?: Quality }) => Promise<Result>;
   clearKeys: () => Promise<Result>;
+  saveWebAccount: (account: { token: string; email: string }) => Promise<Result>;
+  forgetWebAccount: () => Promise<Result>;
 };
 
 const desktop = (): MuatDesktop | null => (window as unknown as { muatDesktop?: MuatDesktop }).muatDesktop ?? null;
@@ -36,7 +38,10 @@ export function SettingsPage() {
   const [accessKey, setAccessKey] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [llmKey, setLlmKey] = useState("");
-  const [shareKey, setShareKey] = useState("");
+  const [webEmail, setWebEmail] = useState("");
+  const [webPassword, setWebPassword] = useState("");
+  const [webError, setWebError] = useState<string | null>(null);
+  const [webBusy, setWebBusy] = useState(false);
   const [link, setLink] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   const [quality, setQuality] = useState<Quality | null>(null);
@@ -72,7 +77,6 @@ export function SettingsPage() {
     setAccessKey("");
     setSecretKey("");
     setLlmKey("");
-    setShareKey("");
     setQuality(null);
     setSaved(message);
     if (bridge) await refresh(bridge);
@@ -85,7 +89,7 @@ export function SettingsPage() {
     setBusy(true);
     setError(null);
     setSaved(null);
-    const result = await bridge.saveKeys({ HI3D_ACCESS_KEY: accessKey, HI3D_SECRET_KEY: secretKey, LLM_API_KEY: llmKey, MUAT_PUBLISH_KEY: shareKey, HI3D_QUALITY: quality ?? undefined });
+    const result = await bridge.saveKeys({ HI3D_ACCESS_KEY: accessKey, HI3D_SECRET_KEY: secretKey, LLM_API_KEY: llmKey, HI3D_QUALITY: quality ?? undefined });
     await finish(result, result.ok && result.restarted === false ? "Saved. Restart the app to use the new keys." : "Saved and applied.");
   };
 
@@ -97,8 +101,40 @@ export function SettingsPage() {
     await finish(await bridge.clearKeys(), "All keys removed.");
   };
 
+  const signInToWeb = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!bridge) return;
+    setWebBusy(true);
+    setWebError(null);
+    setSaved(null);
+    try {
+      const response = await fetch("/api/web/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: webEmail, password: webPassword }) });
+      const body = (await response.json().catch(() => null)) as { token?: string; email?: string; error?: string } | null;
+      if (!response.ok || !body?.token || !body.email) throw new Error(body?.error ?? "Could not sign in to the web version.");
+      const result = await bridge.saveWebAccount({ token: body.token, email: body.email });
+      if (!result.ok) throw new Error(result.error);
+      setWebPassword("");
+      setWebEmail("");
+      setSaved("Signed in to the web version. Shared rooms are published under this account.");
+      await refresh(bridge);
+    } catch (err) {
+      setWebError(err instanceof Error ? err.message : "Could not sign in to the web version.");
+    }
+    setWebBusy(false);
+  };
+
+  const signOutOfWeb = async () => {
+    if (!bridge) return;
+    setWebBusy(true);
+    setWebError(null);
+    const result = await bridge.forgetWebAccount();
+    if (!result.ok) setWebError(result.error);
+    else await refresh(bridge);
+    setWebBusy(false);
+  };
+
   const chosen = quality ?? status?.quality ?? "best";
-  const dirty = Boolean(accessKey || secretKey || llmKey || shareKey || (quality && quality !== status?.quality));
+  const dirty = Boolean(accessKey || secretKey || llmKey || (quality && quality !== status?.quality));
 
   return (
     <main className="product-home">
@@ -150,6 +186,54 @@ export function SettingsPage() {
             </div>
 
             {bridge && (
+              <div className="settings__card">
+                <b>Web account</b>
+                {status?.share ? (
+                  <>
+                    <p>
+                      Signed in to {status.webUrl} as <b>{status.webEmail}</b>. Share publishes a copy of your room there, under this account, so its link and QR code work for anyone.
+                    </p>
+                    <div className="settings__actions">
+                      <button className="app-button app-button--secondary" type="button" onClick={signOutOfWeb} disabled={webBusy}>
+                        Sign out of the web version
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <form onSubmit={signInToWeb} noValidate>
+                    <p>
+                      Sign in with your account on {status?.webUrl ?? "the web version"} to share rooms from this app.{" "}
+                      {status && (
+                        <a href={`${status.webUrl}/signup`} target="_blank" rel="noreferrer">
+                          Create one
+                        </a>
+                      )}
+                    </p>
+                    <label>
+                      <span>Email</span>
+                      <input type="email" autoComplete="off" value={webEmail} onChange={(e) => setWebEmail(e.target.value)} />
+                    </label>
+                    <label>
+                      <span>Password</span>
+                      <input type="password" autoComplete="off" value={webPassword} onChange={(e) => setWebPassword(e.target.value)} />
+                      <small className="settings__hint">Your password is sent only to the web version to sign in and is not saved on this computer.</small>
+                    </label>
+                    <div className="settings__actions">
+                      <button className="app-button app-button--primary" type="submit" disabled={webBusy || !webEmail || !webPassword || status?.secureStorage === false}>
+                        {webBusy ? "Signing in…" : "Sign in"}
+                      </button>
+                    </div>
+                  </form>
+                )}
+                {webError && (
+                  <p className="form-error" role="alert">
+                    <span aria-hidden="true">×</span> {webError}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {bridge && (
               <form className="settings__card" onSubmit={save} noValidate>
                 <div className="settings__status">
                   <span className={status?.hi3d ? "settings__dot settings__dot--on" : "settings__dot"} aria-hidden="true" />
@@ -177,11 +261,6 @@ export function SettingsPage() {
                   <input type="password" autoComplete="off" spellCheck={false} value={llmKey} onChange={(e) => setLlmKey(e.target.value)} placeholder={status?.llm ? "Saved. Leave blank to keep" : ""} />
                 </label>
 
-                <label>
-                  <span>Web share key (optional)</span>
-                  <input type="password" autoComplete="off" spellCheck={false} value={shareKey} onChange={(e) => setShareKey(e.target.value)} placeholder={status?.share ? "Saved. Leave blank to keep" : ""} />
-                  <small className="settings__hint">Lets Share publish a copy of a room to {status?.webUrl ?? "the web version"}, so its link and QR code work for anyone. Ask the web version&apos;s owner for the key.</small>
-                </label>
                 <label>
                   <span>3D model quality</span>
                   <select value={chosen} onChange={(e) => setQuality(e.target.value as Quality)}>
@@ -213,7 +292,7 @@ export function SettingsPage() {
                   <button className="app-button app-button--primary" type="submit" disabled={busy || !dirty || status?.secureStorage === false}>
                     {busy ? "Applying…" : "Save settings"}
                   </button>
-                  <button className="app-button app-button--secondary" type="button" onClick={clear} disabled={busy || !(status?.hi3d || status?.llm || status?.share)}>
+                  <button className="app-button app-button--secondary" type="button" onClick={clear} disabled={busy || !(status?.hi3d || status?.llm)}>
                     Remove saved keys
                   </button>
                 </div>

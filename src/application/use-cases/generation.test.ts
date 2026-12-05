@@ -89,33 +89,33 @@ describe('furniture generation use cases', () => {
     projects = new InMemoryProjects()
     jobs = new InMemoryJobs()
     generator = new ScriptedGenerator()
-    await projects.save(newProject({ id: 'p1', name: 'Living room', now: clock.now() }))
+    await projects.save(newProject({ id: 'p1', name: 'Living room', ownerId: 'u1', now: clock.now() }))
   })
 
   const request = (dailyLimit = 20) => new RequestFurnitureGeneration(projects, generator, jobs, ids, clock, dailyLimit)
   const sync = () => new SyncGenerationJob(generator, processor, storage, jobs, clock)
 
   it('does not spend Hi3D credits for a missing project', async () => {
-    await expect(request().execute({ projectId: 'missing', imageUrls: ['https://a/i.jpg'] })).rejects.toThrow(NotFoundError)
+    await expect(request().execute({ projectId: 'missing', ownerId: 'u1', imageUrls: ['https://a/i.jpg'] })).rejects.toThrow(NotFoundError)
     expect(generator.started).toBe(0)
   })
 
   it('stops starting Hi3D jobs once the daily limit is reached', async () => {
-    await request(2).execute({ projectId: 'p1', imageUrls: ['https://a/1.jpg'] })
-    await request(2).execute({ projectId: 'p1', imageUrls: ['https://a/2.jpg'] })
-    await expect(request(2).execute({ projectId: 'p1', imageUrls: ['https://a/3.jpg'] })).rejects.toThrow(QuotaExceededError)
+    await request(2).execute({ projectId: 'p1', ownerId: 'u1', imageUrls: ['https://a/1.jpg'] })
+    await request(2).execute({ projectId: 'p1', ownerId: 'u1', imageUrls: ['https://a/2.jpg'] })
+    await expect(request(2).execute({ projectId: 'p1', ownerId: 'u1', imageUrls: ['https://a/3.jpg'] })).rejects.toThrow(QuotaExceededError)
     expect(generator.started).toBe(2)
   })
 
   it('does not count jobs older than 24 hours toward the limit', async () => {
     const old = new Date(clock.now().getTime() - 25 * 60 * 60 * 1000)
     await jobs.save({ id: 'old', projectId: 'p1', externalJobId: 'x', imageUrls: [], status: 'pending', step: null, createdAt: old, updatedAt: old })
-    await request(1).execute({ projectId: 'p1', imageUrls: ['https://a/1.jpg'] })
+    await request(1).execute({ projectId: 'p1', ownerId: 'u1', imageUrls: ['https://a/1.jpg'] })
     expect(generator.started).toBe(1)
   })
 
   it('records progress, then stores the normalised model when Hi3D is done', async () => {
-    const job = await request().execute({ projectId: 'p1', imageUrls: ['https://a/i.jpg'] })
+    const job = await request().execute({ projectId: 'p1', ownerId: 'u1', imageUrls: ['https://a/i.jpg'] })
 
     generator.next = { state: 'pending', step: 'Building shape' }
     expect(await sync().execute({ jobId: job.id })).toMatchObject({ status: 'pending', step: 'Building shape' })
@@ -129,7 +129,7 @@ describe('furniture generation use cases', () => {
   })
 
   it('marks the job failed when Hi3D fails, and stops polling afterwards', async () => {
-    const job = await request().execute({ projectId: 'p1', imageUrls: ['https://a/i.jpg'] })
+    const job = await request().execute({ projectId: 'p1', ownerId: 'u1', imageUrls: ['https://a/i.jpg'] })
     generator.next = { state: 'failed', reason: 'Image too blurry' }
     expect(await sync().execute({ jobId: job.id })).toMatchObject({ status: 'failed', reason: 'Image too blurry' })
     generator.next = { state: 'ready', modelUrl: 'https://hi3d/raw.glb' }

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { Furniture, Plan } from "@/domain/plan/plan";
 import { emptyPlan } from "@/domain/plan/plan-operations";
 import { formatDimensions } from "@/domain/shared/dimensions";
-import { DEMO_USER } from "../auth/demo-user";
+import { useCurrentUser } from "../auth/current-user";
 import { Icon } from "../ui/icon";
 import { AppLogo } from "../ui/primitives";
 import { catalogueApi, type PresetDto } from "../catalogue/catalogue-api";
@@ -199,6 +199,7 @@ function presetItem(p: PresetDto): Furniture {
 }
 
 function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: Furniture) => void }) {
+  const user = useCurrentUser();
   const status = useServiceStatus();
   const plan = usePlan();
   const viewMode = useEditor((s) => s.viewMode);
@@ -296,8 +297,8 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
           <button className="workspace-share" type="button" data-testid="furniture-save" disabled={!dirty || saving} onClick={save}>
             {saving ? "Saving…" : dirty ? "Save" : "Saved"}
           </button>
-          <span className="app-avatar" title={DEMO_USER.name}>
-            {DEMO_USER.initials}
+          <span className="app-avatar" title={user?.name}>
+            {user?.initials}
           </span>
         </div>
       </header>

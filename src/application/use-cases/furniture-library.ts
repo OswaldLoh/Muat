@@ -4,7 +4,7 @@ import type { FurnitureLibrary } from '../ports/furniture-library'
 export class ListFurnitureLibrary {
   constructor(private readonly library: FurnitureLibrary) {}
 
-  execute(): Promise<LibraryItem[]> {
-    return this.library.list()
+  execute(input: { ownerId: string }): Promise<LibraryItem[]> {
+    return this.library.list(input.ownerId)
   }
 }

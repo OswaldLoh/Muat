@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { catalogueApi } from "../catalogue/catalogue-api";
-import { DEMO_USER } from "../auth/demo-user";
+import { resetCurrentUser, useCurrentUser } from "../auth/current-user";
 import { api } from "../editor/api";
 import { Icon } from "../ui/icon";
 import { Brand } from "../ui/primitives";
@@ -14,6 +14,7 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   // Only the administrator sees the catalogue tools; everyone else gets admin: false.
+  const user = useCurrentUser();
   const [admin, setAdmin] = useState(false);
   useEffect(() => {
     let live = true;
@@ -29,6 +30,7 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
   const signOut = async () => {
     setSigningOut(true);
     await api.logout().catch(() => {});
+    resetCurrentUser();
     router.replace("/login");
     router.refresh();
   };
@@ -77,10 +79,10 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
           Back to website
         </Link>
         <div className="sidebar-profile">
-          <span>{DEMO_USER.initials}</span>
+          <span>{user?.initials ?? ""}</span>
           <div>
-            <b>{DEMO_USER.name}</b>
-            <small>{admin ? "Administrator" : "Demo account"}</small>
+            <b>{user?.name ?? " "}</b>
+            <small>{admin ? "Administrator" : (user?.email ?? " ")}</small>
           </div>
           <button type="button" onClick={signOut} disabled={signingOut} aria-label="Sign out" title="Sign out">
             <Icon name="arrow" size={16} />

@@ -1,4 +1,5 @@
 import { ZodError } from 'zod'
+import { EmailTakenError } from '@/application/ports/user-repository'
 import { QuotaExceededError, ServiceUnavailableError, UnauthorizedError } from '@/application/errors'
 import { InvalidStateError, NotFoundError, ValidationError } from '@/domain/shared/errors'
 
@@ -16,6 +17,7 @@ export async function handle(run: () => Promise<Response>): Promise<Response> {
     if (error instanceof ValidationError) return Response.json({ error: error.message }, { status: 400 })
     if (error instanceof NotFoundError) return Response.json({ error: error.message }, { status: 404 })
     if (error instanceof InvalidStateError) return Response.json({ error: error.message }, { status: 409 })
+    if (error instanceof EmailTakenError) return Response.json({ error: error.message }, { status: 409 })
     if (error instanceof QuotaExceededError) return Response.json({ error: error.message }, { status: 429 })
     if (error instanceof UnauthorizedError) return Response.json({ error: error.message }, { status: 401 })
     if (error instanceof ServiceUnavailableError) return Response.json({ error: error.message }, { status: 503 })
