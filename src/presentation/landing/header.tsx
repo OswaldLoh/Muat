@@ -26,7 +26,6 @@ export function Header() {
         <Brand href="#top" />
         <nav className="header__nav" aria-label={t("nav.primary")}>
           <a href="#how">{t("nav.how")}</a>
-          <a href="#sellers">{t("nav.sellers")}</a>
           <a href="#pricing">{t("nav.pricing")}</a>
         </nav>
         <div className="header__actions">
@@ -54,11 +53,8 @@ export function Header() {
             <a href="#how" onClick={close}>
               {t("nav.how")} <span>01</span>
             </a>
-            <a href="#sellers" onClick={close}>
-              {t("nav.sellers")} <span>02</span>
-            </a>
             <a href="#pricing" onClick={close}>
-              {t("nav.pricing")} <span>03</span>
+              {t("nav.pricing")} <span>02</span>
             </a>
           </nav>
           <LanguageSwitch />

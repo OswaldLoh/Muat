@@ -25,16 +25,12 @@ export async function Hero() {
             </p>
             <div className="hero__buttons hero__in" style={{ "--i": 3 } as React.CSSProperties}>
               <Button href="/signup">{t("hero.cta")}</Button>
-              <Button href="#sellers" variant="secondary">
-                {t("hero.ctaSellers")}
-              </Button>
             </div>
             <p className="hero__note-free hero__in" style={{ "--i": 4 } as React.CSSProperties}>
               <Icon name="check" size={14} /> {t("hero.note")}
             </p>
             <div className="powered hero__in" style={{ "--i": 5 } as React.CSSProperties}>
               <Icon name="spark" size={15} /> {t("hero.powered")} <b>Hi3D</b>
-              <span /> {t("hero.used")}
             </div>
           </div>
           <div className="hero__visual hero__in hero__in--visual" style={{ "--i": 2 } as React.CSSProperties}>
@@ -56,9 +52,9 @@ export async function Hero() {
       <section className="metrics">
         <div className="shell metrics__grid">
           <Reveal>
-            <strong>32%</strong>
+            <strong>{t("metrics.free.value")}</strong>
             <span>
-              <Lines text={t("metrics.returns")} />
+              <Lines text={t("metrics.free")} />
             </span>
           </Reveal>
           <Reveal delay={90}>
@@ -79,27 +75,13 @@ export async function Hero() {
   );
 }
 
-const sellerNames = ["Jati Muar Living", "Rumah Rotan Co.", "Seri Perabot", "Teak & Tenun", "Lantai Home", "Perabot Ah Seng"];
-
-export async function LogoCloud() {
+export async function QuoteBand() {
   const t = await getT();
   return (
-    <section className="logos ruled">
-      <div className="logos__label-wrap">
-        <p className="section-label">{t("logos.label")}</p>
-      </div>
-      <div className="logos__ticker">
-        <div className="logos__track">
-          {/* duplicated twice for a seamless loop */}
-          {[0, 1].map((pass) =>
-            sellerNames.map((name, i) => (
-              <span key={`${pass}-${name}`} className={`logo-type logo-type--${i}`} aria-hidden={pass === 1 ? "true" : undefined}>
-                {name}
-              </span>
-            ))
-          )}
-        </div>
-      </div>
+    <section className="quote-band ruled">
+      <Reveal className="shell">
+        <blockquote>{t("quote.band")}</blockquote>
+      </Reveal>
     </section>
   );
 }
@@ -153,45 +135,6 @@ export async function Features() {
   );
 }
 
-export async function SellerProcess() {
-  const t = await getT();
-  const steps = [
-    { n: "01", icon: "layers", key: "sellers.step1" },
-    { n: "02", icon: "spark", key: "sellers.step2" },
-    { n: "03", icon: "scan", key: "sellers.step3" },
-  ] as const;
-  return (
-    <section className="seller-process" id="sellers">
-      <div className="shell">
-        <Reveal className="seller-process__intro">
-          <span className="section-index">{t("sellers.index")}</span>
-          <h2>
-            <Lines text={t("sellers.title")} />
-          </h2>
-          <p>{t("sellers.intro")}</p>
-          <Button href="#pricing" variant="light">
-            {t("sellers.cta")}
-          </Button>
-        </Reveal>
-        <div className="seller-steps">
-          {steps.map((step, i) => (
-            <Reveal key={step.n} delay={i * 110}>
-              <article>
-                <span>{t("sellers.stepLabel", { n: Number(step.n) })}</span>
-                <div className="step-icon">
-                  <Icon name={step.icon} size={28} />
-                </div>
-                <h3>{t(`${step.key}.title`)}</h3>
-                <p>{t(`${step.key}.body`)}</p>
-              </article>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export async function Testimonials() {
   const t = await getT();
   return (
@@ -224,18 +167,6 @@ export async function Testimonials() {
               </div>
             </article>
           </Reveal>
-          <Reveal delay={110}>
-            <article>
-              <blockquote>{t("stories.q3")}</blockquote>
-              <div className="person">
-                <span>HO</span>
-                <p>
-                  <b>{t("stories.q3.name")}</b>
-                  <small>{t("stories.q3.role")}</small>
-                </p>
-              </div>
-            </article>
-          </Reveal>
         </div>
       </div>
     </section>
@@ -246,8 +177,6 @@ export async function Pricing() {
   const t = await getT();
   const plans = [
     { key: "plan.buyer", price: t("plan.buyer.price"), suffix: "", href: "/signup", featured: false },
-    { key: "plan.seller", price: "RM 99", suffix: t("pricing.month"), href: "/signup", featured: true },
-    { key: "plan.showroom", price: "RM 299", suffix: t("pricing.month"), href: "/contact?topic=showroom", featured: false },
   ] as const;
   return (
     <section className="pricing ruled" id="pricing">
@@ -263,7 +192,7 @@ export async function Pricing() {
             <p>{t("pricing.intro")}</p>
           </div>
         </Reveal>
-        <div className="plans">
+        <div className="plans plans--single">
           {plans.map((plan, i) => (
             <Reveal key={plan.key} delay={i * 100}>
               <article className={`plan-card ${plan.featured ? "plan-card--featured" : ""}`}>
@@ -302,7 +231,7 @@ export async function Closing() {
       <div className="closing__lines" />
       <Reveal className="shell closing__inner">
         <div className="kicker kicker--inverse">
-          <span>07</span> {t("closing.kicker")}
+          <span>06</span> {t("closing.kicker")}
         </div>
         <h2>
           <Lines text={t("closing.title")} />
@@ -310,9 +239,6 @@ export async function Closing() {
         <div className="closing__actions">
           <Button href="/signup" variant="light">
             {t("hero.cta")}
-          </Button>
-          <Button href="#sellers" variant="secondary">
-            {t("hero.ctaSellers")}
           </Button>
         </div>
       </Reveal>
@@ -339,11 +265,6 @@ export async function Footer() {
               <b>{t("footer.product")}</b>
               <Link href="/signup">{t("footer.planner")}</Link>
               <a href="#how">{t("footer.fit")}</a>
-            </div>
-            <div>
-              <b>{t("footer.sellers")}</b>
-              <a href="#sellers">{t("footer.catalogue")}</a>
-              <a href="#sellers">{t("footer.qr")}</a>
               <a href="#pricing">{t("nav.pricing")}</a>
             </div>
             <div>

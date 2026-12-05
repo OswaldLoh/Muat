@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { checkFit } from "@/domain/fit-check/fit-check";
 import { furnitureFootprint, wallPiecePolygon, wallPolygon } from "@/domain/plan/plan-geometry";
@@ -208,9 +207,13 @@ export function FitDemo() {
           <p className="demo__hint">
             <Icon name="move" size={14} /> {touched ? t("demo.hint.after") : t("demo.hint.start")}
           </p>
-          <Link className="demo__skip" href="#how">
-            {t("demo.skip")}
-          </Link>
+          <button
+            type="button"
+            className="demo__skip"
+            onClick={() => document.getElementById("how")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          >
+            {t("demo.skip")} <Icon name="chevron" size={14} />
+          </button>
         </Reveal>
       </div>
     </section>

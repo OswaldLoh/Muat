@@ -1,28 +1,28 @@
 import { FAQ } from "@/presentation/landing/faq";
 import { FitDemo } from "@/presentation/landing/fit-demo";
+import { HashScroll } from "@/presentation/landing/hash-scroll";
 import { Header } from "@/presentation/landing/header";
 import {
   Closing,
   Features,
   Footer,
   Hero,
-  LogoCloud,
   Pricing,
-  SellerProcess,
+  QuoteBand,
   Testimonials,
 } from "@/presentation/landing/sections";
 
 export default function LandingPage() {
   return (
     <>
+      <HashScroll />
       <Header />
       <main id="top">
         <Hero />
-        <LogoCloud />
+        <QuoteBand />
         <FitDemo />
         <Features />
         <Testimonials />
-        <SellerProcess />
         <Pricing />
         <FAQ />
         <Closing />

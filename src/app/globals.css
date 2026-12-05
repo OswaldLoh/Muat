@@ -4851,8 +4851,16 @@ html { scroll-padding-top: 88px; }
 .demo__piece:active { cursor: grabbing; }
 .demo__piece:focus-visible polygon { stroke-width: 7; }
 .demo__hint { display: flex; align-items: center; gap: 6px; margin: 10px 4px 0; color: var(--muted); font-size: 13px; }
-.demo__skip { display: inline-block; margin: 6px 4px 0; font-size: 13px; color: var(--teal); }
+.demo__skip { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 10px 4px; min-height: 44px; font: inherit; font-size: 14px; color: var(--teal); background: none; border: 0; cursor: pointer; position: relative; z-index: 2; }
+.demo__skip:hover { text-decoration: underline; }
 @media (max-width: 860px) {
   .demo { padding: 56px 0; }
   .demo__inner { grid-template-columns: 1fr; gap: 28px; }
 }
+
+/* Quote band under the hero, and a single pricing card */
+.quote-band { padding: 72px 0; text-align: center; background: var(--surface); }
+.quote-band blockquote { margin: 0 auto; max-width: 20ch; font-family: var(--display); font-size: clamp(32px, 5.4vw, 60px); line-height: 1.12; letter-spacing: -0.02em; color: var(--ink); text-wrap: balance; }
+.plans.plans--single { grid-template-columns: minmax(0, 440px); justify-content: center; }
+@media (max-width: 860px) { .quote-band { padding: 48px 0; } .plans.plans--single { grid-template-columns: minmax(0, 1fr); } }
+.quote-grid { grid-template-columns: minmax(0, 1fr); }

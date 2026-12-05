@@ -7,14 +7,14 @@ import { Lines } from "../i18n/lines";
 import { useT } from "../i18n/provider";
 import { Brand, LanguageSwitch } from "../ui/primitives";
 
-const TOPICS = ["showroom", "seller", "other"] as const;
+const TOPICS = ["question", "feedback", "other"] as const;
 type Topic = (typeof TOPICS)[number];
 
-/** Contact form for the showroom plan and sales questions. Design stage: it shows the confirmation but sends nothing yet. */
+/** Contact form for questions and feedback. Design stage: it shows the confirmation but sends nothing yet. */
 export function ContactForm() {
   const t = useT();
   const asked = useSearchParams().get("topic");
-  const [topic, setTopic] = useState<Topic>(TOPICS.includes(asked as Topic) ? (asked as Topic) : "showroom");
+  const [topic, setTopic] = useState<Topic>(TOPICS.includes(asked as Topic) ? (asked as Topic) : "question");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
