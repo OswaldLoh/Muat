@@ -263,6 +263,8 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
 
 const toolHints: Record<Tool, string> = {
   select: "Drag items to move them · R to rotate · drag empty space to pan",
+  move: "Drag the X / Y / Z arrows on the selected item to move it in 3D",
+  resize: "Drag the X / Y / Z dots on the selected item to stretch its width, depth or height",
   wall: "Click to start a wall, click again to place it · type a length + Enter · Alt for free angles · Esc to finish",
   door: "Click on a wall to place an 80 cm door",
   window: "Click on a wall to place a 120 cm window",
@@ -342,6 +344,20 @@ export function ResetViewButton() {
   );
 }
 
+/** Three dots at the X / Y / Z handle positions of the resize gizmo, in its red / green / blue axis colours. */
+function ResizeDotsIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <line x1="8" y1="8" x2="13.5" y2="8" stroke="#d64545" strokeWidth="1" />
+      <line x1="8" y1="8" x2="12" y2="12" stroke="#3a9a4a" strokeWidth="1" />
+      <line x1="8" y1="8" x2="8" y2="2.5" stroke="#3b6fd6" strokeWidth="1" />
+      <circle cx="13.5" cy="8" r="2" fill="#d64545" />
+      <circle cx="12" cy="12" r="2" fill="#3a9a4a" />
+      <circle cx="8" cy="2.5" r="2" fill="#3b6fd6" />
+    </svg>
+  );
+}
+
 function CanvasToolbar({ editable }: { editable: boolean }) {
   const tool = useEditor((s) => s.tool);
   const viewMode = useEditor((s) => s.viewMode);
@@ -377,6 +393,27 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
       {editable && drawing && <span />}
       {editable && (
         <>
+          <button
+            type="button"
+            className={tool === "move" ? "active" : ""}
+            aria-pressed={tool === "move"}
+            aria-label="Move selected item (X / Y / Z gizmo)"
+            title="Move selected item — X / Y / Z gizmo (M)"
+            onClick={() => store.setTool(tool === "move" ? "select" : "move")}
+          >
+            <Icon name="move" size={16} />
+          </button>
+          <button
+            type="button"
+            className={tool === "resize" ? "active" : ""}
+            aria-pressed={tool === "resize"}
+            aria-label="Stretch selected item along X / Y / Z"
+            title="Stretch selected item — X / Y / Z dots (S)"
+            onClick={() => store.setTool(tool === "resize" ? "select" : "resize")}
+          >
+            <ResizeDotsIcon />
+          </button>
+          <span />
           <button type="button" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!history.canUndo} onClick={history.undo}>
             ↶
           </button>

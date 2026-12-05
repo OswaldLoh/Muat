@@ -36,7 +36,7 @@ import { newId } from './ids'
  */
 
 export type Selection = { kind: 'wall' | 'opening' | 'furniture' | 'room'; id: string } | null
-export type Tool = 'select' | 'wall' | 'door' | 'window' | 'opening'
+export type Tool = 'select' | 'move' | 'resize' | 'wall' | 'door' | 'window' | 'opening'
 export type ViewMode = '2d' | '3d' | 'split' | 'walk'
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error'
 export type JobState = { status: 'pending'; step: string | null } | { status: 'ready' } | { status: 'failed'; reason: string }
@@ -378,7 +378,11 @@ export const editorStore = createStore<EditorState>()(
         setDragging: dragging => set({ dragging }),
 
         select: selection => set({ selection }),
-        setTool: tool => set({ tool, selection: tool === 'select' ? get().selection : null }),
+        setTool: tool =>
+          set({
+            tool,
+            selection: tool === 'select' || tool === 'move' || tool === 'resize' ? get().selection : null,
+          }),
         setViewMode: viewMode => set({ viewMode, tool: viewMode === '2d' || viewMode === 'split' ? get().tool : 'select' }),
         setSnap: snap => set({ snap }),
         focusOn: point => set({ focus: { point, id: ++focusId } }),
