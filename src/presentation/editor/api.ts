@@ -24,6 +24,19 @@ export type SharedProjectDto = { name: string; plan: Plan; updatedAt: string }
 
 export type PresetProjectDto = ProjectDto & { isPreset: true; description: string | null }
 
+/** What Add furniture's Save and the item editor send for an item of "My furniture". */
+export type LibraryItemInput = {
+  name: string
+  dims: Dimensions
+  priceRM: number | null
+  sourceImageUrl: string | null
+  modelUrl: string | null
+  sellerUrl?: string | null
+  category?: string | null
+  remark?: string | null
+  generationJobId?: string | null
+}
+
 export type ListingDetailsDto = {
   name: string | null
   priceRM: number | null
@@ -160,16 +173,10 @@ export const api = {
   getGeneration: (id: string) => request<GenerationJobDto>(`/api/generations/${encodeURIComponent(id)}`),
   uploadModel,
   generateConcept: (prompt: string) => request<ConceptDto>('/api/concepts', json('POST', { prompt })),
-  addLibraryItem: (item: {
-    name: string
-    dims: Dimensions
-    priceRM: number | null
-    sourceImageUrl: string | null
-    modelUrl: string | null
-    category?: string | null
-    remark?: string | null
-    generationJobId?: string | null
-  }) => request<LibraryItemDto>('/api/furniture', json('POST', item)),
+  addLibraryItem: (item: LibraryItemInput) => request<LibraryItemDto>('/api/furniture', json('POST', item)),
+  getLibraryItem: (id: string) => request<LibraryItemDto>(`/api/furniture/${encodeURIComponent(id)}`),
+  updateLibraryItem: (id: string, item: LibraryItemInput) =>
+    request<LibraryItemDto>(`/api/furniture/${encodeURIComponent(id)}`, json('PATCH', item)),
   listSuggested: () => request<PresetProjectDto[]>('/api/suggested'),
   listPresetRooms: () => request<PresetProjectDto[]>('/api/catalogue/rooms'),
   listPresetHouses: () => request<PresetProjectDto[]>('/api/catalogue/houses'),

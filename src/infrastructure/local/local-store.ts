@@ -164,6 +164,19 @@ export class LocalFurnitureLibrary implements FurnitureLibrary {
     await writeJson(path.join(this.dir, `${safeId(item.id)}.json`), { ...item, createdAt: item.createdAt.toISOString() })
   }
 
+  async get(id: string): Promise<LibraryItem> {
+    const item = (await this.list()).find(i => i.id === id)
+    if (!item) throw new NotFoundError('That item is no longer in your furniture')
+    return item
+  }
+
+  /** Development store: only items saved from Add furniture (in no room) are edited here. */
+  async update(item: LibraryItem): Promise<void> {
+    const file = path.join(this.dir, `${safeId(item.id)}.json`)
+    if (!(await readJson<StoredLibraryItem>(file))) throw new NotFoundError('That item is no longer in your furniture')
+    await writeJson(file, { ...item, createdAt: item.createdAt.toISOString() })
+  }
+
   async list(): Promise<LibraryItem[]> {
     const items = new Map<string, LibraryItem>()
     for (const p of await this.projects.list()) {

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useParams, useSearchParams } from "next/navigation";
-import { FurnitureWorkspace, NewFurnitureWorkspace, PresetWorkspace } from "./furniture-workspace";
+import { FurnitureWorkspace, LibraryItemWorkspace, NewFurnitureWorkspace, PresetWorkspace } from "./furniture-workspace";
 import { EditorWorkspace, SharedRoomViewer, WorkspaceMessage } from "./workspace";
 
 export function PlannerRoute() {
@@ -33,6 +33,11 @@ const NewFurnitureClient = dynamic(() => import("./furniture-workspace").then((m
   ssr: false,
   loading: () => <WorkspaceMessage title="Opening a new item…" />,
 });
+
+export function LibraryItemRoute() {
+  const { itemId } = useParams<{ itemId: string }>();
+  return <LibraryItemWorkspace key={itemId} itemId={itemId} />;
+}
 
 export function NewFurnitureRoute() {
   return <NewFurnitureClient />;

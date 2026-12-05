@@ -132,25 +132,43 @@ export class SupabaseFurnitureLibrary implements FurnitureLibrary {
       .limit(200)
       .returns<LibraryRow[]>()
     if (error) throw new Error(`Listing furniture failed: ${error.message}`)
-    return (data ?? []).map(r => {
-      // One placement in a live project, to open the item in the furniture editor.
-      const placed = r.project_furniture?.find(p => p.projects) ?? null
-      return {
-        id: r.id,
-        name: r.name,
-        dims: { w: r.w, d: r.d, h: r.h },
-        modelUrl: r.model_url,
-        sourceImageUrl: r.source_image_url,
-        sellerUrl: r.seller_url,
-        category: r.category ?? null,
-        remark: r.remark ?? null,
-        priceRM: r.price_rm,
-        generationJobId: r.generation_job_id,
-        usedIn: placed?.projects?.name ?? null,
-        usedAt: placed ? { projectId: placed.project_id, furnitureId: placed.id } : null,
-        createdAt: new Date(r.created_at),
-      }
-    })
+    return (data ?? []).map(toLibraryItem)
+  }
+
+  async get(id: string): Promise<LibraryItem> {
+    const { data, error } = await this.db
+      .from('furniture_items')
+      .select('*, project_furniture(id, project_id, projects(name))')
+      .eq('id', id)
+      .eq('is_preset', false)
+      .maybeSingle<LibraryRow>()
+    if (error) throw new Error(`Loading furniture failed: ${error.message}`)
+    if (!data) throw new NotFoundError('That item is no longer in your furniture')
+    return toLibraryItem(data)
+  }
+
+  async update(item: LibraryItem): Promise<void> {
+    const { data, error } = await this.db
+      .from('furniture_items')
+      .update({
+        name: item.name,
+        w: item.dims.w,
+        d: item.dims.d,
+        h: item.dims.h,
+        price_rm: item.priceRM,
+        seller_url: item.sellerUrl,
+        source_image_url: item.sourceImageUrl,
+        model_url: item.modelUrl,
+        generation_job_id: item.generationJobId,
+        category: item.category,
+        remark: item.remark,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', item.id)
+      .eq('is_preset', false)
+      .select('id')
+    if (error) throw new Error(`Saving furniture failed: ${error.message}`)
+    if (!data?.length) throw new NotFoundError('That item is no longer in your furniture')
   }
 
   async add(item: LibraryItem): Promise<void> {
@@ -169,5 +187,25 @@ export class SupabaseFurnitureLibrary implements FurnitureLibrary {
       remark: item.remark,
     })
     if (error) throw new Error(`Saving furniture failed: ${error.message}`)
+  }
+}
+
+function toLibraryItem(r: LibraryRow): LibraryItem {
+  // One placement in a live project, to open the item in the furniture editor.
+  const placed = r.project_furniture?.find(p => p.projects) ?? null
+  return {
+    id: r.id,
+    name: r.name,
+    dims: { w: r.w, d: r.d, h: r.h },
+    modelUrl: r.model_url,
+    sourceImageUrl: r.source_image_url,
+    sellerUrl: r.seller_url,
+    category: r.category ?? null,
+    remark: r.remark ?? null,
+    priceRM: r.price_rm,
+    generationJobId: r.generation_job_id,
+    usedIn: placed?.projects?.name ?? null,
+    usedAt: placed ? { projectId: placed.project_id, furnitureId: placed.id } : null,
+    createdAt: new Date(r.created_at),
   }
 }

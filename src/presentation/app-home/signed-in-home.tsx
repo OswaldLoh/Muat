@@ -283,13 +283,13 @@ export function SignedInHome() {
               );
               return (
                 <div className="project-card" key={f.id}>
-                  {f.usedAt ? (
-                    <Link href={`/planner/${f.usedAt.projectId}/furniture/${f.usedAt.furnitureId}`} className="room-card">
-                      {preview}
-                    </Link>
-                  ) : (
-                    <div className="room-card">{preview}</div>
-                  )}
+                  {/* In a room: edit it there. In no room yet (saved from Add furniture): its own editor. */}
+                  <Link
+                    href={f.usedAt ? `/planner/${f.usedAt.projectId}/furniture/${f.usedAt.furnitureId}` : `/app/furniture/${f.id}`}
+                    className="room-card"
+                  >
+                    {preview}
+                  </Link>
                 </div>
               );
             })}

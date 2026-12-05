@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import type { Furniture, Plan } from "@/domain/plan/plan";
 import { emptyPlan } from "@/domain/plan/plan-operations";
 import { formatDimensions } from "@/domain/shared/dimensions";
@@ -13,7 +13,7 @@ import { Icon } from "../ui/icon";
 import { AppLogo } from "../ui/primitives";
 import { BusyLabel, Spinner } from "../ui/spinner";
 import { catalogueApi, type PresetDto } from "../catalogue/catalogue-api";
-import { api, ApiError, type ConceptDto, type ServiceStatusDto } from "./api";
+import { api, ApiError, type ConceptDto, type LibraryItemDto, type ServiceStatusDto } from "./api";
 import { newId } from "./ids";
 import { useGenerationPoller, useServiceStatus } from "./hooks";
 import { DescribeStep } from "./panels/add-furniture-flow";
@@ -187,6 +187,84 @@ export function PresetWorkspace({ presetId }: { presetId: string }) {
   }
   if (!origin) return <WorkspaceMessage title="Opening the catalogue item…" />;
   return <FurnitureShell origin={origin} onSaved={(item) => setOrigin({ ...origin, item })} />;
+}
+
+/**
+ * Editor for an item of "My furniture" that is in no room yet (/app/furniture/[id]), e.g. one saved
+ * from Add furniture. Same focused view; Save writes back to the furniture library.
+ */
+export function LibraryItemWorkspace({ itemId }: { itemId: string }) {
+  const [origin, setOrigin] = useState<Origin | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    api
+      .getLibraryItem(itemId)
+      .then((dto) => {
+        if (!live) return;
+        const item = libraryFurniture(dto);
+        editorStore.getState().load({ projectId: null, kind: "room", name: item.name, plan: soloPlan(item), readOnly: false });
+        editorStore.setState({ selection: { kind: "furniture", id: item.id }, viewMode: "3d" });
+        setOrigin({
+          item,
+          subtitle: dto.usedIn ? `In ${dto.usedIn}` : "Your furniture · not in a room yet",
+          back: { href: "/app#furniture", label: "Dashboard" },
+          open: null,
+          save: async (edited) =>
+            libraryFurniture(
+              await api.updateLibraryItem(dto.id, {
+                name: edited.name,
+                dims: edited.dims,
+                priceRM: edited.priceRM,
+                sourceImageUrl: edited.sourceImageUrl,
+                modelUrl: edited.modelUrl,
+                sellerUrl: dto.sellerUrl,
+                category: edited.category ?? null,
+                remark: edited.remark ?? null,
+                generationJobId: edited.modelUrl ? null : edited.generationJobId,
+              }),
+            ),
+        });
+      })
+      .catch((e) => live && setError(e instanceof ApiError ? e.message : "Couldn't open this item"));
+    return () => {
+      live = false;
+    };
+  }, [itemId]);
+
+  if (error) {
+    return (
+      <WorkspaceMessage title="We couldn't find this furniture" text={error}>
+        <Link className="app-button app-button--primary" href="/app">
+          Back to dashboard <Icon name="arrow" size={16} />
+        </Link>
+      </WorkspaceMessage>
+    );
+  }
+  if (!origin) return <WorkspaceMessage title="Opening your furniture…" />;
+  return <FurnitureShell origin={origin} onSaved={(item) => setOrigin({ ...origin, item })} />;
+}
+
+/** A library item as a furniture item, so the editor and inspector can show it. */
+function libraryFurniture(i: LibraryItemDto): Furniture {
+  return {
+    id: i.id,
+    name: i.name,
+    dims: i.dims,
+    position: { x: 0, y: 0 },
+    rotationDeg: 0,
+    elevation: 0,
+    locked: false,
+    modelUrl: i.modelUrl,
+    generationJobId: i.generationJobId,
+    sourceImageUrl: i.sourceImageUrl,
+    priceRM: i.priceRM,
+    sellerUrl: i.sellerUrl,
+    category: i.category,
+    remark: i.remark,
+    itemId: i.id,
+  };
 }
 
 /** A preset as a furniture item, so the editor and inspector can show it. */
@@ -393,16 +471,19 @@ function draftItem(): Furniture {
  */
 export function NewFurnitureWorkspace() {
   const status = useServiceStatus();
-  // Loads the empty draft into the editor once, before the first render of the shell.
+  // A fresh, empty draft every time the page is shown. Next.js keeps a page's state alive when you
+  // navigate away and back, so a load done once would bring back the last item (and Save would add
+  // it a second time). Layout effects re-run each time the page is shown again, before it paints.
   // projectId null: no autosave ever sees this draft; nothing exists on the server until Save.
-  useState(() => {
+  useLayoutEffect(() => {
     const draft = draftItem();
     editorStore.getState().load({ projectId: null, kind: "room", name: "New furniture", plan: soloPlan(draft), readOnly: false });
     editorStore.setState({ selection: { kind: "furniture", id: draft.id }, viewMode: "3d" });
-    return draft.id;
-  });
+  }, []);
+  // Keyed by the draft, so the shell's own state (saving, notes) starts over with each new draft.
+  const draftId = useEditor((s) => s.plan.furniture[0]?.id ?? "none");
 
-  return <NewFurnitureShell status={status} />;
+  return <NewFurnitureShell key={draftId} status={status} />;
 }
 
 function NewFurnitureShell({ status }: { status: ServiceStatusDto | null }) {
