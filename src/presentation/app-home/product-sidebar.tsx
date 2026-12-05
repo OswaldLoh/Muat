@@ -8,8 +8,9 @@ import { DEMO_USER } from "../auth/demo-user";
 import { api } from "../editor/api";
 import { Icon } from "../ui/icon";
 import { Brand } from "../ui/primitives";
+import styles from "./product-sidebar.module.css";
 
-export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses" | "catalogue" | "settings" }) {
+export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses" | "imagine" | "catalogue" | "settings" }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   // Only the administrator sees the catalogue tools; everyone else gets admin: false.
@@ -51,17 +52,25 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
           <Icon name="move" size={18} />
           Furniture
         </Link>
+        <Link className={active === "imagine" ? "active" : ""} href="/app/imagine">
+          <Icon name="chat" size={18} />
+          MuatImagine
+        </Link>
         <Link className={active === "settings" ? "active" : ""} href="/app/settings">
           <Icon name="gear" size={18} />
           Settings
         </Link>
-        {admin && (
+      </nav>
+      {/* Administrator tools: their own subsection, shown only to the administrator. */}
+      {admin && (
+        <nav className={styles.adminNav} aria-label="Administrator">
+          <span className={styles.adminLabel}>Administrator</span>
           <Link className={active === "catalogue" ? "active" : ""} href="/app/catalogue">
             <Icon name="spark" size={18} />
-            Catalogue
+            Furniture catalogue
           </Link>
-        )}
-      </nav>
+        </nav>
+      )}
       <div className="product-sidebar__bottom">
         <Link href="/">
           <Icon name="chevron" size={18} />

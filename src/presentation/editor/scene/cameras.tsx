@@ -32,6 +32,14 @@ function keysGoTo(view: "2d" | "3d"): boolean {
 
 function roomFrame(plan: Plan) {
   const b = planBounds(plan);
+  if (!b && plan.furniture.length > 0) {
+    // No walls (the single-item editor): frame the furniture, with room to see it whole.
+    const xs = plan.furniture.flatMap((f) => [f.position.x - Math.max(f.dims.w, f.dims.d) / 2, f.position.x + Math.max(f.dims.w, f.dims.d) / 2]);
+    const ys = plan.furniture.flatMap((f) => [f.position.y - Math.max(f.dims.w, f.dims.d) / 2, f.position.y + Math.max(f.dims.w, f.dims.d) / 2]);
+    const h = Math.max(...plan.furniture.map((f) => f.elevation + f.dims.h));
+    const span = Math.max(m(Math.max(...xs) - Math.min(...xs)), m(h), 0.5) * 1.6;
+    return { cx: m((Math.min(...xs) + Math.max(...xs)) / 2), cz: m((Math.min(...ys) + Math.max(...ys)) / 2), w: span, d: span };
+  }
   if (!b) return { cx: 2.1, cz: 1.7, w: 4.2, d: 3.4 };
   return { cx: m((b.min.x + b.max.x) / 2), cz: m((b.min.y + b.max.y) / 2), w: Math.max(m(b.max.x - b.min.x), 1), d: Math.max(m(b.max.y - b.min.y), 1) };
 }
@@ -149,8 +157,16 @@ export function OrbitCamera({ plan }: { plan: Plan }) {
     if (!cam || !ctl) return;
     const f = roomFrame(editorStore.getState().plan);
     const span = Math.max(f.w, f.d);
-    ctl.object.position.set(f.cx + span * 0.5, span * 1.25 + 2, f.cz + span * 1.0);
-    ctl.target.set(f.cx, 0.5, f.cz);
+    const plan = editorStore.getState().plan;
+    if (plan.walls.length === 0 && plan.furniture.length > 0) {
+      // A single item: a three-quarter view at eye level, aimed at its middle.
+      const h = Math.max(...plan.furniture.map((i) => m(i.elevation + i.dims.h)));
+      ctl.object.position.set(f.cx + span * 0.8, h * 0.5 + span * 0.6, f.cz + span * 1.1);
+      ctl.target.set(f.cx, h * 0.45, f.cz);
+    } else {
+      ctl.object.position.set(f.cx + span * 0.5, span * 1.25 + 2, f.cz + span * 1.0);
+      ctl.target.set(f.cx, 0.5, f.cz);
+    }
     ctl.update();
   }, [cam, fitId, hasWalls]);
 

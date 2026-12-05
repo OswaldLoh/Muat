@@ -6,16 +6,17 @@ import { PlacementPicker } from "./placement-picker";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { Icon } from "../../ui/icon";
 import { PoweredByHi3D, Status } from "../../ui/primitives";
-import { api, ApiError, type LibraryItemDto, type ServiceStatusDto } from "../api";
+import { api, ApiError, type ConceptDto, type LibraryItemDto, type ServiceStatusDto } from "../api";
 import { ModelPreview } from "../scene/model-preview";
 import { CatalogueStep } from "./catalogue-step";
 import { editorStore, useEditor, type ItemGen } from "../store";
 
-type Step = "methods" | "upload" | "details" | "glb" | "library" | "catalogue" | "generating" | "review";
+type Step = "methods" | "upload" | "describe" | "details" | "glb" | "library" | "catalogue" | "generating" | "review";
 
 const titles: Record<Step, string> = {
   methods: "Add furniture",
   upload: "Upload a photo or screenshot",
+  describe: "Describe your furniture",
   details: "Check the item details",
   glb: "Upload a 3D model",
   library: "From your furniture",
@@ -29,6 +30,14 @@ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 type Form = { name: string; price: string; w: string; d: string; h: string; placement: Placement; mountKind: MountKind };
 const emptyForm: Form = { name: "", price: "", w: "", d: "", h: "", placement: "floor", mountKind: "picture" };
 
+const DESCRIBE_EXAMPLES = [
+  "Grey 3-seater fabric sofa with slim wooden legs, 210 cm wide",
+  "Round walnut coffee table, 80 cm across",
+  "Rattan accent armchair with a cream seat cushion",
+  "White 2-door wardrobe with brass handles",
+];
+const DESCRIBE_MAX = 500;
+
 const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
@@ -41,6 +50,8 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
   const [chosenStep, setStep] = useState<Step>("methods");
   const [preview, setPreview] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  /** Where the item's image came from: an uploaded photo, or one generated from a description. */
+  const [source, setSource] = useState<"photo" | "concept" | null>(null);
   const [note, setNote] = useState<{ kind: "ai" | "warn" | "pending" | "error"; text: string } | null>(null);
   const uploadRef = useRef<{ file: File; promise: Promise<string | null> } | null>(null);
   const [form, setForm] = useState<Form>(emptyForm);
@@ -117,9 +128,28 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
     }
     setPreview(URL.createObjectURL(file));
     setImageUrl(null);
+    setSource("photo");
     setForm(emptyForm);
     setStep("details");
     startUpload(file);
+  };
+
+  /** The shopper picked one of the generated images: continue exactly as with an uploaded photo. */
+  const pickConcept = (concept: ConceptDto, url: string) => {
+    const field = (v: number | null) => (v !== null ? String(v) : "");
+    setPreview(url);
+    setImageUrl(url);
+    setSource("concept");
+    uploadRef.current = null;
+    setError(null);
+    setForm((f) => ({ ...f, name: concept.name, price: "", w: field(concept.dims.w), d: field(concept.dims.d), h: field(concept.dims.h) }));
+    const missing = [concept.dims.w, concept.dims.d, concept.dims.h].some((v) => v === null);
+    setNote(
+      missing
+        ? { kind: "warn", text: "Generated images have no real size. Enter the item's width, depth and height so it fits your room exactly." }
+        : { kind: "ai", text: "We took the name and size from your description. Check them before placing it." },
+    );
+    setStep("details");
   };
 
   /** Asks Hi3D to build the model for a placed item; failures stay on the item with a reason. */
@@ -191,7 +221,7 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
         </header>
 
         {step === "methods" && (
-          <div className="method-grid method-grid--tiles">
+          <div className={`method-grid method-grid--tiles${status?.imageGen ? " method-grid--five" : ""}`}>
             <button type="button" onClick={() => setStep("upload")}>
               <span>
                 <Icon name="scan" size={25} />
@@ -199,12 +229,23 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
               <b>Photo or screenshot</b>
               <small>AI reads the size from a listing or tag</small>
             </button>
+            {status?.imageGen && (
+              <button type="button" onClick={() => setStep("describe")}>
+                <span>
+                  <Icon name="spark" size={25} />
+                </span>
+                <b>Describe it</b>
+                <small>Type what it looks like; AI draws it for Hi3D</small>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 setForm(emptyForm);
                 setNote(null);
                 setImageUrl(null);
+                setPreview(null);
+                setSource(null);
                 setStep("details");
               }}
             >
@@ -259,12 +300,14 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
           </div>
         )}
 
+        {step === "describe" && <DescribeStep hi3d={Boolean(status?.hi3d)} onUse={pickConcept} />}
+
         {step === "details" && (
           <form className="details-step" onSubmit={place}>
             <div className="source-preview">
               {preview ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview} alt="Uploaded furniture" />
+                <img src={preview} alt={source === "concept" ? "Generated furniture" : "Uploaded furniture"} />
               ) : (
                 <div className="source-placeholder">
                   <Icon name="measure" size={30} />
@@ -273,7 +316,9 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
               <span>
                 {!preview
                   ? "No photo: true-size box"
-                  : note?.kind === "error"
+                  : source === "concept"
+                    ? "Generated image ✓"
+                    : note?.kind === "error"
                     ? "Upload failed"
                     : imageUrl
                       ? "Photo uploaded ✓"
@@ -349,6 +394,7 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
           <GeneratingStep
             item={placed}
             preview={preview}
+            sourceLabel={source === "concept" ? "Image generated" : "Photo uploaded"}
             job={job}
             gen={gen}
             onRetry={placed.sourceImageUrl ? () => startGeneration(placed.id, placed.sourceImageUrl!) : undefined}
@@ -406,6 +452,7 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
 function GeneratingStep({
   item,
   preview,
+  sourceLabel,
   job,
   gen,
   onRetry,
@@ -414,6 +461,7 @@ function GeneratingStep({
 }: {
   item: Furniture;
   preview: string | null;
+  sourceLabel: string;
   job: ReturnType<typeof editorStore.getState>["jobs"][string] | undefined;
   gen: ItemGen | undefined;
   onRetry?: () => void;
@@ -428,7 +476,7 @@ function GeneratingStep({
   const failed = job?.status === "failed" || gen?.status === "error";
   const reason = gen?.status === "error" ? gen.reason : job?.status === "failed" ? job.reason : "";
   const stepText =
-    gen?.status === "starting" ? "Sending the photo to Hi3D" : job?.status === "pending" ? job.step ?? "Starting Hi3D" : failed ? "Generation failed" : "Starting Hi3D";
+    gen?.status === "starting" ? "Sending the image to Hi3D" : job?.status === "pending" ? job.step ?? "Starting Hi3D" : failed ? "Generation failed" : "Starting Hi3D";
 
   return (
     <div className="generation-step">
@@ -452,7 +500,7 @@ function GeneratingStep({
         <h3>{failed ? `Hi3D couldn't build ${item.name}` : `Hi3D is building ${item.name}`}</h3>
         <p>
           {failed
-            ? `${reason} The true-size box is in your room, with your photo.`
+            ? `${reason} The true-size box is in your room, with its image.`
             : "The true-size box is already in your room. Keep arranging; we'll swap in the model when it's ready (usually 1–3 minutes)."}
         </p>
         {!failed && (
@@ -463,7 +511,7 @@ function GeneratingStep({
         <ul>
           <li className="done">
             <span />
-            Photo uploaded <b>Done</b>
+            {sourceLabel} <b>Done</b>
           </li>
           <li className="done">
             <span />
@@ -494,6 +542,118 @@ function GeneratingStep({
           </button>
         </div>
         <PoweredByHi3D className="flow-powered" size={14} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Text to image: the shopper describes the item, the server draws 2 product shots (Nano Banana),
+ * and the chosen one continues like an uploaded photo. Nothing goes to Hi3D until one is picked.
+ */
+function DescribeStep({ hi3d, onUse }: { hi3d: boolean; onUse: (concept: ConceptDto, imageUrl: string) => void }) {
+  const [prompt, setPrompt] = useState("");
+  const [concept, setConcept] = useState<ConceptDto | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!busy) return;
+    const t = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [busy]);
+
+  const generate = async (e: FormEvent) => {
+    e.preventDefault();
+    if (prompt.trim().length < 3) return setError("Describe the item in a few words.");
+    setError(null);
+    setSeconds(0);
+    setBusy(true);
+    try {
+      const result = await api.generateConcept(prompt);
+      setConcept(result);
+      setChosen(result.imageUrls[0] ?? null);
+    } catch (err) {
+      setError(message(err, "Generating the images failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="describe-step">
+      <form className="describe-form" onSubmit={generate}>
+        <label>
+          <span>What does it look like?</span>
+          <textarea
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            maxLength={DESCRIBE_MAX}
+            rows={5}
+            placeholder="e.g. Grey 3-seater fabric sofa with slim wooden legs, 210 cm wide"
+            disabled={busy}
+          />
+          <small className="describe-count">
+            {prompt.length}/{DESCRIBE_MAX}
+          </small>
+        </label>
+        <div className="describe-examples" aria-label="Examples">
+          {DESCRIBE_EXAMPLES.map((example) => (
+            <button type="button" key={example} onClick={() => setPrompt(example)} disabled={busy}>
+              {example}
+            </button>
+          ))}
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <button className="flow-primary" type="submit" disabled={busy || prompt.trim().length < 3}>
+          {busy ? "Drawing 2 options…" : concept ? "Draw 2 new options" : "Draw 2 options"} <Icon name="spark" />
+        </button>
+        <p className="flow-hint">
+          Mention the material, colour and style. Include the size (e.g. &quot;210 cm wide&quot;) and we&apos;ll fill it in. Each try counts toward today&apos;s
+          limit; nothing goes to Hi3D until you pick an image.
+        </p>
+      </form>
+
+      <div className="concept-panel" aria-live="polite">
+        {busy ? (
+          <div className="concept-empty">
+            <span className="spinner" aria-hidden="true" />
+            <b>Drawing your {concept ? "new " : ""}options · {seconds}s</b>
+            <p>Usually 20–60 seconds.</p>
+          </div>
+        ) : concept && concept.imageUrls.length > 0 ? (
+          <>
+            <div className="concept-options" role="radiogroup" aria-label="Generated images">
+              {concept.imageUrls.map((url, i) => (
+                <button
+                  type="button"
+                  key={url}
+                  role="radio"
+                  aria-checked={chosen === url}
+                  aria-label={`Option ${i + 1}`}
+                  className="concept-option"
+                  onClick={() => setChosen(url)}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt={`${concept.name}, option ${i + 1}`} />
+                  <span>{chosen === url ? <Icon name="check" size={13} /> : i + 1}</span>
+                </button>
+              ))}
+            </div>
+            {concept.imageUrls.length === 1 && <p className="flow-hint">Only one image could be drawn this time. Draw again for more options.</p>}
+            <button className="flow-primary" type="button" disabled={!chosen} onClick={() => chosen && onUse(concept, chosen)}>
+              {hi3d ? "Use this image and confirm the size" : "Use this image"} <Icon name="arrow" />
+            </button>
+          </>
+        ) : (
+          <div className="concept-empty">
+            <Icon name="spark" size={28} />
+            <b>Your 2 options appear here</b>
+            <p>Pick the one that looks right. Hi3D builds the 3D model from it.</p>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -548,7 +708,7 @@ function GlbStep({ attachTo, initial, onDone }: { attachTo: Furniture | null; in
           <Icon name="spark" size={26} />
         </span>
         <b>{file ? file.name : "Choose a .glb file"}</b>
-        <p>Export GLB from Hi3D Agent, up to 50 MB</p>
+        <p>Export GLB from Hi3D Agent, up to 100 MB</p>
       </label>
       <div className="details-form">
         {attachTo ? (

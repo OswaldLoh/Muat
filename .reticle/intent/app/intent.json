@@ -1,0 +1,37 @@
+{
+  "intents": {
+    "inline:opening-a-furniture-item-from-the-dashboard-show-f26c6de5": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/app"
+          },
+          {
+            "contains": "75 × 60 × 120 cm",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1796455941824,
+      "id": "inline:opening-a-furniture-item-from-the-dashboard-show-f26c6de5",
+      "provenBy": {
+        "at": 1796455945341,
+        "grade": "presence",
+        "runId": "drive-7450b257d71456a8",
+        "verdictId": "reticle_act_and_wait:1796455945341"
+      },
+      "state": "proved",
+      "statement": "Opening a furniture item from the dashboard shows only that item; a size change saved there persists back into its room.",
+      "status": "proved",
+      "subject": "app",
+      "surface": {
+        "route": "/app"
+      },
+      "updatedAt": 1796455945352
+    }
+  },
+  "subject": "app",
+  "version": 1
+}

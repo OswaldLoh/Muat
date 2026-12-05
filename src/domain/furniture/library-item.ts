@@ -15,5 +15,7 @@ export type LibraryItem = Readonly<{
   generationJobId: string | null
   /** Name of a project the item is placed in, if any. */
   usedIn: string | null
+  /** One placement of the item (room + item id), to open it in the furniture editor. Null if in no room. */
+  usedAt: Readonly<{ projectId: string; furnitureId: string }> | null
   createdAt: Date
 }>

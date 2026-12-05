@@ -39,6 +39,7 @@ export type LibraryItemDto = {
   priceRM: number | null
   generationJobId: string | null
   usedIn: string | null
+  usedAt: { projectId: string; furnitureId: string } | null
   createdAt: string
 }
 
@@ -46,9 +47,18 @@ export type ServiceStatusDto = {
   storage: 'supabase' | 'local'
   hi3d: boolean
   llm: boolean
+  imageGen: boolean
   /** Desktop app only: whether Share publishes to the web version. */
   webShare?: 'off' | 'needs-key' | 'ready'
   webUrl?: string | null
+}
+
+/** Images drawn from a text description; the chosen one goes to Hi3D like an uploaded photo. */
+export type ConceptDto = {
+  id: string
+  name: string
+  dims: { w: number | null; d: number | null; h: number | null }
+  imageUrls: string[]
 }
 
 export class ApiError extends Error {
@@ -147,6 +157,7 @@ export const api = {
     request<GenerationJobDto>('/api/generations', json('POST', { projectId, imageUrls })),
   getGeneration: (id: string) => request<GenerationJobDto>(`/api/generations/${encodeURIComponent(id)}`),
   uploadModel,
+  generateConcept: (prompt: string) => request<ConceptDto>('/api/concepts', json('POST', { prompt })),
   login: (email: string, password: string) => request<{ ok: true }>('/api/auth/login', json('POST', { email, password })),
   logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
 }

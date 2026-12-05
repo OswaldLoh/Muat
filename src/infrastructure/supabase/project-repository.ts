@@ -57,7 +57,10 @@ export class SupabaseProjectRepository implements ProjectRepository {
   }
 }
 
-type LibraryRow = FurnitureItemRow & { created_at: string; project_furniture: { projects: { name: string } | null }[] | null }
+type LibraryRow = FurnitureItemRow & {
+  created_at: string
+  project_furniture: { id: string; project_id: string; projects: { name: string } | null }[] | null
+}
 
 export class SupabaseFurnitureLibrary implements FurnitureLibrary {
   constructor(private readonly db: SupabaseClient) {}
@@ -65,24 +68,29 @@ export class SupabaseFurnitureLibrary implements FurnitureLibrary {
   async list(): Promise<LibraryItem[]> {
     const { data, error } = await this.db
       .from('furniture_items')
-      .select('*, project_furniture(projects(name))')
+      .select('*, project_furniture(id, project_id, projects(name))')
       // Catalogue presets have their own list (Catalogue); "My furniture" is what users added.
       .eq('is_preset', false)
       .order('created_at', { ascending: false })
       .limit(200)
       .returns<LibraryRow[]>()
     if (error) throw new Error(`Listing furniture failed: ${error.message}`)
-    return (data ?? []).map(r => ({
-      id: r.id,
-      name: r.name,
-      dims: { w: r.w, d: r.d, h: r.h },
-      modelUrl: r.model_url,
-      sourceImageUrl: r.source_image_url,
-      sellerUrl: r.seller_url,
-      priceRM: r.price_rm,
-      generationJobId: r.generation_job_id,
-      usedIn: r.project_furniture?.find(p => p.projects)?.projects?.name ?? null,
-      createdAt: new Date(r.created_at),
-    }))
+    return (data ?? []).map(r => {
+      // One placement in a live project, to open the item in the furniture editor.
+      const placed = r.project_furniture?.find(p => p.projects) ?? null
+      return {
+        id: r.id,
+        name: r.name,
+        dims: { w: r.w, d: r.d, h: r.h },
+        modelUrl: r.model_url,
+        sourceImageUrl: r.source_image_url,
+        sellerUrl: r.seller_url,
+        priceRM: r.price_rm,
+        generationJobId: r.generation_job_id,
+        usedIn: placed?.projects?.name ?? null,
+        usedAt: placed ? { projectId: placed.project_id, furnitureId: placed.id } : null,
+        createdAt: new Date(r.created_at),
+      }
+    })
   }
 }

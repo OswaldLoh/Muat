@@ -33,3 +33,34 @@ export function ModelPreview({ url, dims }: { url: string | null; dims: Dimensio
     </Canvas>
   );
 }
+
+/**
+ * Still thumbnail of a model at its true proportions, for cards and lists. Renders on demand only
+ * (no turntable) and ignores the pointer, so the card around it stays one click target.
+ */
+export function ModelThumbnail({ url, dims }: { url: string; dims: Dimensions }) {
+  const w = m(dims.w);
+  const d = m(dims.d);
+  const h = m(dims.h);
+  const box = <Placeholder w={w} d={d} h={h} color="#245F50" flat={false} />;
+  return (
+    <Canvas
+      className="model-thumbnail"
+      frameloop="demand"
+      camera={{ position: [2.2, 1.5, 2.6], fov: 30 }}
+      dpr={[1, 2]}
+      gl={{ antialias: true, alpha: true }}
+      style={{ pointerEvents: "none" }}
+    >
+      <hemisphereLight args={["#ffffff", "#c9c2b5", 1.3]} />
+      <directionalLight position={[3, 5, 4]} intensity={1.5} />
+      <Bounds fit clip observe margin={1.15} maxDuration={0.01}>
+        <ModelBoundary fallback={box}>
+          <Suspense fallback={box}>
+            <GlbModel url={url} w={w} d={d} h={h} />
+          </Suspense>
+        </ModelBoundary>
+      </Bounds>
+    </Canvas>
+  );
+}

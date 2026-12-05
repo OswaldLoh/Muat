@@ -1,13 +1,18 @@
 import 'server-only'
+import { GoogleGenAI } from '@google/genai'
 import type { AssetGenerator } from '@/application/ports/asset-generator'
+import type { ConceptBriefWriter } from '@/application/ports/concept-brief-writer'
+import type { ConceptRepository } from '@/application/ports/concept-repository'
 import type { FileStorage } from '@/application/ports/file-storage'
 import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
+import type { ImageGenerator } from '@/application/ports/image-generator'
 import type { ListingExtractor } from '@/application/ports/listing-extractor'
 import type { PresetCatalogue } from '@/application/ports/preset-catalogue'
 import type { ProjectRepository } from '@/application/ports/project-repository'
 import { ExtractListingDetails } from '@/application/use-cases/extract-listing-details'
 import { ListFurnitureLibrary } from '@/application/use-cases/furniture-library'
+import { GenerateConcepts } from '@/application/use-cases/generate-concepts'
 import { RequestFurnitureGeneration, SyncGenerationJob } from '@/application/use-cases/generation'
 import { ImportModel } from '@/application/use-cases/import-model'
 import {
@@ -19,16 +24,23 @@ import {
   SaveProject,
   ShareProject,
 } from '@/application/use-cases/projects'
-import { AddPreset, ListPresets, RetirePreset } from '@/application/use-cases/preset-catalogue'
+import { AddPreset, ListPresets, RetirePreset, UpdatePreset } from '@/application/use-cases/preset-catalogue'
 import { PublishRoom } from '@/application/use-cases/publish-room'
 import { GetSharedRoom, ShareToWeb } from '@/application/use-cases/share-to-web'
 import { UploadImage } from '@/application/use-cases/upload-image'
+import { ChatWithImagine } from '@/application/use-cases/imagine-chat'
+import type { ChatModel } from '@/application/ports/chat-model'
+import { GeminiConceptBriefWriter } from './gemini/gemini-concept-brief-writer'
+import { GeminiChatModel } from './gemini/gemini-chat-model'
+import { GeminiImageGenerator } from './gemini/gemini-image-generator'
+import { UnavailableChatModel, UnavailableConceptBriefWriter, UnavailableImageGenerator } from './gemini/unavailable'
 import { GltfTransformModelProcessor } from './gltf/gltf-transform-model-processor'
 import { Hi3DAssetGenerator, hi3dQuality, UnavailableAssetGenerator } from './hi3d/hi3d-asset-generator'
 import { UnavailableListingExtractor, VisionListingExtractor } from './llm/vision-listing-extractor'
-import { LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalProjectRepository } from './local/local-store'
+import { LocalConceptRepository, LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalProjectRepository } from './local/local-store'
 import { LocalPresetCatalogue } from './local/local-presets'
 import { createSupabaseServerClient } from './supabase/client'
+import { SupabaseConceptRepository } from './supabase/concept-repository'
 import { SupabaseFileStorage } from './supabase/file-storage'
 import { SupabaseGenerationJobRepository } from './supabase/generation-job-repository'
 import { SupabasePresetCatalogue } from './supabase/preset-catalogue'
@@ -40,16 +52,30 @@ const env = (name: string) => process.env[name]?.trim() || undefined
 
 /** Most Hi3D generations started in any rolling 24 hours (each costs paid credits). */
 const DEFAULT_HI3D_DAILY_LIMIT = 20
-function hi3dDailyLimit(): number {
-  const raw = env('HI3D_DAILY_LIMIT')
-  if (raw === undefined) return DEFAULT_HI3D_DAILY_LIMIT
+
+/** Most text-to-image requests (2 images each) in any rolling 24 hours. About US$8/day on Nano Banana Pro. */
+const DEFAULT_IMAGE_DAILY_LIMIT = 30
+
+/** Most MuatImagine chat messages in any rolling 24 hours, across all users (counted in memory). */
+const DEFAULT_IMAGINE_DAILY_LIMIT = 300
+
+function dailyLimit(name: string, fallback: number): number {
+  const raw = env(name)
+  if (raw === undefined) return fallback
   const value = Number(raw)
-  if (!Number.isInteger(value) || value < 0) throw new Error(`HI3D_DAILY_LIMIT must be a whole number >= 0, got "${raw}"`)
+  if (!Number.isInteger(value) || value < 0) throw new Error(`${name} must be a whole number >= 0, got "${raw}"`)
   return value
 }
 
 /** Which backends are live. Shown in the UI so missing keys are visible, never silent. */
-export type ServiceStatus = { storage: 'supabase' | 'local'; hi3d: boolean; llm: boolean; webShare: 'off' | 'needs-key' | 'ready'; webUrl: string | null }
+export type ServiceStatus = {
+  storage: 'supabase' | 'local'
+  hi3d: boolean
+  llm: boolean
+  imageGen: boolean
+  webShare: 'off' | 'needs-key' | 'ready'
+  webUrl: string | null
+}
 
 export function serviceStatus(): ServiceStatus {
   return {
@@ -58,6 +84,7 @@ export function serviceStatus(): ServiceStatus {
     llm: Boolean(env('LLM_API_KEY')),
     webShare: !env('MUAT_WEB_URL') ? 'off' : env('MUAT_PUBLISH_KEY') ? 'ready' : 'needs-key',
     webUrl: env('MUAT_WEB_URL') ?? null,
+    imageGen: Boolean(env('GEMINI_API_KEY')),
   }
 }
 
@@ -67,6 +94,7 @@ function buildContainer() {
   let projects: ProjectRepository
   let jobs: GenerationJobRepository
   let storage: FileStorage
+  let concepts: ConceptRepository
   let library: FurnitureLibrary
   let catalogue: PresetCatalogue
   if (status.storage === 'supabase') {
@@ -74,6 +102,7 @@ function buildContainer() {
     projects = new SupabaseProjectRepository(db)
     jobs = new SupabaseGenerationJobRepository(db)
     storage = new SupabaseFileStorage(db)
+    concepts = new SupabaseConceptRepository(db)
     library = new SupabaseFurnitureLibrary(db)
     catalogue = new SupabasePresetCatalogue(db)
   } else {
@@ -84,6 +113,7 @@ function buildContainer() {
     catalogue = new LocalPresetCatalogue()
     jobs = new LocalGenerationJobRepository()
     storage = new LocalFileStorage()
+    concepts = new LocalConceptRepository()
   }
 
   // The Hi3D API takes the image as a file upload, so it reads the stored image back.
@@ -105,6 +135,14 @@ function buildContainer() {
   const webUrl = env('MUAT_WEB_URL')
   const web = webUrl ? new HttpWebPublisher(webUrl, env('MUAT_PUBLISH_KEY') ?? null) : null
 
+  // Text to 3D: a Gemini text model reads the description, Nano Banana draws it, Hi3D builds it.
+  const geminiKey = env('GEMINI_API_KEY')
+  const gemini = geminiKey ? new GoogleGenAI({ apiKey: geminiKey }) : null
+  const briefWriter: ConceptBriefWriter = gemini ? new GeminiConceptBriefWriter(gemini, env('GEMINI_TEXT_MODEL')) : new UnavailableConceptBriefWriter()
+  const imageGenerator: ImageGenerator = gemini ? new GeminiImageGenerator(gemini, env('GEMINI_IMAGE_MODEL')) : new UnavailableImageGenerator()
+  // MuatImagine chat: Gemini only (GEMINI_API_KEY from Google AI Studio).
+  const chatModel: ChatModel = gemini ? new GeminiChatModel(gemini, env('GEMINI_CHAT_MODEL')) : new UnavailableChatModel()
+
   return {
     storage,
     createProject: new CreateProject(projects, uuidGenerator, systemClock),
@@ -114,6 +152,7 @@ function buildContainer() {
     listFurnitureLibrary: new ListFurnitureLibrary(library),
     listPresets: new ListPresets(catalogue),
     addPreset: new AddPreset(catalogue, uuidGenerator, systemClock),
+    updatePreset: new UpdatePreset(catalogue),
     retirePreset: new RetirePreset(catalogue),
     saveProject: new SaveProject(projects, systemClock),
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),
@@ -124,7 +163,17 @@ function buildContainer() {
     uploadImage: new UploadImage(storage, uuidGenerator),
     extractListingDetails: new ExtractListingDetails(storage, extractor),
     importModel: new ImportModel(processor, storage, uuidGenerator),
-    requestFurnitureGeneration: new RequestFurnitureGeneration(projects, generator, jobs, uuidGenerator, systemClock, hi3dDailyLimit()),
+    requestFurnitureGeneration: new RequestFurnitureGeneration(projects, generator, jobs, uuidGenerator, systemClock, dailyLimit('HI3D_DAILY_LIMIT', DEFAULT_HI3D_DAILY_LIMIT)),
+    generateConcepts: new GenerateConcepts(
+      briefWriter,
+      imageGenerator,
+      storage,
+      concepts,
+      uuidGenerator,
+      systemClock,
+      dailyLimit('IMAGE_DAILY_LIMIT', DEFAULT_IMAGE_DAILY_LIMIT),
+    ),
+    imagineChat: new ChatWithImagine(chatModel, systemClock, dailyLimit('IMAGINE_DAILY_LIMIT', DEFAULT_IMAGINE_DAILY_LIMIT)),
     syncGenerationJob: new SyncGenerationJob(generator, processor, storage, jobs, systemClock),
   }
 }

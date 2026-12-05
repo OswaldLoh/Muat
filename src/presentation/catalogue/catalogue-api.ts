@@ -35,5 +35,7 @@ export const catalogueApi = {
   list: () => call<PresetDto[]>('/api/catalogue'),
   add: (preset: NewPresetDto) =>
     call<PresetDto>('/api/admin/catalogue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(preset) }),
+  update: (id: string, preset: NewPresetDto) =>
+    call<PresetDto>(`/api/admin/catalogue/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(preset) }),
   remove: (id: string) => call<void>(`/api/admin/catalogue/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }

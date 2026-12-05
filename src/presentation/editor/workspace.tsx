@@ -100,7 +100,7 @@ export function SharedRoomViewer({ token }: { token: string }) {
   return <EditorShell mode="shared" updatedAt={updatedAt} />;
 }
 
-function WorkspaceMessage({ title, text, children }: { title: string; text?: string; children?: React.ReactNode }) {
+export function WorkspaceMessage({ title, text, children }: { title: string; text?: string; children?: React.ReactNode }) {
   return (
     <main className="workspace workspace--message">
       <div className="workspace-message">
@@ -334,7 +334,7 @@ function Stage({ mode }: { mode: Mode }) {
 }
 
 /** Round button at the top right of a view: puts the camera back to its default framing of the room. */
-function ResetViewButton() {
+export function ResetViewButton() {
   return (
     <button type="button" className="view-reset" aria-label="Reset view" title="Reset view" onClick={() => viewEvents.getState().requestFit()}>
       <Icon name="reset" size={18} />
@@ -601,7 +601,7 @@ function SharedItemsPanel() {
   );
 }
 
-function NoticeToast() {
+export function NoticeToast() {
   const notice = useEditor((s) => s.notice);
   useEffect(() => {
     if (!notice) return;

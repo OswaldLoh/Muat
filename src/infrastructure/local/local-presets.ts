@@ -37,6 +37,15 @@ export class LocalPresetCatalogue implements PresetCatalogue {
     await this.write([...(await this.read()), { ...p, createdAt: p.createdAt.toISOString() }])
   }
 
+  async update(p: Omit<Preset, 'createdAt'>): Promise<Preset> {
+    const items = await this.read()
+    const i = items.findIndex(x => x.id === p.id && !x.retiredAt)
+    if (i < 0) throw new NotFoundError('Preset not found')
+    items[i] = { ...p, createdAt: items[i].createdAt }
+    await this.write(items)
+    return { ...p, createdAt: new Date(items[i].createdAt) }
+  }
+
   async retire(id: string): Promise<void> {
     const items = await this.read()
     const target = items.find(p => p.id === id && !p.retiredAt)
