@@ -227,10 +227,10 @@ export async function Pricing() {
 }
 
 const TEAM = [
-  { name: "Casper", github: "CasperNg-2004", linkedin: "https://www.linkedin.com/in/ng-yin-hern-02b629391/" },
-  { name: "Oswald", github: "OswaldLoh", linkedin: null },
-  { name: "Gyap Xun", github: "gx040502", linkedin: null },
-  { name: "Sin Yen", github: null, linkedin: null },
+  { id: "casper", name: "Casper", github: "CasperNg-2004", linkedin: "https://www.linkedin.com/in/ng-yin-hern-02b629391/" },
+  { id: "oswald", name: "Oswald", github: "OswaldLoh", linkedin: null },
+  { id: "gyapxun", name: "Gyap Xun", github: "gx040502", linkedin: null },
+  { id: "sinyen", name: "Sin Yen", github: null, linkedin: null },
 ] as const;
 
 export async function About() {
@@ -260,6 +260,8 @@ export async function About() {
                     .join("")}
                 </span>
                 <h3>{m.name}</h3>
+                <p className="about__role">{t(`about.role.${m.id}`)}</p>
+                <p className="about__bio">{t(`about.bio.${m.id}`)}</p>
                 <div className="about__links">
                   {m.github && (
                     <a href={`https://github.com/${m.github}`} target="_blank" rel="noopener noreferrer">
