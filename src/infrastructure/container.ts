@@ -24,7 +24,7 @@ import {
   SaveProject,
   ShareProject,
 } from '@/application/use-cases/projects'
-import { AddPreset, ListPresets, RetirePreset } from '@/application/use-cases/preset-catalogue'
+import { AddPreset, ListPresets, RetirePreset, UpdatePreset } from '@/application/use-cases/preset-catalogue'
 import { UploadImage } from '@/application/use-cases/upload-image'
 import { ChatWithImagine } from '@/application/use-cases/imagine-chat'
 import type { ChatModel } from '@/application/ports/chat-model'
@@ -136,6 +136,7 @@ function buildContainer() {
     listFurnitureLibrary: new ListFurnitureLibrary(library),
     listPresets: new ListPresets(catalogue),
     addPreset: new AddPreset(catalogue, uuidGenerator, systemClock),
+    updatePreset: new UpdatePreset(catalogue),
     retirePreset: new RetirePreset(catalogue),
     saveProject: new SaveProject(projects, systemClock),
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),

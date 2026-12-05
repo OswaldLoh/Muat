@@ -4681,3 +4681,35 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 .upload-drop__preview { width: 56px; height: 56px; flex: none; border-radius: var(--app-radius-sm); object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
 .file-drop__clear { align-self: flex-start; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--fail, #a01f16); font-size: var(--type-micro); cursor: pointer; }
 .file-drop__clear:hover { text-decoration: underline; }
+
+/*
+ * Modals fit every viewport. A panel never grows past the visible screen (dvh, which excludes
+ * mobile browser bars; vh as the fallback) and scrolls inside when its content is taller. This
+ * overrides the earlier `overflow: hidden` on .flow-panel / .room-dialog that cut forms off at the
+ * bottom on small screens. The overlay can scroll too, as a last resort on very short screens.
+ */
+.flow-overlay,
+.room-dialog-overlay {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.flow-panel,
+.room-dialog,
+.confirm-panel {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 720px) {
+  .flow-panel,
+  .room-dialog {
+    max-height: 94vh;
+    max-height: 94dvh;
+  }
+  .confirm-panel {
+    max-height: calc(100dvh - 24px);
+  }
+}

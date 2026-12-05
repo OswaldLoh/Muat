@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import {
   PRESET_CATEGORIES,
   type PresetCategory,
@@ -46,6 +47,17 @@ const noFilters: Filters = {
   maxPrice: "",
 };
 
+const toPreset = (r: Row): PresetDto => ({
+  id: r.id,
+  name: r.name,
+  category: (r.category ?? "Other") as PresetCategory,
+  dims: r.dims,
+  modelUrl: r.modelUrl,
+  sourceImageUrl: r.sourceImageUrl,
+  sellerUrl: r.sellerUrl,
+  priceRM: r.priceRM,
+  createdAt: r.createdAt,
+});
 const fromPreset = (p: PresetDto): Row => ({
   ...p,
   source: "catalogue",
@@ -77,6 +89,8 @@ export function CatalogueAdmin() {
     dir: -1,
   });
   const [adding, setAdding] = useState(false);
+  // Catalogue row being edited in the same dialog as "Add furniture".
+  const [editing, setEditing] = useState<PresetDto | null>(null);
 
   useEffect(() => {
     Promise.all([catalogueApi.list(), api.listFurniture()])
@@ -318,14 +332,7 @@ export function CatalogueAdmin() {
                     <tr key={`${r.source}-${r.id}`}>
                       <td>
                         <div className={styles.item}>
-                          <span className={styles.thumb}>
-                            {r.sourceImageUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={r.sourceImageUrl} alt="" />
-                            ) : (
-                              <Icon name="layers" size={16} />
-                            )}
-                          </span>
+                          <RowThumb row={r} />
                           <div>
                             <b>{r.name}</b>
                             {r.sellerUrl && (
@@ -364,16 +371,13 @@ export function CatalogueAdmin() {
                       </td>
                       <td>{r.usedIn ?? "—"}</td>
                       <td className={styles.numeric}>{date(r.createdAt)}</td>
-                      <td>
-                        {r.source === "catalogue" && (
-                          <button
-                            className={styles.remove}
-                            type="button"
-                            onClick={() => remove(r)}
-                          >
-                            Remove
-                          </button>
-                        )}
+                      <td className={styles.actionsCell}>
+                        <RowMenu
+                          name={r.name}
+                          editable={r.source === "catalogue"}
+                          onEdit={() => setEditing(toPreset(r))}
+                          onDelete={() => remove(r)}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -392,12 +396,23 @@ export function CatalogueAdmin() {
       </section>
 
       {adding && (
-        <AddPresetDialog
+        <PresetDialog
           onClose={() => setAdding(false)}
-          onAdded={(p) => {
+          onSaved={(p) => {
             setRows((list) => [fromPreset(p), ...(list ?? [])]);
             setNotice(`${p.name} is in the catalogue.`);
             setAdding(false);
+          }}
+        />
+      )}
+      {editing && (
+        <PresetDialog
+          initial={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(p) => {
+            setRows((list) => (list ?? []).map((r) => (r.source === "catalogue" && r.id === p.id ? fromPreset(p) : r)));
+            setNotice(`${p.name} was updated.`);
+            setEditing(null);
           }}
         />
       )}
@@ -424,15 +439,36 @@ const emptyForm: Form = {
   sellerUrl: "",
 };
 
-/** "Add furniture" for the catalogue: true size, category, optional price, seller link, photo and .glb. */
-function AddPresetDialog({
+/**
+ * "Add furniture" for the catalogue: true size, category, optional price, seller link, photo and
+ * .glb. With `initial` it edits that preset instead: fields prefilled, the current photo and model
+ * kept unless replaced or removed.
+ */
+function PresetDialog({
+  initial,
   onClose,
-  onAdded,
+  onSaved,
 }: {
+  initial?: PresetDto;
   onClose: () => void;
-  onAdded: (p: PresetDto) => void;
+  onSaved: (p: PresetDto) => void;
 }) {
-  const [form, setForm] = useState<Form>(emptyForm);
+  const [form, setForm] = useState<Form>(() =>
+    initial
+      ? {
+          name: initial.name,
+          category: initial.category,
+          w: String(initial.dims.w),
+          d: String(initial.dims.d),
+          h: String(initial.dims.h),
+          price: initial.priceRM === null ? "" : String(initial.priceRM),
+          sellerUrl: initial.sellerUrl ?? "",
+        }
+      : emptyForm,
+  );
+  // Files already on the preset (edit): kept until replaced by a new file or removed.
+  const [keptPhoto, setKeptPhoto] = useState<string | null>(initial?.sourceImageUrl ?? null);
+  const [keptModel, setKeptModel] = useState<string | null>(initial?.modelUrl ?? null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [model, setModel] = useState<File | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -457,8 +493,8 @@ function AddPresetDialog({
     if (form.price.trim() && !(price >= 0))
       return setError("Price must be a number of ringgit.");
     try {
-      let sourceImageUrl: string | null = null;
-      let modelUrl: string | null = null;
+      let sourceImageUrl: string | null = keptPhoto;
+      let modelUrl: string | null = keptModel;
       if (photo) {
         setBusy("Uploading photo…");
         sourceImageUrl = (await api.uploadImage(photo)).url;
@@ -467,20 +503,19 @@ function AddPresetDialog({
         setBusy("Uploading and preparing the 3D model…");
         modelUrl = (await api.uploadModel(model)).modelUrl;
       }
-      setBusy("Adding to the catalogue…");
-      onAdded(
-        await catalogueApi.add({
-          name: form.name.trim(),
-          category: form.category,
-          dims,
-          modelUrl,
-          sourceImageUrl,
-          sellerUrl: form.sellerUrl.trim() || null,
-          priceRM: form.price.trim() ? price : null,
-        }),
-      );
+      const details = {
+        name: form.name.trim(),
+        category: form.category,
+        dims,
+        modelUrl,
+        sourceImageUrl,
+        sellerUrl: form.sellerUrl.trim() || null,
+        priceRM: form.price.trim() ? price : null,
+      };
+      setBusy(initial ? "Saving changes…" : "Adding to the catalogue…");
+      onSaved(initial ? await catalogueApi.update(initial.id, details) : await catalogueApi.add(details));
     } catch (err) {
-      setError(errorText(err, "Adding the item failed"));
+      setError(errorText(err, initial ? "Saving the changes failed" : "Adding the item failed"));
     } finally {
       setBusy(null);
     }
@@ -491,13 +526,13 @@ function AddPresetDialog({
       className="flow-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label="Add furniture to the catalogue"
+      aria-label={initial ? `Edit ${initial.name}` : "Add furniture to the catalogue"}
     >
       <form className={`flow-panel ${styles.dialog}`} onSubmit={submit}>
         <header className="flow-panel__header">
           <div>
             <span className="eyebrow">Catalogue</span>
-            <h2>Add furniture</h2>
+            <h2>{initial ? "Edit furniture" : "Add furniture"}</h2>
           </div>
           <button
             type="button"
@@ -581,6 +616,8 @@ function AddPresetDialog({
             icon="scan"
             file={photo}
             onFile={setPhoto}
+            existing={keptPhoto ? { name: "Current photo", previewUrl: keptPhoto } : null}
+            onClearExisting={() => setKeptPhoto(null)}
             disabled={Boolean(busy)}
           />
           <FileDrop
@@ -590,6 +627,8 @@ function AddPresetDialog({
             icon="spark"
             file={model}
             onFile={setModel}
+            existing={keptModel ? { name: "Current 3D model" } : null}
+            onClearExisting={() => setKeptModel(null)}
             disabled={Boolean(busy)}
           />
           <p className={`inspector-hint ${styles.wide}`}>
@@ -615,10 +654,96 @@ function AddPresetDialog({
             type="submit"
             disabled={Boolean(busy)}
           >
-            {busy ?? "Add to catalogue"}
+            {busy ?? (initial ? "Save changes" : "Add to catalogue")}
           </button>
         </footer>
       </form>
+    </div>
+  );
+}
+
+// WebGL thumbnail, loaded in the browser only (same as the dashboard's furniture cards).
+const ModelThumbnail = dynamic(() => import("../editor/scene/model-preview").then((m) => m.ModelThumbnail), { ssr: false });
+
+/**
+ * Row picture, in the dashboard's order: the 3D model if there is one, else the photo, else a
+ * box. The model canvas mounts only once the row scrolls into view (browsers cap WebGL canvases).
+ */
+function RowThumb({ row }: { row: Row }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !row.modelUrl) return;
+    const io = new IntersectionObserver(([entry]) => entry.isIntersecting && setVisible(true), { rootMargin: "120px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [row.modelUrl]);
+  return (
+    <span ref={ref} className={styles.thumb}>
+      {row.modelUrl && visible ? (
+        <ModelThumbnail url={row.modelUrl} dims={row.dims} />
+      ) : row.sourceImageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={row.sourceImageUrl} alt="" />
+      ) : (
+        <span className={styles.box} aria-hidden="true" />
+      )}
+    </span>
+  );
+}
+
+/** "⋯" button with Edit and Delete. Items users added are edited in their own room, so both are disabled. */
+function RowMenu({ name, editable, onEdit, onDelete }: { name: string; editable: boolean; onEdit: () => void; onDelete: () => void }) {
+  // Fixed position from the button, so the table's scroll box cannot clip the menu.
+  const [open, setOpen] = useState<{ top: number; right: number; up: boolean } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const toggle = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (open) return setOpen(null);
+    const r = e.currentTarget.getBoundingClientRect();
+    const up = window.innerHeight - r.bottom < 150;
+    setOpen({ top: up ? r.top - 4 : r.bottom + 4, right: window.innerWidth - r.right, up });
+  };
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(null);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    const dismiss = () => setOpen(null);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
+    };
+  }, [open]);
+  const pick = (action: () => void) => () => {
+    setOpen(null);
+    action();
+  };
+  return (
+    <div className={styles.menu} ref={ref}>
+      <button type="button" className={styles.menuButton} aria-label={`Actions for ${name}`} aria-haspopup="menu" aria-expanded={Boolean(open)} onClick={toggle}>
+        <span aria-hidden="true">⋯</span>
+      </button>
+      {open && (
+        <div
+          className={styles.menuList}
+          role="menu"
+          style={{ top: open.top, right: open.right, transform: open.up ? "translateY(-100%)" : undefined }}
+        >
+          <button type="button" role="menuitem" disabled={!editable} onClick={pick(onEdit)}>
+            Edit
+          </button>
+          <button type="button" role="menuitem" className={styles.menuDanger} disabled={!editable} onClick={pick(onDelete)}>
+            Delete
+          </button>
+          {!editable && <p className={styles.menuNote}>Added by a user: edit it in their room.</p>}
+        </div>
+      )}
     </div>
   );
 }

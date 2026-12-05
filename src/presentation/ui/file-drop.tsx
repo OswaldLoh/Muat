@@ -17,6 +17,8 @@ export function FileDrop({
   icon,
   file,
   onFile,
+  existing,
+  onClearExisting,
   disabled,
 }: {
   label: ReactNode;
@@ -25,14 +27,19 @@ export function FileDrop({
   icon: IconName;
   file: File | null;
   onFile: (file: File | null) => void;
+  /** A file already saved (when editing): shown until a new file replaces it or it is removed. */
+  existing?: { name: string; previewUrl?: string | null } | null;
+  onClearExisting?: () => void;
   disabled?: boolean;
 }) {
   const [dragging, setDragging] = useState(false);
   // Object URL for an image preview, released when the file changes or the box unmounts.
-  const preview = useMemo(() => (file && file.type.startsWith("image/") ? URL.createObjectURL(file) : null), [file]);
+  const chosenPreview = useMemo(() => (file && file.type.startsWith("image/") ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview);
-  }, [preview]);
+    if (chosenPreview) URL.revokeObjectURL(chosenPreview);
+  }, [chosenPreview]);
+  const showExisting = !file && Boolean(existing);
+  const preview = chosenPreview ?? (showExisting ? (existing?.previewUrl ?? null) : null);
 
   const onDrop = (e: DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
@@ -46,7 +53,7 @@ export function FileDrop({
     <div className="file-drop">
       <span className="file-drop__label">{label}</span>
       <label
-        className={`upload-drop upload-drop--small ${dragging ? "upload-drop--dragging" : ""} ${file ? "upload-drop--filled" : ""}`}
+        className={`upload-drop upload-drop--small ${dragging ? "upload-drop--dragging" : ""} ${file || showExisting ? "upload-drop--filled" : ""}`}
         onDragOver={(e) => {
           e.preventDefault();
           if (!disabled) setDragging(true);
@@ -64,11 +71,11 @@ export function FileDrop({
             <Icon name={icon} size={20} />
           </span>
         )}
-        <b>{file ? file.name : "Choose or drop a file"}</b>
-        <p>{file ? fileSize(file.size) : hint}</p>
+        <b>{file ? file.name : showExisting ? existing!.name : "Choose or drop a file"}</b>
+        <p>{file ? fileSize(file.size) : showExisting ? "Choose or drop a file to replace it" : hint}</p>
       </label>
-      {file && (
-        <button type="button" className="file-drop__clear" onClick={() => onFile(null)} disabled={disabled}>
+      {(file || (showExisting && onClearExisting)) && (
+        <button type="button" className="file-drop__clear" onClick={() => (file ? onFile(null) : onClearExisting?.())} disabled={disabled}>
           Remove file
         </button>
       )}

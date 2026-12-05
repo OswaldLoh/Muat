@@ -7,9 +7,46 @@ import type { FurnitureItemRow } from './furniture-rows'
 
 type PresetRow = FurnitureItemRow & { category: string | null; created_at: string }
 
+const toPreset = (r: PresetRow): Preset => ({
+  id: r.id,
+  name: r.name,
+  category: (r.category ?? 'Other') as PresetCategory,
+  dims: { w: r.w, d: r.d, h: r.h },
+  modelUrl: r.model_url,
+  sourceImageUrl: r.source_image_url,
+  sellerUrl: r.seller_url,
+  priceRM: r.price_rm,
+  createdAt: new Date(r.created_at),
+})
+
 /** Presets are furniture_items rows with is_preset = true (migration 0007). */
 export class SupabasePresetCatalogue implements PresetCatalogue {
   constructor(private readonly db: SupabaseClient) {}
+
+  async update(p: Omit<Preset, 'createdAt'>): Promise<Preset> {
+    const { data, error } = await this.db
+      .from('furniture_items')
+      .update({
+        name: p.name,
+        category: p.category,
+        w: p.dims.w,
+        d: p.dims.d,
+        h: p.dims.h,
+        price_rm: p.priceRM,
+        seller_url: p.sellerUrl,
+        source_image_url: p.sourceImageUrl,
+        model_url: p.modelUrl,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', p.id)
+      .eq('is_preset', true)
+      .is('retired_at', null)
+      .select('*')
+      .returns<PresetRow[]>()
+    if (error) throw new Error(`Updating preset failed: ${error.message}`)
+    if (!data?.length) throw new NotFoundError('Preset not found')
+    return toPreset(data[0])
+  }
 
   async list(): Promise<Preset[]> {
     const { data, error } = await this.db
@@ -22,17 +59,7 @@ export class SupabasePresetCatalogue implements PresetCatalogue {
       .limit(500)
       .returns<PresetRow[]>()
     if (error) throw new Error(`Listing presets failed: ${error.message}`)
-    return (data ?? []).map(r => ({
-      id: r.id,
-      name: r.name,
-      category: (r.category ?? 'Other') as PresetCategory,
-      dims: { w: r.w, d: r.d, h: r.h },
-      modelUrl: r.model_url,
-      sourceImageUrl: r.source_image_url,
-      sellerUrl: r.seller_url,
-      priceRM: r.price_rm,
-      createdAt: new Date(r.created_at),
-    }))
+    return (data ?? []).map(toPreset)
   }
 
   async add(p: Preset): Promise<void> {

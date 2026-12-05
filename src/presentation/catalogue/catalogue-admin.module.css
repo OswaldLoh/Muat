@@ -297,3 +297,92 @@
     grid-template-columns: 1fr;
   }
 }
+
+.box {
+  width: 18px;
+  height: 18px;
+  border: 1.5px dashed var(--teal);
+  border-radius: 3px;
+}
+
+.thumb :global(.model-thumbnail) {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.actionsCell {
+  width: 52px;
+  text-align: right;
+}
+
+.menu {
+  position: relative;
+  display: inline-block;
+}
+
+.menuButton {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--app-radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.menuButton:hover,
+.menuButton[aria-expanded="true"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.menuList {
+  position: fixed;
+  z-index: 60;
+  min-width: 170px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--app-radius-md);
+  background: var(--paper);
+  box-shadow: var(--app-shadow-md, 0 10px 28px rgb(22 23 24 / 14%));
+  text-align: left;
+}
+
+.menuList > button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--app-radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--type-caption);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuList > button:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.menuList > button:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.menuDanger:not(:disabled) {
+  color: var(--fail, #a01f16) !important;
+}
+
+.menuNote {
+  margin: 4px 10px 2px;
+  color: var(--muted);
+  font-size: var(--type-micro);
+  line-height: 1.4;
+}

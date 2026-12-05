@@ -25,6 +25,17 @@ export class AddPreset {
   }
 }
 
+/** Administrators only. Rooms already using the preset show the new model and photo on their next load. */
+export class UpdatePreset {
+  constructor(private readonly catalogue: PresetCatalogue) {}
+
+  async execute(input: NewPresetInput & { id: string }): Promise<Preset> {
+    // Same rules as adding; the stored creation date is kept by the catalogue.
+    const { id, name, category, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM } = newPreset({ ...input, now: new Date() })
+    return this.catalogue.update({ id, name, category, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM })
+  }
+}
+
 /** Administrators only. */
 export class RetirePreset {
   constructor(private readonly catalogue: PresetCatalogue) {}
