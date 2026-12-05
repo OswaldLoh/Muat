@@ -17,10 +17,15 @@ const POLL_MS = 4000;
 /** A workflow step as the chat shows it: the server's steps, plus the finished model (browser-side). */
 export type CardState =
   | ImagineWorkflow
-  | { kind: "ready"; name: string; dims: ImagineDims; imageUrl: string; modelUrl: string; itemId: string | null; saveError: string | null };
+  | { kind: "ready"; name: string; dims: ImagineDims; imageUrl: string; modelUrl: string; itemId: string | null; saveError: string | null }
+  /** A building card whose finished model was announced in a newer message at the bottom. */
+  | { kind: "built"; name: string };
 
 /** A chat turn as the page keeps it: the text, and the workflow step started in that turn, if any. */
-export type ImagineMessage = ChatMessage & { workflow?: CardState };
+export type ImagineMessage = ChatMessage & { id: string; workflow?: CardState };
+
+let lastMessageId = 0;
+export const newMessageId = () => `m${++lastMessageId}`;
 
 const options = (n: number) => (n === 1 ? "option 1" : `options ${Array.from({ length: n }, (_, i) => i + 1).join(", ").replace(/, (\d+)$/, " and $1")}`);
 
@@ -39,16 +44,26 @@ function note(card: CardState): string {
     case "buildFailed":
       return `[Hi3D could not build "${card.name}": ${card.message}]`;
     case "ready":
-      return `[The 3D model of "${card.name}"${size} is ready${card.itemId ? " and saved to the shopper's furniture" : ", but saving it to the shopper's furniture failed"}.]`;
+      return `[The app showed the shopper the finished 3D model of "${card.name}"${size}${card.itemId ? ", saved to their furniture" : "; saving it to their furniture failed"}.]`;
+    case "built":
+      return `[Hi3D finished the 3D model of "${card.name}"; it is shown further down.]`;
   }
 }
 
-/** The conversation as the model sees it: workflow steps become bracketed notes; empty turns are dropped. */
+/**
+ * The conversation as the model sees it: workflow steps become bracketed notes, empty turns are
+ * dropped, and back-to-back turns of one role (a "model ready" message after a reply) are joined.
+ */
 export function toModelHistory(messages: ImagineMessage[]): ChatMessage[] {
-  return messages.flatMap((m) => {
+  const out: ChatMessage[] = [];
+  for (const m of messages) {
     const content = [m.content.trim(), m.workflow ? note(m.workflow) : ""].filter(Boolean).join("\n\n");
-    return content ? [{ role: m.role, content }] : [];
-  });
+    if (!content) continue;
+    const previous = out.at(-1);
+    if (previous?.role === m.role) previous.content = `${previous.content}\n\n${content}`;
+    else out.push({ role: m.role, content });
+  }
+  return out;
 }
 
 /** The images shown most recently: what "the first one" refers to. */
@@ -188,11 +203,18 @@ export function WorkflowCard({ card, onChange }: { card: CardState; onChange: (n
           </div>
         </div>
       );
+    case "built":
+      return (
+        <p className="imagine-card-note" data-testid="imagine-built">
+          <Icon name="check" size={14} /> 3D model of “{card.name}” ready — shown below
+        </p>
+      );
     case "ready":
       return (
         <div className="imagine-card imagine-card--ready" data-testid="imagine-ready">
           <div className="imagine-card__model">
             <ModelPreview url={card.modelUrl} dims={card.dims} />
+            <span className="imagine-card__model-hint">Drag to rotate · scroll to zoom</span>
           </div>
           <div className="imagine-card__copy">
             <b>
@@ -202,7 +224,7 @@ export function WorkflowCard({ card, onChange }: { card: CardState; onChange: (n
               {formatDimensions(card.dims)} ·{" "}
               {card.itemId ? (
                 <>
-                  Saved to My furniture. <Link href={`/app/furniture/${card.itemId}`}>Open it</Link>
+                  Saved to My furniture · <Link href={`/app/furniture/${card.itemId}`}>Open it</Link>
                 </>
               ) : (
                 `Not saved: ${card.saveError}`

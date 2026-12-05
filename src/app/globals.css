@@ -4695,7 +4695,8 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 .imagine__composer button:hover:not(:disabled) { background: var(--app-primary-hover); }
 .imagine__composer button:disabled { opacity: .35; cursor: default; }
 /* Text-to-3D steps MuatImagine starts by itself: drawing, images to pick, Hi3D building, the model. */
-.imagine-card { align-self: flex-start; width: min(620px, 85%); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: var(--app-radius-md); background: var(--paper); animation: item-in 160ms ease; }
+/* flex: none: the message list is a flex column, and an overflow:hidden card would otherwise shrink to a sliver once the chat outgrows the screen. */
+.imagine-card { flex: none; align-self: flex-start; width: min(620px, 85%); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: var(--app-radius-md); background: var(--paper); animation: item-in 160ms ease; }
 .imagine-card b { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 15px; font-weight: 600; }
 .imagine-card p { margin: 2px 0 0; color: var(--muted); font-size: var(--type-caption); line-height: 1.45; }
 .imagine-card--busy, .imagine-card--failed { flex-direction: row; align-items: center; gap: 12px; }
@@ -4710,14 +4711,17 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 .imagine-card__images figcaption { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 12px; font-weight: 600; box-shadow: var(--app-shadow-sm); }
 .imagine-card__hint { margin: 0; }
 .imagine-card--ready { padding: 0; overflow: hidden; gap: 0; }
-.imagine-card__model { height: 300px; background: var(--surface); }
+.imagine-card__model { position: relative; height: 260px; background: var(--surface); cursor: grab; }
+.imagine-card__model:active { cursor: grabbing; }
+.imagine-card__model-hint { position: absolute; left: 12px; bottom: 10px; padding: 3px 8px; border-radius: 999px; background: var(--paper); color: var(--muted); font-size: 12px; pointer-events: none; box-shadow: var(--app-shadow-sm); }
+.imagine-card-note { flex: none; align-self: flex-start; margin: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--fits); font-size: var(--type-caption); font-weight: 600; }
 .imagine-card__copy { padding: 12px 16px 14px; border-top: 1px solid var(--line); }
 .imagine-card__copy b svg { color: var(--fits); }
 .imagine-card__copy a { color: var(--app-primary); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .imagine-card { animation: none; } }
 @media (max-width: 720px) {
   .imagine-card { width: 100%; }
-  .imagine-card__model { height: 240px; }
+  .imagine-card__model { height: 220px; }
 }
 @media (max-width: 720px) {
   .imagine { height: calc(100dvh - 62px); }
