@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
-import { api, ApiError, type LibraryItemDto, type PresetProjectDto, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
-import { useServiceStatus } from "../editor/hooks";
+import { api, ApiError, type LibraryItemDto, type PresetProjectDto, type ProjectDto, type ProjectKind } from "../editor/api";
 import { FurnitureThumb } from "../ui/furniture-thumb";
 import { Icon } from "../ui/icon";
 import { AppLogo, Status } from "../ui/primitives";
@@ -33,7 +32,6 @@ function greeting(hour: number) {
 
 export function SignedInHome() {
   const router = useRouter();
-  const status = useServiceStatus();
   const [projects, setProjects] = useState<ProjectDto[] | null>(null);
   const [library, setLibrary] = useState<LibraryItemDto[] | null>(null);
   const [suggested, setSuggested] = useState<PresetProjectDto[] | null>(null);
@@ -123,7 +121,6 @@ export function SignedInHome() {
   const furniture = [...(library ?? [])]
     .sort((a, b) => Number(Boolean(b.modelUrl)) - Number(Boolean(a.modelUrl)))
     .slice(0, 8);
-  const modelCount = (projects ?? []).reduce((n, p) => n + p.plan.furniture.filter((f) => f.modelUrl).length, 0);
 
   return (
     <main className="product-home">
@@ -147,9 +144,9 @@ export function SignedInHome() {
                 {now ? greeting(now.getHours()) : "HELLO"}, {DEMO_USER.firstName.toUpperCase()}
               </span>
               <h1>
-                What are we
+                What furniture are we
                 <br />
-                making fit today?
+                trying to fit today?
               </h1>
             </div>
             <p>Start with the shape of your room, or continue one you&apos;ve already been planning.</p>
@@ -301,36 +298,10 @@ export function SignedInHome() {
               </div>
             </button>
           </div>
-
-          <div className="home-usage">
-            <Hi3dCard status={status} modelCount={modelCount} />
-          </div>
         </div>
       </section>
       {toast}
     </main>
-  );
-}
-
-function Hi3dCard({ status, modelCount }: { status: ServiceStatusDto | null; modelCount: number }) {
-  return (
-    <aside className="usage-card">
-      <div className="usage-card__top">
-        <Icon name="spark" />
-        <span>HI3D MODELS</span>
-      </div>
-      <h3>
-        {modelCount} true-size {modelCount === 1 ? "model" : "models"} in your rooms
-      </h3>
-      <p>
-        {status === null
-          ? "Checking services…"
-          : status.hi3d
-            ? "Hi3D is connected: photos become 3D models automatically."
-            : "Hi3D API isn't connected on this server. Generate in Hi3D Agent and upload the GLB."}
-      </p>
-      <p>{status && !status.llm ? "AI size reading is off: you'll type sizes in." : status ? "AI reads sizes from photos and listings." : ""}</p>
-    </aside>
   );
 }
 
