@@ -66,6 +66,8 @@ export class SupabaseFurnitureLibrary implements FurnitureLibrary {
     const { data, error } = await this.db
       .from('furniture_items')
       .select('*, project_furniture(projects(name))')
+      // Catalogue presets have their own list (Catalogue); "My furniture" is what users added.
+      .eq('is_preset', false)
       .order('created_at', { ascending: false })
       .limit(200)
       .returns<LibraryRow[]>()

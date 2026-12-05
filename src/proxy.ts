@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { ADMIN_COOKIE, isAdminToken } from '@/infrastructure/auth/admin'
 import { SESSION_COOKIE, SESSION_VALUE } from '@/infrastructure/auth/demo-account'
 
 /**
@@ -21,9 +22,17 @@ function isPublicApi(pathname: string, method: string) {
  * Mock auth gate on the demo session cookie. Signed-in pages redirect to /login; private API
  * routes answer 401. Shared links (/shared/...) and the landing page stay public.
  */
-export function proxy(request: NextRequest) {
+/** Admin-only areas: catalogue management. Checked again in the route handlers. */
+const isAdminPath = (pathname: string) => pathname.startsWith('/api/admin/') || pathname === '/app/catalogue'
+
+export async function proxy(request: NextRequest) {
   const signedIn = request.cookies.get(SESSION_COOKIE)?.value === SESSION_VALUE
   const { pathname, search } = request.nextUrl
+
+  if (isAdminPath(pathname) && !(signedIn && (await isAdminToken(request.cookies.get(ADMIN_COOKIE)?.value)))) {
+    if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Only administrators can do this' }, { status: signedIn ? 403 : 401 })
+    return NextResponse.redirect(new URL(signedIn ? '/app' : '/login', request.url))
+  }
 
   if (pathname.startsWith('/api/')) {
     if (signedIn || isPublicApi(pathname, request.method)) return NextResponse.next()

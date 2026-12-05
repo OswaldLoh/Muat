@@ -7,9 +7,10 @@ import { Icon } from "../../ui/icon";
 import { PoweredByHi3D, Status } from "../../ui/primitives";
 import { api, ApiError, type LibraryItemDto, type ServiceStatusDto } from "../api";
 import { ModelPreview } from "../scene/model-preview";
+import { CatalogueStep } from "./catalogue-step";
 import { editorStore, useEditor, type ItemGen } from "../store";
 
-type Step = "methods" | "upload" | "details" | "glb" | "library" | "generating" | "review";
+type Step = "methods" | "upload" | "details" | "glb" | "library" | "catalogue" | "generating" | "review";
 
 const titles: Record<Step, string> = {
   methods: "Add furniture",
@@ -17,6 +18,7 @@ const titles: Record<Step, string> = {
   details: "Check the item details",
   glb: "Upload a 3D model",
   library: "From your furniture",
+  catalogue: "From the catalogue",
   generating: "Building your 3D model",
   review: "Your model is ready",
 };
@@ -222,6 +224,13 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
               <b>My furniture</b>
               <small>Reuse items from your other rooms</small>
             </button>
+            <button type="button" onClick={() => setStep("catalogue")}>
+              <span>
+                <Icon name="move" size={25} />
+              </span>
+              <b>Catalogue</b>
+              <small>Ready-made items, true to size</small>
+            </button>
           </div>
         )}
 
@@ -383,6 +392,7 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
         {step === "glb" && <GlbStep attachTo={placed ?? null} initial={form} onDone={onClose} />}
 
         {step === "library" && <LibraryStep onDone={onClose} />}
+        {step === "catalogue" && <CatalogueStep onDone={onClose} />}
       </div>
     </div>
   );
