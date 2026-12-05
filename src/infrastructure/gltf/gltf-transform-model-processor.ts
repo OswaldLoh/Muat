@@ -1,14 +1,18 @@
 import 'server-only'
 import { type Document, getBounds, NodeIO } from '@gltf-transform/core'
-import { center, dedup, prune, simplify, weld } from '@gltf-transform/functions'
+import { center, dedup, prune, simplify, textureCompress, weld } from '@gltf-transform/functions'
 import { MeshoptSimplifier } from 'meshoptimizer'
+import sharp from 'sharp'
 import type { ModelProcessor, NormalizedModel } from '@/application/ports/model-processor'
 
 /**
  * Triangle budget per furniture model. Image-to-3D output can have millions of faces, which makes
  * the browser viewport lag even with one item; furniture seen at room scale looks the same at this size.
  */
-const MAX_TRIANGLES = 120_000
+const MAX_TRIANGLES = 30_000
+
+/** Longest texture side in pixels. PBR models carry several maps; at room scale 1024 looks the same and uses far less GPU memory. */
+const MAX_TEXTURE_SIZE = 1024
 
 function triangleCount(document: Document): number {
   let total = 0
@@ -47,7 +51,7 @@ export class GltfTransformModelProcessor implements ModelProcessor {
         simplify({ simplifier: MeshoptSimplifier, ratio: MAX_TRIANGLES / triangles, error: 0.002 }),
       )
     }
-    await document.transform(prune())
+    await document.transform(textureCompress({ encoder: sharp, resize: [MAX_TEXTURE_SIZE, MAX_TEXTURE_SIZE] }), prune())
 
     const scene = document.getRoot().getDefaultScene() ?? document.getRoot().listScenes()[0]
     if (!scene) throw new Error('Model has no scene')

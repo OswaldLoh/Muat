@@ -2,7 +2,7 @@
 
 import { Edges, Html, useGLTF } from "@react-three/drei";
 import { type ThreeEvent, useThree } from "@react-three/fiber";
-import { Component, Suspense, useMemo, useRef, type ReactNode } from "react";
+import { Component, memo, Suspense, useMemo, useRef, type ReactNode } from "react";
 import { Box3, BoxGeometry, EdgesGeometry, type LineSegments, Plane, Vector3 } from "three";
 import type { FitIssue } from "@/domain/fit-check/fit-check";
 import type { Furniture, Plan } from "@/domain/plan/plan";
@@ -30,11 +30,17 @@ export function FurnitureLayer({
   flat: boolean;
 }) {
   const selection = useEditor((s) => s.selection);
-  const severityOf = (id: string): Severity => {
-    const mine = issues.filter((i) => i.furnitureIds.includes(id));
-    if (mine.some((i) => i.severity === "doesnt-fit")) return "doesnt-fit";
-    return mine.length ? "tight" : null;
-  };
+  // One pass over the issues instead of a filter per item on every render.
+  const severities = useMemo(() => {
+    const byId = new Map<string, Exclude<Severity, null>>();
+    for (const issue of issues) {
+      for (const id of issue.furnitureIds) {
+        if (issue.severity === "doesnt-fit" || !byId.has(id)) byId.set(id, issue.severity);
+      }
+    }
+    return byId;
+  }, [issues]);
+  const severityOf = (id: string): Severity => severities.get(id) ?? null;
   return (
     <group>
       {plan.furniture.map((item) => (
@@ -51,7 +57,8 @@ export function FurnitureLayer({
   );
 }
 
-function FurnitureItem({
+/** Memoized: while one item is dragged only its props change, so the others skip rendering. */
+const FurnitureItem = memo(function FurnitureItem({
   item,
   severity,
   selected,
@@ -158,7 +165,7 @@ function FurnitureItem({
       )}
     </group>
   );
-}
+});
 
 /** True-size dashed box shown until (or instead of) a 3D model. */
 export function Placeholder({ w, d, h, color, flat, loading }: { w: number; d: number; h: number; color: string; flat: boolean; loading?: boolean }) {
