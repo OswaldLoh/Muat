@@ -76,3 +76,80 @@
     display: none !important;
   }
 }
+
+/* Account menu: hovering or focusing the user card opens a menu above it (expands upwards). */
+.profileMenu {
+  position: relative;
+}
+
+.profileMenu > :global(.sidebar-profile) {
+  cursor: default;
+}
+
+.profileMenu > :global(.sidebar-profile) > svg {
+  color: var(--muted);
+  transform: rotate(180deg);
+  transition: transform 150ms ease;
+}
+
+.profileMenu:hover > :global(.sidebar-profile) > svg,
+.profileMenu:focus-within > :global(.sidebar-profile) > svg {
+  transform: rotate(0deg);
+}
+
+.profileMenuList {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  /* The padding bridges the gap to the card, so the pointer can travel up without closing it. */
+  padding-bottom: 6px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms;
+}
+
+.profileMenu:hover .profileMenuList,
+.profileMenu:focus-within .profileMenuList {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.logout {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--app-radius-md);
+  background: var(--paper);
+  box-shadow: var(--app-shadow-md);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.logout:hover:not(:disabled),
+.logout:focus-visible {
+  background: var(--fail-bg, #fbeceb);
+  color: var(--fail, #b42318);
+}
+
+.logout:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profileMenuList,
+  .profileMenu > :global(.sidebar-profile) > svg {
+    transition: none;
+  }
+}

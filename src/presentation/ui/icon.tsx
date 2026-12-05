@@ -9,6 +9,7 @@ export type IconName =
   | "door"
   | "hand"
   | "layers"
+  | "logout"
   | "measure"
   | "menu"
   | "move"
@@ -101,6 +102,12 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="m12 3 9 5-9 5-9-5 9-5Z" />
       <path d="m3 12 9 5 9-5M3 16l9 5 9-5" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M14 4H5v16h9" />
+      <path d="M10 12h10M16 8l4 4-4 4" />
     </>
   ),
   measure: (

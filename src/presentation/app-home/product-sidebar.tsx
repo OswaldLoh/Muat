@@ -152,15 +152,22 @@ export function ProductSidebar({ active }: { active: SidebarKey }) {
           <Icon name="chevron" size={18} />
           Back to website
         </Link>
-        <div className="sidebar-profile">
-          <span>{DEMO_USER.initials}</span>
-          <div>
-            <b>{DEMO_USER.name}</b>
-            <small>{admin ? "Administrator" : "Demo account"}</small>
+        {/* Hovering (or focusing) the user card opens a small menu above it with Log out. */}
+        <div className={styles.profileMenu}>
+          <div className={styles.profileMenuList} role="menu" aria-label="Account">
+            <button className={styles.logout} type="button" role="menuitem" onClick={signOut} disabled={signingOut}>
+              <Icon name="logout" size={18} />
+              {signingOut ? "Logging out…" : "Log out"}
+            </button>
           </div>
-          <button type="button" onClick={signOut} disabled={signingOut} aria-label="Sign out" title="Sign out">
-            <Icon name="arrow" size={16} />
-          </button>
+          <div className="sidebar-profile" tabIndex={0} aria-haspopup="menu">
+            <span>{DEMO_USER.initials}</span>
+            <div>
+              <b>{DEMO_USER.name}</b>
+              <small>{admin ? "Administrator" : "Demo account"}</small>
+            </div>
+            <Icon name="chevron" size={16} />
+          </div>
         </div>
       </div>
     </aside>
