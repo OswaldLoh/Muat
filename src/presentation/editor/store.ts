@@ -123,6 +123,8 @@ export type NewFurniture = {
   sourceImageUrl?: string | null
   priceRM?: number | null
   sellerUrl?: string | null
+  category?: string | null
+  remark?: string | null
   generationJobId?: string | null
   /** Library entry being reused (My furniture); omitted for a brand-new item. */
   itemId?: string | null
@@ -301,6 +303,7 @@ export const editorStore = createStore<EditorState>()(
               sourceImageUrl: input.sourceImageUrl ?? null,
               priceRM: input.priceRM ?? null,
               sellerUrl: input.sellerUrl ?? null,
+              ...(input.category ? { category: input.category, remark: input.remark ?? null } : {}),
               ...(input.itemId ? { itemId: input.itemId } : {}),
             }),
           )

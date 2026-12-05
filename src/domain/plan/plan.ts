@@ -50,6 +50,10 @@ export type Furniture = Readonly<{
   sourceImageUrl: string | null
   priceRM: number | null
   sellerUrl: string | null
+  /** Category name from the categories list (optional: items saved before categories have none). */
+  category?: string | null
+  /** What an "Other" item is; null for every other category. */
+  remark?: string | null
   /**
    * The furniture library entry (3D model, photo, seller) this item uses. Absent for an item not yet
    * saved, or one saved before the library existed: it then becomes its own library entry on save.

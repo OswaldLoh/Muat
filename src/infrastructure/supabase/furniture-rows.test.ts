@@ -56,6 +56,12 @@ describe('furniture rows', () => {
     expect(back.updatedAt.toISOString()).toBe(p.updatedAt.toISOString())
   })
 
+  it('saves and restores the category and remark of an item added with them', () => {
+    const beanBag: Furniture = { ...lamp, id: 'bag', name: 'Bean bag', category: 'Other', remark: 'Bean bag' }
+    expect(splitFurniture([beanBag]).items[0]).toMatchObject({ category: 'Other', remark: 'Bean bag' })
+    expect(roundTrip(project([beanBag])).plan.furniture[0]).toMatchObject({ category: 'Other', remark: 'Bean bag' })
+  })
+
   it('keeps the order items were placed in', () => {
     const shuffled: PlacementWithItem[] = splitFurniture([sofa, lamp]).placements.map(pl => ({ ...pl, furniture_items: null })).reverse()
     expect(joinFurniture(shuffled).map(f => f.id)).toEqual(['sofa', 'lamp'])

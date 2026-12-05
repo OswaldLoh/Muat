@@ -41,6 +41,8 @@ const furniture = z.object({
   sourceImageUrl: fileUrl.nullable(),
   priceRM: z.number().nonnegative().nullable(),
   sellerUrl: z.url().nullable(),
+  category: z.string().trim().max(60).nullable().optional(),
+  remark: z.string().trim().max(300).nullable().optional(),
   itemId: z.string().min(1).max(100).nullable().optional(),
 })
 

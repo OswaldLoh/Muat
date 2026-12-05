@@ -11,6 +11,8 @@ export type LibraryItem = Readonly<{
   modelUrl: string | null
   sourceImageUrl: string | null
   sellerUrl: string | null
+  category: string | null
+  remark: string | null
   priceRM: number | null
   generationJobId: string | null
   /** Name of a project the item is placed in, if any. */

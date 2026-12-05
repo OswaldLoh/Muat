@@ -4713,3 +4713,63 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
     max-height: calc(100dvh - 24px);
   }
 }
+
+/*
+ * Add furniture, first screen: every placeable item as a model grid (catalogue + the user's other
+ * rooms), with the four ways to create a new item stacked in a column on the right.
+ */
+.flow-panel.flow-panel--browse { width: min(1180px, 100%); }
+.furniture-browse { display: grid; grid-template-columns: minmax(0, 1fr) 250px; min-height: min(620px, calc(100dvh - 160px)); }
+.furniture-browse__main { padding: 20px 24px 24px; min-width: 0; }
+.furniture-browse__toolbar { margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.furniture-browse__tabs { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: var(--surface); }
+.furniture-browse__tabs button { padding: 7px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: var(--type-caption); font-weight: 600; cursor: pointer; }
+.furniture-browse__tabs button small { margin-left: 4px; font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
+.furniture-browse__tabs button[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 10%); }
+.furniture-browse__toolbar input[type="search"] { min-width: 220px; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); font-size: var(--type-caption); }
+.furniture-browse__chips { margin-bottom: 14px; }
+.furniture-browse__empty { margin-top: 40px; padding: 40px 24px; display: grid; justify-items: center; gap: 8px; border: 1px dashed var(--line); border-radius: var(--app-radius-md); color: var(--muted); text-align: center; }
+.furniture-browse__empty b { color: var(--ink); font: 500 17px var(--display); }
+.furniture-browse__empty p { margin: 0; max-width: 360px; line-height: 1.5; }
+
+.model-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+.model-card { padding: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e0e5e3; border-radius: var(--app-radius-md); background: var(--paper); color: var(--ink); text-align: left; cursor: pointer; transition: transform 160ms, box-shadow 160ms, border-color 160ms; }
+.model-card:hover, .model-card:focus-visible { transform: translateY(-2px); border-color: var(--teal); box-shadow: 0 10px 24px rgb(12 25 28 / 12%); }
+.model-card__thumb { position: relative; aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden; background: linear-gradient(160deg, #f3f6f5, #e4ebe9); color: var(--muted); }
+.model-card__thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 240ms; }
+.model-card__preview img { position: absolute; inset: 0; }
+.model-card:hover .model-card__thumb img { transform: scale(1.04); }
+.model-card__badge { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 999px; background: rgb(255 255 255 / 92%); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .4px; }
+.model-card__badge--3d { background: var(--teal); color: #fff; }
+.model-card__hover { position: absolute; inset: auto 0 0 0; padding: 10px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; background: linear-gradient(transparent, rgb(12 25 28 / 72%)); color: #fff; font-size: var(--type-caption); font-weight: 600; opacity: 0; transition: opacity 160ms; }
+.model-card:hover .model-card__hover, .model-card:focus-visible .model-card__hover { opacity: 1; }
+.model-card__body { padding: 10px 12px 12px; display: grid; gap: 3px; min-width: 0; }
+.model-card__body b { overflow: hidden; font-size: 14px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.model-card__body small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.model-card__meta { margin-top: 4px; display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: var(--type-micro); }
+.model-card__meta span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.model-card__meta span:last-child { flex: none; color: var(--ink); font-weight: 600; }
+.model-card--skeleton { aspect-ratio: 4 / 4.2; cursor: default; background: linear-gradient(90deg, #eef2f1 25%, #f6f8f7 50%, #eef2f1 75%); background-size: 200% 100%; animation: model-card-shimmer 1.2s linear infinite; }
+.model-card--skeleton:hover { transform: none; box-shadow: none; border-color: #e0e5e3; }
+@keyframes model-card-shimmer { to { background-position: -200% 0; } }
+
+.furniture-browse__create { padding: 20px 18px; display: flex; flex-direction: column; gap: 10px; border-left: 1px solid var(--line); background: var(--surface); }
+.furniture-browse__create .eyebrow { margin-bottom: 2px; }
+.furniture-browse__create > button { padding: 12px; display: flex; align-items: flex-start; gap: 12px; border: 1px solid #e0e5e3; border-radius: var(--app-radius-md); background: var(--paper); color: var(--ink); text-align: left; cursor: pointer; transition: border-color 160ms, box-shadow 160ms; }
+.furniture-browse__create > button:hover:not(:disabled) { border-color: var(--teal); box-shadow: 0 4px 14px rgb(12 25 28 / 8%); }
+.furniture-browse__create > button:disabled { opacity: .55; cursor: not-allowed; }
+.furniture-browse__create > button > span { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: var(--app-radius-md); background: #e2f0f2; color: var(--teal); }
+.furniture-browse__create > button b { display: block; font-size: 14px; font-weight: 600; }
+.furniture-browse__create > button small { display: block; margin-top: 3px; color: var(--muted); font-size: var(--type-micro); line-height: 1.35; }
+
+@media (max-width: 820px) {
+  .furniture-browse { grid-template-columns: 1fr; }
+  .furniture-browse__create { order: -1; display: grid; grid-template-columns: 1fr 1fr; border-left: 0; border-bottom: 1px solid var(--line); }
+  .furniture-browse__create .eyebrow { grid-column: 1 / -1; }
+  .model-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .furniture-browse__toolbar input[type="search"] { min-width: 0; flex: 1; }
+}
+/* Add furniture grid: the card picture is the live 3D model (or the photo while it is off screen). */
+.model-card__preview { position: absolute; inset: 0; display: grid; place-items: center; }
+.model-card__preview .model-thumbnail { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
+.model-card__thumb .model-card__badge, .model-card__thumb .model-card__hover { z-index: 1; }
