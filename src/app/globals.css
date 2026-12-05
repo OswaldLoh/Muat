@@ -4072,7 +4072,10 @@
 .editor-right { display: flex; flex-direction: column; }
 
 .room-name-input {
-  width: min(320px, 30vw);
+  width: auto;
+  min-width: 8ch;
+  max-width: min(320px, 30vw);
+  field-sizing: content;
   min-height: 30px;
   padding: 2px 6px;
   margin-left: -6px;
@@ -4086,6 +4089,14 @@
 .save-state { display: block; color: var(--muted); font-size: var(--type-micro) !important; }
 .save-state--saved { color: var(--fits); }
 .save-state--error { color: var(--fail); }
+
+/* Save status sits on the same line, right of the room / furniture / house name. */
+.workspace-room-title > div,
+.builder-title > div { min-width: 0; display: flex; align-items: center; gap: 10px; }
+.workspace-room-title > div > small,
+.builder-title > div > small { margin-top: 0; white-space: nowrap; }
+.workspace-room-title > div > b,
+.builder-title > div > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-cta { display: inline-flex; align-items: center; min-height: 42px; color: var(--white); font-size: var(--type-caption); font-weight: 600; }
 
 .editor-stage { display: flex; flex-direction: column; }
@@ -4368,7 +4379,7 @@
 
 @media (max-width: 1100px) {
   .editor-layout, .editor-layout--walk { grid-template-columns: 220px minmax(360px, 1fr) 280px; }
-  .room-name-input { width: 200px; }
+  .room-name-input { max-width: 200px; }
   .workspace-tools > button span { display: none; }
 }
 

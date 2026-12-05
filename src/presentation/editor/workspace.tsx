@@ -295,6 +295,7 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
                 className="room-name-input"
                 aria-label="Room name"
                 value={name}
+                size={Math.max(name.length, 8)}
                 maxLength={120}
                 onChange={(e) => editorStore.getState().setName(e.target.value)}
               />
