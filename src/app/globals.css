@@ -4782,3 +4782,22 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 .furniture-thumb > img { width: 100%; height: 100%; object-fit: cover; }
 .furniture-thumb--model > img { object-fit: contain; }
 .furniture-thumb__loading { position: absolute; inset: 0; background: linear-gradient(90deg, transparent 25%, rgb(255 255 255 / 45%) 50%, transparent 75%); background-size: 200% 100%; animation: model-card-shimmer 1.2s linear infinite; pointer-events: none; }
+
+/* Selected door / window: pick a catalogue model for the opening. */
+.opening-models { display: grid; gap: 10px; }
+.opening-models .inspector-hint { margin: 0; }
+.opening-models__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.opening-models__grid > button { padding: 6px; display: grid; gap: 5px; border: 1px solid #e0e5e3; border-radius: var(--app-radius-md); background: var(--paper); color: var(--ink); text-align: left; cursor: pointer; transition: border-color 160ms, box-shadow 160ms; }
+.opening-models__grid > button:hover:not(:disabled) { border-color: var(--teal); }
+.opening-models__grid > button[aria-checked="true"] { border-color: var(--teal); box-shadow: 0 0 0 2px rgb(14 116 144 / 18%); }
+.opening-models__grid > button:disabled { cursor: default; }
+.opening-models__grid b { overflow: hidden; font-size: var(--type-micro); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.opening-models__thumb { aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border-radius: var(--app-radius-sm); background: linear-gradient(160deg, #f3f6f5, #e4ebe9); color: var(--muted); }
+.opening-models__thumb--none { background: var(--surface); }
+.furniture-browse__chips button small { margin-left: 5px; opacity: .65; font-variant-numeric: tabular-nums; }
+
+/* Walk mode: "Press E to open the door" under the crosshair (a button on touch screens). */
+.walk-door-prompt { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); padding: 8px 14px; border: 0; border-radius: 999px; background: rgb(12 25 28 / 72%); color: #fff; font-size: var(--type-caption); font-weight: 600; white-space: nowrap; pointer-events: none; }
+button.walk-door-prompt { pointer-events: auto; cursor: pointer; padding: 12px 18px; }
+button.walk-door-prompt:disabled { opacity: .7; cursor: default; }
+.walk-door-prompt kbd { margin: 0 3px; padding: 1px 6px; border: 1px solid rgb(255 255 255 / 55%); border-radius: 4px; font: inherit; }

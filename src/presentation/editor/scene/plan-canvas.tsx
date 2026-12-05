@@ -123,7 +123,7 @@ export function PlanCanvas({
       )}
       <Floor plan={plan} flat={flat} />
       <RoomFloors plan={plan} flat={flat} interactive={editable} />
-      <Walls plan={plan} flat={flat} interactive={editable} cutaway={mode === "3d"} />
+      <Walls plan={plan} flat={flat} interactive={editable} cutaway={mode === "3d"} walk={mode === "walk"} />
       <FurnitureLayer plan={plan} issues={issues} interactive={furnitureEditable} flat={flat} onlyResize={singleItem} />
       {editable && <InteractionLayer key={tool} plan={plan} flat={flat} interactive={editable} />}
       {mode !== "walk" && <Labels plan={plan} flat={flat} />}

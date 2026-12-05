@@ -2,14 +2,16 @@
 
 import { Line } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { Suspense, useMemo, useRef } from "react";
 import type { Group, Mesh, MeshStandardMaterial } from "three";
 import type { Opening, Plan, Wall } from "@/domain/plan/plan";
 import { wallDirection, wallLength } from "@/domain/plan/plan-geometry";
 import { type Vec2, add, distance, dot, perpLeft, scale, sub } from "@/domain/shared/vec2";
 import { planBounds } from "@/domain/plan/snapping";
+import { GlbModel, ModelBoundary } from "./furniture";
 import { wallRoomCentres } from "./rooms";
 import { editorStore, useEditor } from "../store";
+import { useViewEvents } from "./view-events";
 import { COLORS, m, toWorld } from "./units";
 
 type Piece = { from: number; to: number; bottom: number; top: number };
@@ -55,7 +57,20 @@ function wallPieces(plan: Plan, wall: Wall, openings: readonly Opening[], flat: 
 /** Ignore clicks that ended a drag or pan. */
 export const isClick = (e: ThreeEvent<MouseEvent>) => e.delta <= 4;
 
-export function Walls({ plan, flat, interactive, cutaway = false }: { plan: Plan; flat: boolean; interactive: boolean; cutaway?: boolean }) {
+export function Walls({
+  plan,
+  flat,
+  interactive,
+  cutaway = false,
+  walk = false,
+}: {
+  plan: Plan;
+  flat: boolean;
+  interactive: boolean;
+  cutaway?: boolean;
+  /** Walk mode: doors are real leaves that open and shut (E), instead of plan markers. */
+  walk?: boolean;
+}) {
   const selection = useEditor((s) => s.selection);
   const tool = useEditor((s) => s.tool);
   const b = planBounds(plan);
@@ -111,6 +126,7 @@ export function Walls({ plan, flat, interactive, cutaway = false }: { plan: Plan
             wall={wall}
             opening={o}
             flat={flat}
+            walk={walk}
             selected={selected}
             onSelect={
               interactive && tool === "select"
@@ -200,12 +216,14 @@ function OpeningMarker({
   wall,
   opening,
   flat,
+  walk,
   selected,
   onSelect,
 }: {
   wall: Wall;
   opening: Opening;
   flat: boolean;
+  walk: boolean;
   selected: boolean;
   onSelect?: (e: ThreeEvent<MouseEvent>) => void;
 }) {
@@ -216,7 +234,7 @@ function OpeningMarker({
   const accent = selected ? COLORS.teal : flat ? "#5d6a66" : "#7c8a86";
 
   const swing = useMemo(() => {
-    if (opening.kind !== "door" || !opening.swing) return null;
+    if (opening.kind !== "door" || !opening.swing || walk) return null;
     const side = opening.swing.side === "in" ? 1 : -1;
     const n = scale(perpLeft(u), side);
     const face = scale(n, wall.thickness / 2);
@@ -232,7 +250,7 @@ function OpeningMarker({
     }
     const leaf: [number, number, number][] = [toWorld(hinge, 0.6), toWorld(add(hinge, scale(n, opening.width)), 0.6)];
     return { points, leaf };
-  }, [opening, u, wall]);
+  }, [opening, u, wall, walk]);
 
   return (
     <group>
@@ -242,7 +260,19 @@ function OpeningMarker({
           <Line points={swing.leaf} color={accent} lineWidth={selected ? 3 : 2} />
         </>
       )}
-      {opening.kind === "window" && (
+      {/* The picked door or window model fills the hole: opening width × height × wall thickness. */}
+      {/* Walk mode: the door is a leaf on its hinge that opens and shuts with E. */}
+      {walk && opening.kind === "door" && <SwingingDoor wall={wall} opening={opening} />}
+      {opening.model && !flat && !(walk && opening.kind === "door") && (
+        <group position={[cx, m(opening.sill), cz]} rotation-y={yaw}>
+          <ModelBoundary key={opening.model.modelUrl} fallback={null}>
+            <Suspense fallback={null}>
+              <GlbModel url={opening.model.modelUrl} w={m(opening.width)} d={m(wall.thickness)} h={m(opening.height)} />
+            </Suspense>
+          </ModelBoundary>
+        </group>
+      )}
+      {opening.kind === "window" && !(opening.model && !flat) && (
         <mesh position={[cx, m(flat ? wall.height + 1 : opening.sill + opening.height / 2), cz]} rotation-y={yaw}>
           <boxGeometry args={[m(opening.width), m(flat ? 2 : opening.height), m(flat ? wall.thickness : 2)]} />
           <meshStandardMaterial color={selected ? COLORS.tealLight : COLORS.glass} transparent opacity={flat ? 0.95 : 0.35} />
@@ -256,6 +286,66 @@ function OpeningMarker({
         <boxGeometry args={[m(opening.width), m(flat ? wall.height + 4 : opening.height), m(wall.thickness + 4)]} />
         <meshBasicMaterial color={COLORS.teal} transparent opacity={selected ? 0.25 : 0} depthWrite={false} />
       </mesh>
+    </group>
+  );
+}
+
+/** Fraction of a right angle an open door swings to (stops just short of the wall). */
+const DOOR_OPEN_ANGLE = (Math.PI / 2) * 0.95;
+/** Swing speed, radians per second (a full open takes about half a second). */
+const DOOR_SWING_SPEED = 3;
+const LEAF_THICKNESS_CM = 4;
+
+/**
+ * Walk mode door: the picked door model (or a plain panel) turning on its hinge. The hinge is at
+ * the opening's start or end on the wall's centreline; it swings to the side the door opens to.
+ * Shut, it sits exactly where the model sits in the 3D view.
+ */
+function SwingingDoor({ wall, opening }: { wall: Wall; opening: Opening }) {
+  const open = useViewEvents((s) => s.openDoors.has(opening.id));
+  const pivot = useRef<Group>(null);
+  const angle = useRef(0);
+
+  const u = wallDirection(wall);
+  const n = scale(perpLeft(u), opening.swing?.side === "out" ? -1 : 1);
+  const hingeAtStart = (opening.swing?.hinge ?? "start") === "start";
+  const closedDir = hingeAtStart ? u : scale(u, -1);
+  const [hx, , hz] = toWorld(add(wall.a, scale(u, opening.offset + (hingeAtStart ? 0 : opening.width))));
+  const yawFor = (a: number) => {
+    const dir = add(scale(closedDir, Math.cos(a)), scale(n, Math.sin(a)));
+    return -Math.atan2(dir.y, dir.x);
+  };
+
+  useFrame((_, dt) => {
+    const target = open ? DOOR_OPEN_ANGLE : 0;
+    const diff = target - angle.current;
+    angle.current += Math.sign(diff) * Math.min(Math.abs(diff), DOOR_SWING_SPEED * Math.min(dt, 0.1));
+    // Set every frame, so a re-render (which resets the prop below) never leaves it out of step.
+    if (pivot.current) pivot.current.rotation.y = yawFor(angle.current);
+  });
+
+  const panel = (
+    <mesh position={[0, m(opening.height / 2), 0]}>
+      <boxGeometry args={[m(opening.width - 2), m(opening.height - 1), m(LEAF_THICKNESS_CM)]} />
+      <meshStandardMaterial color="#b89a76" roughness={0.75} />
+    </mesh>
+  );
+
+  return (
+    <group position={[hx, m(opening.sill), hz]}>
+      <group ref={pivot} rotation-y={yawFor(0)}>
+        <group position={[m(opening.width / 2), 0, 0]}>
+          {opening.model ? (
+            <ModelBoundary key={opening.model.modelUrl} fallback={panel}>
+              <Suspense fallback={panel}>
+                <GlbModel url={opening.model.modelUrl} w={m(opening.width)} d={m(wall.thickness)} h={m(opening.height)} />
+              </Suspense>
+            </ModelBoundary>
+          ) : (
+            panel
+          )}
+        </group>
+      </group>
     </group>
   );
 }

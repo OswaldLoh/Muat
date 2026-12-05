@@ -26,6 +26,7 @@ const opening = z.object({
   height: z.number(),
   sill: z.number(),
   swing: z.object({ side: z.enum(['in', 'out']), hinge: z.enum(['start', 'end']) }).optional(),
+  model: z.object({ presetId: z.string().min(1).max(100), name: z.string().max(200), modelUrl: fileUrl }).nullable().optional(),
 })
 
 const furniture = z.object({

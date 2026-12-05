@@ -30,7 +30,16 @@ export type Opening = Readonly<{
   sill: number
   /** Required for doors, absent otherwise. */
   swing?: DoorSwing
+  /**
+   * 3D model shown in the opening (doors and windows only), picked from the catalogue's Door or
+   * Window category. Stretched to the opening's width × height × the wall's thickness. Absent =
+   * the plain opening (door swing lines, window glass).
+   */
+  model?: OpeningModel | null
 }>
+
+/** A catalogue preset applied to a door or window. The URL is kept so the room needs no lookup to draw it. */
+export type OpeningModel = Readonly<{ presetId: string; name: string; modelUrl: string }>
 
 export type Furniture = Readonly<{
   id: string

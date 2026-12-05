@@ -10,6 +10,7 @@ import {
   removeWall,
   rotateFurniture,
   setFurnitureLocked,
+  updateOpening,
   updateWall,
 } from './plan-operations'
 
@@ -33,6 +34,15 @@ describe('plan operations', () => {
     expect(() =>
       addOpening(plan, { id: 'd2', wallId: 'w1', kind: 'door', offset: 10, width: 80, height: 210, sill: 0 }),
     ).toThrow(ValidationError)
+  })
+
+  it('keeps a door or window model, but refuses one on a plain opening', () => {
+    const plan = roomWithDoor()
+    const door = plan.openings.find(o => o.kind === 'door')!
+    const model = { presetId: 'p1', name: 'Oak door', modelUrl: 'https://x/models/door.glb' }
+    expect(updateOpening(plan, { ...door, model }).openings.find(o => o.id === door.id)?.model).toEqual(model)
+    const gap = addOpening(plan, { id: 'gap', wallId: 'w1', kind: 'opening', offset: 10, width: 90, height: 210, sill: 0 })
+    expect(() => updateOpening(gap, { ...gap.openings.find(o => o.id === 'gap')!, model })).toThrow(ValidationError)
   })
 
   it('removes a wall together with its openings', () => {

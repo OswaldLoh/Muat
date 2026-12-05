@@ -8,6 +8,9 @@ import { FurnitureThumb } from "../../ui/furniture-thumb";
 import { Icon } from "../../ui/icon";
 import { api, ApiError } from "../api";
 import { editorStore } from "../store";
+import { OPENING_CATEGORY } from "./opening-model-picker";
+
+const OPENING_CATEGORIES = Object.values(OPENING_CATEGORY).map((c) => c.toLowerCase());
 
 /** One card in the browser: a catalogue preset or an item from one of the user's other rooms. */
 type BrowseItem = {
@@ -50,6 +53,20 @@ export function FurnitureBrowser({ actions, onDone }: { actions: CreateAction[];
   const [source, setSource] = useState<Source>("all");
   const [category, setCategory] = useState<string>("all");
   const [query, setQuery] = useState("");
+  // The category list administrators manage (Administrator → Categories), so every category shows,
+  // including ones with no items yet. Null until loaded (or if it fails: then from the items).
+  const [managed, setManaged] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    catalogueApi
+      .categories()
+      .then((list) => live && setManaged(list.map((c) => c.name)))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -59,6 +76,8 @@ export function FurnitureBrowser({ actions, onDone }: { actions: CreateAction[];
       const failed: string[] = [];
       if (presets.status === "fulfilled") {
         for (const p of presets.value) {
+          // Door and Window models go into a wall's opening (select the door or window), not the floor.
+          if (OPENING_CATEGORIES.includes(p.category.trim().toLowerCase())) continue;
           next.push({
             key: `catalogue:${p.id}`,
             id: p.id,
@@ -113,21 +132,38 @@ export function FurnitureBrowser({ actions, onDone }: { actions: CreateAction[];
     return { all: all.length, catalogue: all.filter((i) => i.source === "catalogue").length, mine: all.filter((i) => i.source === "mine").length };
   }, [items]);
 
-  // Categories of the items shown (catalogue presets, and the user's items that have one).
-  const categories = useMemo(
-    () => [...new Set((items ?? []).flatMap((i) => (i.category ? [i.category] : [])))].sort((a, b) => a.localeCompare(b)),
-    [items],
-  );
+  // Every managed category plus any older name an item still uses; never Door or Window, whose
+  // models go into a wall's openings. Compared ignoring case and spaces, like the admin does.
+  const norm = (c: string) => c.trim().toLowerCase();
+  const categories = useMemo(() => {
+    const byKey = new Map<string, string>();
+    for (const c of [...(managed ?? []), ...(items ?? []).flatMap((i) => (i.category ? [i.category] : []))]) {
+      if (!OPENING_CATEGORIES.includes(norm(c)) && !byKey.has(norm(c))) byKey.set(norm(c), c.trim());
+    }
+    return [...byKey.values()].sort((a, b) => a.localeCompare(b));
+  }, [managed, items]);
+
+  // Items per category within the current source tab, for the counts on the chips.
+  const perCategory = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const i of items ?? []) {
+      if (i.category && (source === "all" || i.source === source)) counts.set(norm(i.category), (counts.get(norm(i.category)) ?? 0) + 1);
+    }
+    return counts;
+  }, [items, source]);
+
+  // A category that was renamed or removed while it was selected falls back to "all".
+  const activeCategory = category === "all" || categories.some((c) => norm(c) === norm(category)) ? category : "all";
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (items ?? []).filter(
       (i) =>
         (source === "all" || i.source === source) &&
-        (category === "all" || i.category === category) &&
+        (activeCategory === "all" || (i.category !== null && norm(i.category) === norm(activeCategory))) &&
         (!q || i.name.toLowerCase().includes(q) || (i.category ?? "").toLowerCase().includes(q)),
     );
-  }, [items, source, category, query]);
+  }, [items, source, activeCategory, query]);
 
   const place = (item: BrowseItem) => {
     const { name, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM, category, remark } = item;
@@ -160,8 +196,9 @@ export function FurnitureBrowser({ actions, onDone }: { actions: CreateAction[];
         {categories.length > 0 && (
           <div className="catalogue-chips furniture-browse__chips" role="radiogroup" aria-label="Category">
             {["all", ...categories].map((c) => (
-              <button key={c} type="button" role="radio" aria-checked={category === c} onClick={() => setCategory(c)}>
+              <button key={c} type="button" role="radio" aria-checked={activeCategory === c} onClick={() => setCategory(c)}>
                 {c === "all" ? "All categories" : c}
+                {c !== "all" && <small>{perCategory.get(norm(c)) ?? 0}</small>}
               </button>
             ))}
           </div>
@@ -189,7 +226,13 @@ export function FurnitureBrowser({ actions, onDone }: { actions: CreateAction[];
           </div>
         )}
 
-        {items && items.length > 0 && shown.length === 0 && <p className="flow-hint">Nothing matches. Try another category or word.</p>}
+        {items && items.length > 0 && shown.length === 0 && (
+          <p className="flow-hint">
+            {activeCategory !== "all" && !query.trim() && !perCategory.get(norm(activeCategory))
+              ? `Nothing in ${activeCategory} yet. Administrators add catalogue items under this category, or create one with the options on the right.`
+              : "Nothing matches. Try another category or word."}
+          </p>
+        )}
 
         {shown.length > 0 && (
           <div className="model-grid">
