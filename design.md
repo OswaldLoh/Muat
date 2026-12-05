@@ -330,7 +330,7 @@ The header CTA (`.header__cta`) is the 44px compact version.
   the item to the preset (itemId), so the model is shared; project saves can never change a preset.
 - **Catalogue admin** (`/app/catalogue`, in the sidebar's own "Administrator" subsection, shown only to the
   administrator): a table report of all furniture (catalogue presets and items users added) with filters for
-  search, source, category, 3D model and price range, sortable columns, and "+ Add furniture" (dialog: name, category,
+  search, source, category, 3D model and price range, sortable columns, rows that open the item in the focused furniture editor (catalogue items at `/app/catalogue/[id]`, saving back to the catalogue; user items in their room's `/planner/[id]/furniture/[itemId]`), and "+ Add furniture" (dialog: name, category,
   true W × D × H, optional price, seller link, photo, .glb). Catalogue rows can be removed. Mockup: the demo account is the administrator (optionally also ADMIN_EMAIL / ADMIN_PASSWORD). Removing hides a preset from the
   catalogue; rooms that use it keep it.
 - Walls have an optional paint colour (Properties > Colour: 8 preset swatches, a custom picker, "apply to the

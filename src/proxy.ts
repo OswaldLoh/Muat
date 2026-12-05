@@ -23,7 +23,7 @@ function isPublicApi(pathname: string, method: string) {
  * routes answer 401. Shared links (/shared/...) and the landing page stay public.
  */
 /** Admin-only areas: catalogue management. Checked again in the route handlers. */
-const isAdminPath = (pathname: string) => pathname.startsWith('/api/admin/') || pathname === '/app/catalogue'
+const isAdminPath = (pathname: string) => pathname.startsWith('/api/admin/') || (pathname === '/app/catalogue' || pathname.startsWith('/app/catalogue/'))
 
 export async function proxy(request: NextRequest) {
   const signedIn = request.cookies.get(SESSION_COOKIE)?.value === SESSION_VALUE
