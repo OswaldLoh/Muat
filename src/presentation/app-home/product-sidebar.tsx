@@ -10,7 +10,17 @@ import { Icon } from "../ui/icon";
 import { Brand } from "../ui/primitives";
 import styles from "./product-sidebar.module.css";
 
-type SidebarKey = "home" | "rooms" | "houses" | "furniture" | "imagine" | "catalogue" | "categories";
+type SidebarKey =
+  | "home"
+  | "rooms"
+  | "houses"
+  | "furniture"
+  | "suggested"
+  | "imagine"
+  | "catalogue-furniture"
+  | "catalogue-rooms"
+  | "catalogue-houses"
+  | "categories";
 
 export function ProductSidebar({ active }: { active: SidebarKey }) {
   const router = useRouter();
@@ -31,13 +41,15 @@ export function ProductSidebar({ active }: { active: SidebarKey }) {
     };
   }, []);
 
-  const isHomePage = active === "home" || active === "rooms" || active === "houses" || active === "furniture";
+  const isHomePage =
+    active === "home" || active === "rooms" || active === "houses" || active === "furniture" || active === "suggested";
   useEffect(() => {
     if (!isHomePage) return;
     const ids: Array<{ id: string; key: SidebarKey }> = [
       { id: "rooms", key: "rooms" },
       { id: "houses", key: "houses" },
       { id: "furniture", key: "furniture" },
+      { id: "suggested", key: "suggested" },
     ];
     const targets = ids.map(({ id, key }) => ({ el: document.getElementById(id), key })).filter((t): t is { el: HTMLElement; key: SidebarKey } => !!t.el);
     const update = () => {
@@ -87,6 +99,10 @@ export function ProductSidebar({ active }: { active: SidebarKey }) {
           <Icon name="move" size={18} />
           Furniture
         </Link>
+        <Link className={effective === "suggested" ? "active" : ""} href="/app#suggested">
+          <Icon name="spark" size={18} />
+          Suggested
+        </Link>
         <Link className={effective === "imagine" ? "active" : ""} href="/app/imagine">
           <Icon name="chat" size={18} />
           MuatImagine
@@ -96,10 +112,23 @@ export function ProductSidebar({ active }: { active: SidebarKey }) {
       {admin && (
         <nav className={styles.adminNav} aria-label="Administrator">
           <span className={styles.adminLabel}>Administrator</span>
-          <Link className={active === "catalogue" ? "active" : ""} href="/app/catalogue">
-            <Icon name="spark" size={18} />
-            Furniture catalogue
-          </Link>
+          <div className={styles.subNavGroup}>
+            <span className={styles.subNavHeader}>
+              <Icon name="spark" size={18} />
+              Catalogue
+            </span>
+            <div className={styles.subNavChildren}>
+              <Link className={active === "catalogue-furniture" ? "active" : ""} href="/app/catalogue/furniture">
+                Furniture catalogue
+              </Link>
+              <Link className={active === "catalogue-rooms" ? "active" : ""} href="/app/catalogue/rooms">
+                Rooms
+              </Link>
+              <Link className={active === "catalogue-houses" ? "active" : ""} href="/app/catalogue/houses">
+                Houses
+              </Link>
+            </div>
+          </div>
           <Link className={active === "categories" ? "active" : ""} href="/app/categories">
             <Icon name="layers" size={18} />
             Categories

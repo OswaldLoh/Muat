@@ -67,7 +67,7 @@ const fromPreset = (p: PresetDto): Row => ({
   ...p,
   source: "catalogue",
   usedIn: null,
-  href: `/app/catalogue/${encodeURIComponent(p.id)}`,
+  href: `/app/catalogue/furniture/${encodeURIComponent(p.id)}`,
 });
 const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
 const errorText = (e: unknown, fallback: string) =>
@@ -216,7 +216,7 @@ export function CatalogueAdmin() {
 
   return (
     <main className="product-home">
-      <ProductSidebar active="catalogue" />
+      <ProductSidebar active="catalogue-furniture" />
       <section className="home-main">
         <div className={styles.page}>
           <header className={styles.head}>

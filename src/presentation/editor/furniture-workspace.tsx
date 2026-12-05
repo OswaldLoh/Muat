@@ -129,7 +129,7 @@ export function FurnitureWorkspace({ projectId, furnitureId }: { projectId: stri
 }
 
 /**
- * Editor for one catalogue preset (administrators, /app/catalogue/[id]): the same focused view as a
+ * Editor for one catalogue preset (administrators, /app/catalogue/furniture/[id]): the same focused view as a
  * room's furniture, saving name, size, price and model back to the catalogue.
  */
 export function PresetWorkspace({ presetId }: { presetId: string }) {
@@ -150,7 +150,7 @@ export function PresetWorkspace({ presetId }: { presetId: string }) {
         setOrigin({
           item,
           subtitle: `Catalogue · ${preset.category}`,
-          back: { href: "/app/catalogue", label: "Catalogue" },
+          back: { href: "/app/catalogue/furniture", label: "Catalogue" },
           open: null,
           save: async (edited) =>
             presetItem(
@@ -176,7 +176,7 @@ export function PresetWorkspace({ presetId }: { presetId: string }) {
   if (error) {
     return (
       <WorkspaceMessage title="We couldn't find this catalogue item" text={error}>
-        <Link className="app-button app-button--primary" href="/app/catalogue">
+        <Link className="app-button app-button--primary" href="/app/catalogue/furniture">
           Back to the catalogue <Icon name="arrow" size={16} />
         </Link>
       </WorkspaceMessage>

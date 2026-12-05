@@ -14,6 +14,32 @@
   text-transform: uppercase;
 }
 
+/* Nested subsection: Catalogue group header with Furniture / Rooms / Houses children. */
+.subNavGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.subNavHeader {
+  padding: 4px 12px;
+  color: var(--muted);
+  font-size: var(--type-micro);
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.subNavChildren {
+  display: flex;
+  flex-direction: column;
+  padding-left: 22px;
+}
+
 @media (max-width: 720px) {
   .adminNav {
     display: none !important;

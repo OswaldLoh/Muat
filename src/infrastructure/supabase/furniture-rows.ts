@@ -51,6 +51,8 @@ export type ProjectRow = {
   kind: 'room' | 'house' | null
   plan: Plan
   share_token: string | null
+  is_preset?: boolean
+  description?: string | null
   created_at: string
   updated_at: string
 }
@@ -154,6 +156,8 @@ export function toProject(row: ProjectRowWithFurniture): Project {
     kind: row.kind ?? 'room',
     plan: { ...row.plan, furniture },
     shareToken: row.share_token,
+    isPreset: row.is_preset ?? false,
+    description: row.description ?? null,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   }
@@ -173,6 +177,28 @@ export function toSaveArgs(p: Project): { p_project: ProjectRow; p_items: SavedI
       updated_at: p.updatedAt.toISOString(),
     },
     p_items: items,
+    p_placements: placements,
+  }
+}
+
+/**
+ * Arguments for save_preset_project(): same shape as toSaveArgs() but without the library-item
+ * side (presets reuse catalogue furniture only — see the admin page's validation) and with the
+ * description blurb shown in Suggested.
+ */
+export function toPresetSaveArgs(p: Project): { p_project: ProjectRow & { description: string | null }; p_placements: PlacementRow[] } {
+  const { placements } = splitFurniture(p.plan.furniture)
+  return {
+    p_project: {
+      id: p.id,
+      name: p.name,
+      kind: p.kind,
+      plan: { ...p.plan, furniture: [] },
+      share_token: p.shareToken,
+      description: p.description ?? null,
+      created_at: p.createdAt.toISOString(),
+      updated_at: p.updatedAt.toISOString(),
+    },
     p_placements: placements,
   }
 }

@@ -17,6 +17,8 @@ export type ProjectDto = {
 
 export type SharedProjectDto = { name: string; plan: Plan; updatedAt: string }
 
+export type PresetProjectDto = ProjectDto & { isPreset: true; description: string | null }
+
 export type ListingDetailsDto = {
   name: string | null
   priceRM: number | null
@@ -152,6 +154,19 @@ export const api = {
   getGeneration: (id: string) => request<GenerationJobDto>(`/api/generations/${encodeURIComponent(id)}`),
   uploadModel,
   generateConcept: (prompt: string) => request<ConceptDto>('/api/concepts', json('POST', { prompt })),
+  listSuggested: () => request<PresetProjectDto[]>('/api/suggested'),
+  listPresetRooms: () => request<PresetProjectDto[]>('/api/catalogue/rooms'),
+  listPresetHouses: () => request<PresetProjectDto[]>('/api/catalogue/houses'),
+  clonePreset: (presetId: string) => request<ProjectDto>(`/api/suggested/${encodeURIComponent(presetId)}/clone`, { method: 'POST' }),
+  savePresetProject: (input: { id?: string; name: string; kind: ProjectKind; description: string | null; plan: Plan }) => {
+    const { id, ...body } = input
+    return request<PresetProjectDto>(
+      id ? `/api/admin/preset-projects/${encodeURIComponent(id)}` : '/api/admin/preset-projects',
+      json(id ? 'PATCH' : 'POST', body),
+    )
+  },
+  retirePresetProject: (id: string) =>
+    request<void>(`/api/admin/preset-projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   login: (email: string, password: string) => request<{ ok: true }>('/api/auth/login', json('POST', { email, password })),
   logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
 }

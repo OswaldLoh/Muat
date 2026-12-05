@@ -77,4 +77,11 @@ export const presetSchema = z.object({
 
 export const categorySchema = z.object({ name: z.string().trim().min(1).max(60) })
 
+export const presetProjectSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  kind: z.enum(['room', 'house']),
+  description: z.string().trim().max(500).nullable().optional().transform(v => v ?? null),
+  plan: planSchema,
+})
+
 export const loginSchema = z.object({ email: z.string().trim().toLowerCase(), password: z.string() })

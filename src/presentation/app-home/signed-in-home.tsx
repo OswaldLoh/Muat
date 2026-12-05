@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
-import { api, ApiError, type LibraryItemDto, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
+import { api, ApiError, type LibraryItemDto, type PresetProjectDto, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
 import { useServiceStatus } from "../editor/hooks";
 import { FurnitureThumb } from "../ui/furniture-thumb";
 import { Icon } from "../ui/icon";
@@ -34,6 +34,7 @@ export function SignedInHome() {
   const status = useServiceStatus();
   const [projects, setProjects] = useState<ProjectDto[] | null>(null);
   const [library, setLibrary] = useState<LibraryItemDto[] | null>(null);
+  const [suggested, setSuggested] = useState<PresetProjectDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const now = useNow();
@@ -47,7 +48,20 @@ export function SignedInHome() {
       .listFurniture()
       .then(setLibrary)
       .catch((e) => setError(e instanceof ApiError ? e.message : "Couldn't load your furniture"));
+    api
+      .listSuggested()
+      .then(setSuggested)
+      .catch(() => setSuggested([]));
   }, []);
+
+  const openSuggestion = async (preset: PresetProjectDto) => {
+    try {
+      const clone = await api.clonePreset(preset.id);
+      router.push(`/planner/${clone.id}`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't open that suggestion");
+    }
+  };
 
   const create = async (kind: ProjectKind) => {
     setCreating(true);
@@ -246,6 +260,41 @@ export function SignedInHome() {
                 <p>From a photo, screenshot or listing</p>
               </div>
             </button>
+          </div>
+
+          <div className="home-section-head" id="suggested">
+            <div>
+              <span className="section-index">STARTER TEMPLATES</span>
+              <h2>Suggested</h2>
+            </div>
+          </div>
+          <div className="room-cards">
+            {suggested === null && <p className="home-loading">Loading suggestions…</p>}
+            {suggested !== null && suggested.length === 0 && (
+              <p className="home-loading">No suggestions yet…</p>
+            )}
+            {suggested?.map((preset) => (
+              <div className="project-card" key={preset.id}>
+                <button
+                  type="button"
+                  className="room-card"
+                  onClick={() => openSuggestion(preset)}
+                  style={{ textAlign: "left", width: "100%" }}
+                >
+                  <div className="room-card__preview">
+                    <span className="room-card__box" aria-hidden="true" />
+                    <small>{preset.kind === "house" ? "House" : "Room"}</small>
+                  </div>
+                  <div className="room-card__copy">
+                    <div>
+                      <h3>{preset.name}</h3>
+                      <p>{preset.description ?? "Clone this starter and make it your own."}</p>
+                    </div>
+                    <Status type="fits">Starter</Status>
+                  </div>
+                </button>
+              </div>
+            ))}
           </div>
 
           <div className="home-usage">

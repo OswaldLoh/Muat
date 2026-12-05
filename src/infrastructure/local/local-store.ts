@@ -6,7 +6,7 @@ import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { ConceptRepository } from '@/application/ports/concept-repository'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
 import type { ModelThumbnailRepository } from '@/application/ports/model-thumbnail-repository'
-import type { ProjectRepository } from '@/application/ports/project-repository'
+import type { PresetProjectRepository, ProjectRepository } from '@/application/ports/project-repository'
 import type { LibraryItem } from '@/domain/furniture/library-item'
 import type { Concept } from '@/domain/generation/concept'
 import type { GenerationJob } from '@/domain/generation/generation-job'
@@ -78,8 +78,10 @@ export class LocalProjectRepository implements ProjectRepository {
   }
 
   async list(): Promise<Project[]> {
+    // Preset rooms/houses live in the Suggested catalogue and have their own listing.
     return (await listJson<StoredProject>(this.dir))
       .map(fromStoredProject)
+      .filter(p => !p.isPreset)
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
   }
 
@@ -89,11 +91,50 @@ export class LocalProjectRepository implements ProjectRepository {
   }
 
   async save(project: Project): Promise<void> {
+    if ((await readJson<StoredProject>(path.join(this.dir, `${safeId(project.id)}.json`)))?.isPreset) {
+      throw new ValidationError(`Cannot overwrite preset project ${project.id}`)
+    }
     await writeJson(path.join(this.dir, `${safeId(project.id)}.json`), {
       ...project,
       createdAt: project.createdAt.toISOString(),
       updatedAt: project.updatedAt.toISOString(),
     })
+  }
+}
+
+/** Development fallback for preset projects: shares the `.data/projects` folder with user projects. */
+export class LocalPresetProjectRepository implements PresetProjectRepository {
+  private readonly dir = path.join(LOCAL_DATA_DIR, 'projects')
+
+  private async all(): Promise<Project[]> {
+    return (await listJson<StoredProject>(this.dir))
+      .map(fromStoredProject)
+      .filter(p => p.isPreset && !p.description?.startsWith('__retired__:'))
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+  }
+
+  async list(kind: 'room' | 'house'): Promise<Project[]> {
+    return (await this.all()).filter(p => p.kind === kind)
+  }
+
+  async listAll(): Promise<Project[]> {
+    return this.all()
+  }
+
+  async save(project: Project): Promise<void> {
+    await writeJson(path.join(this.dir, `${safeId(project.id)}.json`), {
+      ...project,
+      isPreset: true,
+      createdAt: project.createdAt.toISOString(),
+      updatedAt: project.updatedAt.toISOString(),
+    })
+  }
+
+  async retire(id: string): Promise<void> {
+    const file = path.join(this.dir, `${safeId(id)}.json`)
+    const stored = await readJson<StoredProject>(file)
+    if (!stored || !stored.isPreset) throw new NotFoundError(`Preset ${id} not found`)
+    await writeJson(file, { ...stored, description: `__retired__:${stored.description ?? ''}` })
   }
 }
 
