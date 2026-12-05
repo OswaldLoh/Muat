@@ -77,6 +77,7 @@ const storage: FileStorage = {
     throw new Error('not used')
   },
   remove: async () => {},
+  owns: url => url.startsWith('https://storage/'),
 }
 
 describe('furniture generation use cases', () => {

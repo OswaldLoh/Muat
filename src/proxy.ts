@@ -7,14 +7,18 @@ import { SESSION_COOKIE, SESSION_VALUE } from '@/infrastructure/auth/demo-accoun
  * routes write data, store files or spend Hi3D / LLM credits.
  * - auth: signing in and out
  * - shared: read-only view behind a share link, for people without an account
+ * - publish: desktop apps publishing a room; every call is checked against PUBLISH_KEY in the handler
  * - status: which backends are configured (booleans only)
  * - files (GET): serves uploads and models in local-storage mode, used by the shared viewer
  */
 function isPublicApi(pathname: string, method: string) {
   if (pathname === '/api/auth/login' || pathname === '/api/auth/logout') return true
   if (pathname === '/api/status') return true
+  if (pathname === '/api/publish' || pathname.startsWith('/api/publish/')) return true
   if (pathname.startsWith('/api/shared/')) return true
   if (pathname.startsWith('/api/files/') && (method === 'GET' || method === 'HEAD')) return true
+  // Local-storage stand-in for a signed upload URL: only accepts a path a signed-in or keyed caller was handed (see receiveUpload).
+  if (pathname.startsWith('/api/files/') && method === 'PUT') return true
   return false
 }
 

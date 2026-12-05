@@ -29,7 +29,7 @@ export async function GET(_request: Request, ctx: RouteContext<'/api/files/[...p
 
 /**
  * Local-storage stand-in for a Supabase signed upload URL: takes the raw file at a path that
- * createUploadTarget handed out. Needs the session cookie like every private API route.
+ * createUploadTarget handed out. Like a signed Supabase URL, the prepared path is the permission: createUploadTarget is only reachable with the session cookie or the publish key.
  */
 export async function PUT(request: Request, ctx: RouteContext<'/api/files/[...path]'>) {
   return handle(async () => {

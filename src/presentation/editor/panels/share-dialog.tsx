@@ -1,7 +1,7 @@
 "use client";
 
 import QRCode from "qrcode";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../../ui/icon";
 import { api, ApiError } from "../api";
 import { useEditor } from "../store";
@@ -26,23 +26,41 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const [image] = useState(() => snapshot());
 
-  useEffect(() => {
+  // Desktop app: a room lives on this computer, so sharing publishes a copy to the web version first.
+  const [desktop, setDesktop] = useState<"unknown" | "no" | "ready" | "needs-key">("unknown");
+  const [publishing, setPublishing] = useState(false);
+
+  const create = useCallback(async () => {
     if (!projectId) return;
+    setError(null);
+    setPublishing(true);
+    try {
+      const { shareToken, shareUrl } = await api.shareProject(projectId);
+      const url = shareUrl ?? `${window.location.origin}/shared/${shareToken}`;
+      setQr(await QRCode.toDataURL(url, { margin: 1, width: 360, color: { dark: "#201F20", light: "#FFFFFF" } }));
+      setLink(url);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't create a share link");
+    } finally {
+      setPublishing(false);
+    }
+  }, [projectId]);
+
+  useEffect(() => {
     let live = true;
     api
-      .shareProject(projectId)
-      .then(async ({ shareToken }) => {
-        const url = `${window.location.origin}/shared/${shareToken}`;
-        const code = await QRCode.toDataURL(url, { margin: 1, width: 360, color: { dark: "#201F20", light: "#FFFFFF" } });
+      .status()
+      .then((s) => {
         if (!live) return;
-        setLink(url);
-        setQr(code);
+        const mode = s.webShare ?? "off";
+        setDesktop(mode === "off" ? "no" : mode);
+        if (mode === "off") void create();
       })
-      .catch((e) => live && setError(e instanceof ApiError ? e.message : "Couldn't create a share link"));
+      .catch(() => live && setError("Couldn't check the sharing settings"));
     return () => {
       live = false;
     };
-  }, [projectId]);
+  }, [create]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -77,12 +95,22 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
         </header>
         <div className="share-body">
           <div className="share-link">
-            <p>Anyone with the link sees a read-only copy of this room: the walls, the doorway and exactly where each item goes. It updates as you edit.</p>
+            <p>
+              {desktop === "no" || desktop === "unknown"
+                ? "Anyone with the link sees a read-only copy of this room: the walls, the doorway and exactly where each item goes. It updates as you edit."
+                : "Anyone with the link or QR code sees a read-only copy of this room, in the web version of Muat and in the desktop app. Nothing leaves this computer until you press the button, and each press publishes the room as it is now."}
+            </p>
+            {(desktop === "ready" || desktop === "needs-key") && (
+              <button className="app-button app-button--primary" type="button" onClick={create} disabled={publishing || desktop === "needs-key"}>
+                {publishing ? "Publishing…" : link ? "Publish the room again (new link)" : "Publish a copy and get the link"}
+              </button>
+            )}
+            {desktop === "needs-key" && <p className="form-error">Add the web share key in Settings first.</p>}
             {error && <p className="form-error">{error}</p>}
             <label>
               <span>Share link</span>
               <div className="share-link__row">
-                <input readOnly value={link ?? "Creating link…"} onFocus={(e) => e.currentTarget.select()} />
+                <input readOnly value={link ?? (desktop === "ready" || desktop === "needs-key" ? "Not published yet" : "Creating link…")} onFocus={(e) => e.currentTarget.select()} />
                 <button className="app-button app-button--primary" type="button" onClick={copy} disabled={!link}>
                   {copied ? "Copied" : "Copy link"}
                 </button>
@@ -117,7 +145,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
               </>
             ) : (
               <div className="share-qr__loading" aria-live="polite">
-                {error ? "No link" : "Creating QR…"}
+                {error ? "No link" : desktop === "ready" || desktop === "needs-key" ? "Publish to get a QR code" : "Creating QR…"}
               </div>
             )}
           </div>

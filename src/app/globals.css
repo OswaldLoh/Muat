@@ -4637,3 +4637,5 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 @media (max-width: 900px) { .catalogue-admin__body { grid-template-columns: 1fr; } }
 /* Five or more Add furniture tiles share one row while they fit. */
 .method-grid--tiles { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.settings__row { display: flex; gap: 10px; }
+.settings__row input { flex: 1; }

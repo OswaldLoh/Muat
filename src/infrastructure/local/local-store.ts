@@ -200,6 +200,10 @@ export class LocalFileStorage implements FileStorage {
     await this.upload({ bucket: bucket as StorageBucket, path: name, bytes, contentType })
   }
 
+  owns(url: string): boolean {
+    return url.startsWith(LOCAL_FILES_PREFIX)
+  }
+
   async readObject(input: { bucket: StorageBucket; path: string }): Promise<StoredFile> {
     return this.readFile(input.bucket, input.path)
   }

@@ -15,7 +15,9 @@ let restarting = false
 
 // Third-party keys the user enters on the Settings page. Stored encrypted (Windows DPAPI via safeStorage),
 // then passed to the bundled server as environment variables at launch.
-const SECRET_KEYS = ['HI3D_ACCESS_KEY', 'HI3D_SECRET_KEY', 'LLM_API_KEY']
+const SECRET_KEYS = ['HI3D_ACCESS_KEY', 'HI3D_SECRET_KEY', 'LLM_API_KEY', 'MUAT_PUBLISH_KEY']
+// Rooms are published here so a share link and QR code work for anyone, and for the web version.
+const WEB_URL = process.env.MUAT_WEB_URL || 'https://muat3d.vercel.app'
 // Hi3D model quality is a preference, not a secret, but it lives in the same encrypted file and is handed
 // to the server as the HI3D_* variables it already understands (credits per model: docs.hi3d.ai).
 const QUALITY_ENV = {
@@ -83,6 +85,7 @@ function launchServer(port) {
     stdio: 'inherit',
     env: {
       ...process.env,
+      MUAT_WEB_URL: WEB_URL,
       ...serverEnv(readSecrets()),
       ELECTRON_RUN_AS_NODE: '1',
       NODE_ENV: 'production',
@@ -157,6 +160,8 @@ function registerKeyHandlers() {
         secureStorage: safeStorage.isEncryptionAvailable(),
         hi3d: Boolean(secrets.HI3D_ACCESS_KEY && secrets.HI3D_SECRET_KEY),
         llm: Boolean(secrets.LLM_API_KEY),
+        share: Boolean(secrets.MUAT_PUBLISH_KEY),
+        webUrl: WEB_URL,
         quality: QUALITY_ENV[secrets.HI3D_QUALITY] ? secrets.HI3D_QUALITY : DEFAULT_QUALITY,
         devServer: Boolean(DEV_URL),
       }

@@ -26,6 +26,8 @@ export interface FileStorage {
   }): Promise<{ upload: UploadTarget; url: string }>
   /** Reads a file by bucket and path. Throws NotFoundError when it does not exist. */
   readObject(input: { bucket: StorageBucket; path: string }): Promise<StoredFile>
+  /** True when `url` points at a file in this storage (what upload/createUploadTarget returned). */
+  owns(url: string): boolean
   /** Deletes a file. Does nothing when it does not exist. */
   remove(input: { bucket: StorageBucket; path: string }): Promise<void>
 }

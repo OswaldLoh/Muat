@@ -42,7 +42,14 @@ export type LibraryItemDto = {
   createdAt: string
 }
 
-export type ServiceStatusDto = { storage: 'supabase' | 'local'; hi3d: boolean; llm: boolean }
+export type ServiceStatusDto = {
+  storage: 'supabase' | 'local'
+  hi3d: boolean
+  llm: boolean
+  /** Desktop app only: whether Share publishes to the web version. */
+  webShare?: 'off' | 'needs-key' | 'ready'
+  webUrl?: string | null
+}
 
 export class ApiError extends Error {
   constructor(
@@ -132,7 +139,7 @@ export const api = {
   saveProject: (id: string, name: string, plan: Plan, keepalive = false) =>
     request<ProjectDto>(`/api/projects/${encodeURIComponent(id)}`, { ...json('PUT', { name, plan }), keepalive }),
   shareProject: (id: string) =>
-    request<{ shareToken: string }>(`/api/projects/${encodeURIComponent(id)}/share`, { method: 'POST' }),
+    request<{ shareToken: string; shareUrl?: string }>(`/api/projects/${encodeURIComponent(id)}/share`, { method: 'POST' }),
   getShared: (token: string) => request<SharedProjectDto>(`/api/shared/${encodeURIComponent(token)}`),
   uploadImage,
   extractListing: (imageUrl: string) => request<ListingDetailsDto>('/api/listings/extract', json('POST', { imageUrl })),

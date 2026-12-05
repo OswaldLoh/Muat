@@ -44,6 +44,19 @@ encrypted with the operating system (Windows DPAPI via Electron `safeStorage`), 
 **3D model quality** (Cheapest ≈ 15, Balanced ≈ 20, Best ≈ 25 Hi3D credits per model). Saving restarts the
 bundled server so the change applies. See `docs/desktop-privacy-design.md` for the privacy plan.
 
+## Sharing between the desktop app and the web version
+
+A desktop room lives only on your computer, so **Share** in the desktop app publishes a read-only copy
+(the room, its photos and 3D models) to the web version, `https://muat3d.vercel.app` by default, and
+shows a link and QR code that open in any browser or in the desktop app. Nothing leaves your computer
+until you press the publish button, and each press makes a new link.
+
+- **Web host setup:** set `PUBLISH_KEY` (a long random string) in the Vercel environment variables and redeploy.
+  Without it, `/api/publish` answers 503.
+- **Desktop setup:** enter the same key under Settings, "Web share key".
+- **Opening a link in the desktop app:** Settings, "Open a shared room", paste the link.
+- Published rooms appear in the web version's room list, because the web version has no per-user data yet.
+
 ## Furniture: ground and wall items
 
 Every item is placed **on the ground** (sofa, chair, table) or **on the wall** (clock, picture or graffiti,
@@ -92,7 +105,8 @@ Conventions:
 | GET | `/api/projects/:id` | Load a project |
 | PUT | `/api/projects/:id` | Save `{ name, plan }` (validated by the domain) |
 | POST | `/api/projects/:id/share` | Get a read-only share token |
-| GET | `/api/shared/:token` | Read-only shared room |
+| GET | `/api/shared/:token` | Read-only shared room (the desktop app also finds rooms shared from the web version) |
+| POST | `/api/publish/uploads`, `/api/publish` | Desktop publishing: signed upload targets, then the room. Needs the `x-muat-publish-key` header |
 | POST | `/api/uploads` | Upload an image (multipart `file`) → `{ url }` |
 | POST | `/api/listings/extract` | Read name, price, W × D × H from an image `{ imageUrl }` |
 | POST | `/api/generations` | Start Hi3D generation `{ projectId, imageUrls }` |

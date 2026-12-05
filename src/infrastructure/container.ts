@@ -20,6 +20,8 @@ import {
   ShareProject,
 } from '@/application/use-cases/projects'
 import { AddPreset, ListPresets, RetirePreset } from '@/application/use-cases/preset-catalogue'
+import { PublishRoom } from '@/application/use-cases/publish-room'
+import { GetSharedRoom, ShareToWeb } from '@/application/use-cases/share-to-web'
 import { UploadImage } from '@/application/use-cases/upload-image'
 import { GltfTransformModelProcessor } from './gltf/gltf-transform-model-processor'
 import { Hi3DAssetGenerator, hi3dQuality, UnavailableAssetGenerator } from './hi3d/hi3d-asset-generator'
@@ -31,6 +33,7 @@ import { SupabaseFileStorage } from './supabase/file-storage'
 import { SupabaseGenerationJobRepository } from './supabase/generation-job-repository'
 import { SupabasePresetCatalogue } from './supabase/preset-catalogue'
 import { SupabaseFurnitureLibrary, SupabaseProjectRepository } from './supabase/project-repository'
+import { HttpWebPublisher } from './web/http-web-publisher'
 import { systemClock, uuidGenerator } from './system/system'
 
 const env = (name: string) => process.env[name]?.trim() || undefined
@@ -46,13 +49,15 @@ function hi3dDailyLimit(): number {
 }
 
 /** Which backends are live. Shown in the UI so missing keys are visible, never silent. */
-export type ServiceStatus = { storage: 'supabase' | 'local'; hi3d: boolean; llm: boolean }
+export type ServiceStatus = { storage: 'supabase' | 'local'; hi3d: boolean; llm: boolean; webShare: 'off' | 'needs-key' | 'ready'; webUrl: string | null }
 
 export function serviceStatus(): ServiceStatus {
   return {
     storage: env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY') ? 'supabase' : 'local',
     hi3d: Boolean(env('HI3D_ACCESS_KEY') && env('HI3D_SECRET_KEY')),
     llm: Boolean(env('LLM_API_KEY')),
+    webShare: !env('MUAT_WEB_URL') ? 'off' : env('MUAT_PUBLISH_KEY') ? 'ready' : 'needs-key',
+    webUrl: env('MUAT_WEB_URL') ?? null,
   }
 }
 
@@ -96,6 +101,9 @@ function buildContainer() {
       : new UnavailableAssetGenerator()
   const extractor: ListingExtractor = llmKey ? new VisionListingExtractor(llmKey) : new UnavailableListingExtractor()
   const processor = new GltfTransformModelProcessor()
+  // Set only by the desktop app: where a room is published so its link and QR code work for anyone.
+  const webUrl = env('MUAT_WEB_URL')
+  const web = webUrl ? new HttpWebPublisher(webUrl, env('MUAT_PUBLISH_KEY') ?? null) : null
 
   return {
     storage,
@@ -110,6 +118,9 @@ function buildContainer() {
     saveProject: new SaveProject(projects, systemClock),
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),
     getSharedProject: new GetSharedProject(projects),
+    getSharedRoom: new GetSharedRoom(projects, web),
+    shareToWeb: web ? new ShareToWeb(projects, storage, web) : null,
+    publishRoom: new PublishRoom(storage, projects, uuidGenerator, systemClock),
     uploadImage: new UploadImage(storage, uuidGenerator),
     extractListingDetails: new ExtractListingDetails(storage, extractor),
     importModel: new ImportModel(processor, storage, uuidGenerator),

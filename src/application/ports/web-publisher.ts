@@ -1,0 +1,21 @@
+import type { Plan } from '@/domain/plan/plan'
+import type { ProjectKind } from '@/domain/project/project'
+import type { UploadTarget } from './file-storage'
+
+export type PublishFileSpec = { contentType: string; size: number }
+export type PublishTarget = { upload: UploadTarget; url: string }
+export type SharedRoom = { name: string; plan: Plan; updatedAt: string }
+
+/** The web version of Muat, reached over HTTPS: where a desktop room is published so a link and QR code work for anyone. */
+export interface WebPublisher {
+  /** Address the share link is built from, e.g. https://muat3d.vercel.app */
+  readonly webUrl: string
+  /** Asks the web version for one upload target per file. */
+  prepare(files: PublishFileSpec[]): Promise<PublishTarget[]>
+  /** Uploads the bytes straight to the target. */
+  put(target: PublishTarget, bytes: Uint8Array, contentType: string): Promise<void>
+  /** Creates the read-only shared room and returns its token. */
+  finish(input: { name: string; kind: ProjectKind; plan: Plan }): Promise<{ shareToken: string }>
+  /** Reads a room shared from the web version, or null when the link is unknown. */
+  getShared(token: string): Promise<SharedRoom | null>
+}

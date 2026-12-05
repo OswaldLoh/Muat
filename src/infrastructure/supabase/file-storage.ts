@@ -28,6 +28,11 @@ export class SupabaseFileStorage implements FileStorage {
     return { upload, url: bucket.getPublicUrl(input.path).data.publicUrl }
   }
 
+  owns(url: string): boolean {
+    const base = process.env.SUPABASE_URL?.trim()
+    return Boolean(base) && url.startsWith(`${base!.replace(/\/$/, '')}/storage/v1/object/public/`)
+  }
+
   async readObject(input: { bucket: StorageBucket; path: string }): Promise<StoredFile> {
     const { data, error } = await this.db.storage.from(input.bucket).download(input.path)
     if (error && /not.?found/i.test(error.message)) throw new NotFoundError('Upload not found; try uploading again')

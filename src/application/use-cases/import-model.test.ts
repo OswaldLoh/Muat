@@ -23,6 +23,9 @@ class InMemoryStorage implements FileStorage {
     if (!bytes) throw new NotFoundError('missing')
     return { bytes, contentType: 'model/gltf-binary' }
   }
+  owns(url: string) {
+    return url.startsWith('https://storage/')
+  }
   async remove(input: { bucket: StorageBucket; path: string }) {
     this.files.delete(`${input.bucket}/${input.path}`)
   }

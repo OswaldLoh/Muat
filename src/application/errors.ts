@@ -16,3 +16,11 @@ export class QuotaExceededError extends Error {
     this.name = 'QuotaExceededError'
   }
 }
+
+/** The caller did not present the right key. Mapped to HTTP 401. */
+export class UnauthorizedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'UnauthorizedError'
+  }
+}
