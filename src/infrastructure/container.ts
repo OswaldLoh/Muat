@@ -13,7 +13,7 @@ import type { CategoryRepository } from '@/application/ports/category-repository
 import type { PresetCatalogue } from '@/application/ports/preset-catalogue'
 import type { PresetProjectRepository, ProjectRepository } from '@/application/ports/project-repository'
 import { ExtractListingDetails } from '@/application/use-cases/extract-listing-details'
-import { ListFurnitureLibrary } from '@/application/use-cases/furniture-library'
+import { AddLibraryItem, ListFurnitureLibrary } from '@/application/use-cases/furniture-library'
 import { GenerateConcepts } from '@/application/use-cases/generate-concepts'
 import { RequestFurnitureGeneration, SyncGenerationJob } from '@/application/use-cases/generation'
 import { ImportModel } from '@/application/use-cases/import-model'
@@ -182,6 +182,7 @@ function buildContainer() {
     getProject: new GetProject(projects),
     deleteProject: new DeleteProject(projects),
     listFurnitureLibrary: new ListFurnitureLibrary(library),
+    addLibraryItem: new AddLibraryItem(library, uuidGenerator, systemClock),
     listPresets: new ListPresets(catalogue),
     addPreset: new AddPreset(catalogue, categories, uuidGenerator, systemClock),
     updatePreset: new UpdatePreset(catalogue, categories),

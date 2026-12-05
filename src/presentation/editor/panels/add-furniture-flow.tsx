@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import type { Furniture } from "@/domain/plan/plan";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { Icon } from "../../ui/icon";
+import { BusyLabel, Spinner } from "../../ui/spinner";
 import { PoweredByHi3D, Status } from "../../ui/primitives";
 import { api, ApiError, type ConceptDto, type ServiceStatusDto } from "../api";
 import { ModelPreview } from "../scene/model-preview";
@@ -300,7 +301,7 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
             <div className="details-form">
               {note && (
                 <div className={`ai-note ai-note--${note.kind}`} aria-live="polite">
-                  {note.kind === "pending" ? <span className="spinner spinner--small" aria-hidden="true" /> : <Icon name={note.kind === "ai" ? "spark" : note.kind === "error" ? "x" : "measure"} size={17} />}
+                  {note.kind === "pending" ? <Spinner size={17} /> : <Icon name={note.kind === "ai" ? "spark" : note.kind === "error" ? "x" : "measure"} size={17} />}
                   <div>
                     <b>
                       {note.kind === "ai"
@@ -349,8 +350,9 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
               </div>
               {error && <p className="form-error">{error}</p>}
               <button className="flow-primary" type="submit" disabled={busy}>
-                {busy ? "Finishing upload…" : preview && note?.kind !== "error" && status?.hi3d ? "Place it and build the 3D model" : "Place true-size box"}{" "}
-                <Icon name="arrow" />
+                <BusyLabel busy={busy && "Finishing upload…"}>
+                  {preview && note?.kind !== "error" && status?.hi3d ? "Place it and build the 3D model" : "Place true-size box"} <Icon name="arrow" />
+                </BusyLabel>
               </button>
               {preview && !status?.hi3d && (
                 <p className="flow-hint">Hi3D isn&apos;t connected on this server. Attach a GLB from Hi3D Agent later in the item&apos;s properties.</p>
@@ -577,7 +579,9 @@ function DescribeStep({ hi3d, onUse }: { hi3d: boolean; onUse: (concept: Concept
         </div>
         {error && <p className="form-error">{error}</p>}
         <button className="flow-primary" type="submit" disabled={busy || prompt.trim().length < 3}>
-          {busy ? "Drawing 2 options…" : concept ? "Draw 2 new options" : "Draw 2 options"} <Icon name="spark" />
+          <BusyLabel busy={busy && "Drawing 2 options…"}>
+            {concept ? "Draw 2 new options" : "Draw 2 options"} <Icon name="spark" />
+          </BusyLabel>
         </button>
         <p className="flow-hint">
           Mention the material, colour and style. Include the size (e.g. &quot;210 cm wide&quot;) and we&apos;ll fill it in. Each try counts toward today&apos;s
@@ -588,7 +592,7 @@ function DescribeStep({ hi3d, onUse }: { hi3d: boolean; onUse: (concept: Concept
       <div className="concept-panel" aria-live="polite">
         {busy ? (
           <div className="concept-empty">
-            <span className="spinner" aria-hidden="true" />
+            <Spinner size={32} />
             <b>Drawing your {concept ? "new " : ""}options · {seconds}s</b>
             <p>Usually 20–60 seconds.</p>
           </div>
@@ -714,7 +718,7 @@ function GlbStep({ attachTo, initial, onBack, onDone }: { attachTo: Furniture | 
         </div>
         <footer className={adminStyles.actions}>
           <button className="app-button app-button--primary" type="submit" disabled={Boolean(busy)}>
-            {busy ?? "Attach model"}
+            <BusyLabel busy={busy}>Attach model</BusyLabel>
           </button>
         </footer>
       </form>
@@ -745,7 +749,7 @@ function GlbStep({ attachTo, initial, onBack, onDone }: { attachTo: Furniture | 
           Back
         </button>
         <button className="app-button app-button--primary" type="submit" disabled={Boolean(busy)}>
-          {busy ?? "Place in room"}
+          <BusyLabel busy={busy}>Place in room</BusyLabel>
         </button>
       </footer>
     </form>

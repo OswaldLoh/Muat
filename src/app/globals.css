@@ -4803,3 +4803,24 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 button.walk-door-prompt { pointer-events: auto; cursor: pointer; padding: 12px 18px; }
 button.walk-door-prompt:disabled { opacity: .7; cursor: default; }
 .walk-door-prompt kbd { margin: 0 3px; padding: 1px 6px; border: 1px solid rgb(255 255 255 / 55%); border-radius: 4px; font: inherit; }
+
+/* Looping-arrow loading indicator (ui/spinner.tsx): uploads and Hi3D generation. */
+.loop-spinner { display: block; flex: none; animation: spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .loop-spinner { animation-duration: 3s; } }
+.busy-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.model-state__busy { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #e3f0f2; color: var(--teal); font-size: var(--type-caption); font-weight: 600; }
+.inspector-model-actions { flex-direction: column; align-items: stretch; }
+.inspector-model-actions .app-button { width: 100%; }
+
+/* Add furniture panel: compact photo picker; with a photo it becomes one row (thumbnail + text). */
+.editor-right .right-panel-body { overflow-x: hidden; }
+.new-item-photo { padding-bottom: 0; }
+.upload-drop--compact { min-height: 0; padding: 22px 16px; gap: 10px; text-align: center; }
+.upload-drop--compact > span { width: 48px; height: 48px; }
+.upload-drop--compact b { margin-top: 0; font-size: 15px; }
+.upload-drop--compact p { margin: 4px 0 0; font-size: var(--type-caption); }
+.upload-drop--has-photo { flex-direction: row; justify-content: flex-start; padding: 12px; text-align: left; background-image: none; }
+.upload-drop--has-photo .upload-drop__preview { width: 64px; height: 64px; }
+.new-item-photo .ai-note { margin-top: 10px; border-radius: var(--app-radius-sm); }
+.new-item-photo .ai-note p { margin: 0; font-size: var(--type-caption); line-height: 1.45; }
+.inspector-model-actions .flow-powered { margin-top: 2px; }

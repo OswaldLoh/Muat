@@ -17,11 +17,16 @@ export function SharedRoute() {
 
 export function FurnitureRoute() {
   const { id, furnitureId } = useParams<{ id: string; furnitureId: string }>();
-  if (furnitureId === "new") return <NewFurnitureWorkspace key={id} projectId={id} />;
+  // Old links to /planner/[id]/furniture/new: Add furniture no longer belongs to a room.
+  if (furnitureId === "new") return <NewFurnitureWorkspace />;
   return <FurnitureWorkspace key={`${id}/${furnitureId}`} projectId={id} furnitureId={furnitureId} />;
 }
 
 export function PresetRoute() {
   const { presetId } = useParams<{ presetId: string }>();
   return <PresetWorkspace key={presetId} presetId={presetId} />;
+}
+
+export function NewFurnitureRoute() {
+  return <NewFurnitureWorkspace />;
 }

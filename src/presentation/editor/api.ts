@@ -154,11 +154,22 @@ export const api = {
   getShared: (token: string) => request<SharedProjectDto>(`/api/shared/${encodeURIComponent(token)}`),
   uploadImage,
   extractListing: (imageUrl: string) => request<ListingDetailsDto>('/api/listings/extract', json('POST', { imageUrl })),
-  requestGeneration: (projectId: string, imageUrls: string[]) =>
+  /** projectId null: an item made outside any room (Add furniture). */
+  requestGeneration: (projectId: string | null, imageUrls: string[]) =>
     request<GenerationJobDto>('/api/generations', json('POST', { projectId, imageUrls })),
   getGeneration: (id: string) => request<GenerationJobDto>(`/api/generations/${encodeURIComponent(id)}`),
   uploadModel,
   generateConcept: (prompt: string) => request<ConceptDto>('/api/concepts', json('POST', { prompt })),
+  addLibraryItem: (item: {
+    name: string
+    dims: Dimensions
+    priceRM: number | null
+    sourceImageUrl: string | null
+    modelUrl: string | null
+    category?: string | null
+    remark?: string | null
+    generationJobId?: string | null
+  }) => request<LibraryItemDto>('/api/furniture', json('POST', item)),
   listSuggested: () => request<PresetProjectDto[]>('/api/suggested'),
   listPresetRooms: () => request<PresetProjectDto[]>('/api/catalogue/rooms'),
   listPresetHouses: () => request<PresetProjectDto[]>('/api/catalogue/houses'),

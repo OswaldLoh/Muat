@@ -1,5 +1,6 @@
 "use client";
 
+import { BusyLabel } from "../ui/spinner";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -598,7 +599,7 @@ function PresetDialog({
             type="submit"
             disabled={Boolean(busy)}
           >
-            {busy ?? (initial ? "Save changes" : "Add to catalogue")}
+            <BusyLabel busy={busy}>{initial ? "Save changes" : "Add to catalogue"}</BusyLabel>
           </button>
         </footer>
       </form>

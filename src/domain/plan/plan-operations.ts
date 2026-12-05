@@ -16,45 +16,51 @@ const nonNegative = (v: number) => Number.isFinite(v) && v >= 0
 
 function findWall(plan: Plan, id: string): Wall {
   const wall = plan.walls.find(w => w.id === id)
-  if (!wall) throw new NotFoundError(`Wall ${id} not found`)
+  if (!wall) throw new NotFoundError('That wall no longer exists')
   return wall
 }
 
 function findFurniture(plan: Plan, id: string): Furniture {
   const item = plan.furniture.find(f => f.id === id)
-  if (!item) throw new NotFoundError(`Furniture ${id} not found`)
+  if (!item) throw new NotFoundError('That item is no longer in this room')
   return item
 }
 
 function assertUniqueId(plan: Plan, id: string) {
   const ids = [...plan.walls, ...plan.openings, ...plan.furniture].map(e => e.id)
-  if (ids.includes(id)) throw new ValidationError(`Id ${id} is already used in this plan`)
+  if (ids.includes(id)) throw new ValidationError('This item is already used in this plan')
 }
 
 function validateWall(wall: Wall) {
   if (!positive(wall.thickness) || !positive(wall.height)) {
-    throw new ValidationError(`Wall ${wall.id} needs positive thickness and height`)
+    throw new ValidationError('A wall needs a thickness and height above 0')
   }
-  if (wallLength(wall) === 0) throw new ValidationError(`Wall ${wall.id} has zero length`)
+  if (wallLength(wall) === 0) throw new ValidationError('A wall needs a length above 0')
   if (wall.color !== undefined && !/^#[0-9a-f]{6}$/i.test(wall.color)) throw new ValidationError('Wall colour must be a hex colour like #f3f4f1')
 }
 
+/** "door", "window" or "opening": messages name the kind, never an internal id. */
+const openingNoun = (o: Opening) => (o.kind === 'door' ? 'door' : o.kind === 'window' ? 'window' : 'opening')
+const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
 function validateOpening(plan: Plan, opening: Opening) {
   const wall = findWall(plan, opening.wallId)
+  const noun = openingNoun(opening)
+  const Noun = capitalised(noun)
   if (!positive(opening.width) || !positive(opening.height) || !nonNegative(opening.offset) || !nonNegative(opening.sill)) {
-    throw new ValidationError(`Opening ${opening.id} has invalid size or position`)
+    throw new ValidationError(`${Noun} size and position must be above 0`)
   }
   if (opening.offset + opening.width > wallLength(wall)) {
-    throw new ValidationError(`Opening ${opening.id} extends past the end of wall ${wall.id}`)
+    throw new ValidationError(`This ${noun} doesn't fit: it runs past the end of the wall`)
   }
   if (opening.sill + opening.height > wall.height) {
-    throw new ValidationError(`Opening ${opening.id} is taller than wall ${wall.id}`)
+    throw new ValidationError(`This ${noun} is taller than the wall`)
   }
   if ((opening.kind === 'door') !== (opening.swing !== undefined)) {
-    throw new ValidationError(`Opening ${opening.id}: doors need a swing, other openings must not have one`)
+    throw new ValidationError(opening.kind === 'door' ? 'A door needs a swing direction' : `A ${noun} can't have a door swing`)
   }
   if (opening.model && opening.kind === 'opening') {
-    throw new ValidationError(`Opening ${opening.id}: only doors and windows can have a 3D model`)
+    throw new ValidationError('Only doors and windows can have a 3D model')
   }
   const clash = plan.openings.find(
     o =>
@@ -63,11 +69,11 @@ function validateOpening(plan: Plan, opening: Opening) {
       o.offset < opening.offset + opening.width &&
       opening.offset < o.offset + o.width,
   )
-  if (clash) throw new ValidationError(`Opening ${opening.id} overlaps opening ${clash.id}`)
+  if (clash) throw new ValidationError(`This ${noun} overlaps a ${openingNoun(clash)} on the same wall. Move it along the wall or make it narrower.`)
 }
 
 function assertUnlocked(item: Furniture) {
-  if (item.locked) throw new InvalidStateError(`Furniture ${item.id} is locked`)
+  if (item.locked) throw new InvalidStateError(`"${item.name}" is locked. Unlock it to move or change it.`)
 }
 
 function replaceFurniture(plan: Plan, id: string, change: (f: Furniture) => Furniture): Plan {
@@ -113,13 +119,13 @@ export function addOpening(plan: Plan, opening: Opening): Plan {
 }
 
 export function updateOpening(plan: Plan, opening: Opening): Plan {
-  if (!plan.openings.some(o => o.id === opening.id)) throw new NotFoundError(`Opening ${opening.id} not found`)
+  if (!plan.openings.some(o => o.id === opening.id)) throw new NotFoundError(`That ${openingNoun(opening)} no longer exists`)
   validateOpening(plan, opening)
   return { ...plan, openings: plan.openings.map(o => (o.id === opening.id ? opening : o)) }
 }
 
 export function removeOpening(plan: Plan, openingId: string): Plan {
-  if (!plan.openings.some(o => o.id === openingId)) throw new NotFoundError(`Opening ${openingId} not found`)
+  if (!plan.openings.some(o => o.id === openingId)) throw new NotFoundError('That door, window or opening no longer exists')
   return { ...plan, openings: plan.openings.filter(o => o.id !== openingId) }
 }
 
@@ -128,7 +134,7 @@ export function removeOpening(plan: Plan, openingId: string): Plan {
 export function addFurniture(plan: Plan, item: Furniture): Plan {
   assertUniqueId(plan, item.id)
   dimensions(item.dims.w, item.dims.d, item.dims.h)
-  if (!nonNegative(item.elevation)) throw new ValidationError(`Furniture ${item.id} has a negative elevation`)
+  if (!nonNegative(item.elevation)) throw new ValidationError(`"${item.name}" can't sit below the floor`)
   return { ...plan, furniture: [...plan.furniture, item] }
 }
 
@@ -199,9 +205,9 @@ export function assertValidPlan(plan: Plan): Plan {
 /** Registers a room over walls already in the plan. */
 export function addRoomRecord(plan: Plan, room: Room): Plan {
   assertUniqueId(plan, room.id)
-  if ((plan.rooms ?? []).some(r => r.id === room.id)) throw new ValidationError(`Room id ${room.id} is already used`)
+  if ((plan.rooms ?? []).some(r => r.id === room.id)) throw new ValidationError('This room is already in the plan')
   if (room.name.trim().length === 0 || room.name.length > 80) throw new ValidationError('Room name must be 1–80 characters')
   room.wallIds.forEach(id => findWall(plan, id))
-  if (room.wallIds.length === 0) throw new ValidationError(`Room ${room.id} has no walls`)
+  if (room.wallIds.length === 0) throw new ValidationError('A room needs at least one wall')
   return { ...plan, rooms: [...(plan.rooms ?? []), room] }
 }

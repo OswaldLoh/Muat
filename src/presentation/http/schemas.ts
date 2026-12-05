@@ -61,7 +61,7 @@ export const createProjectSchema = z.object({ name: z.string(), kind: z.enum(['r
 export const saveProjectSchema = z.object({ name: z.string(), plan: planSchema })
 export const extractListingSchema = z.object({ imageUrl: fileUrl })
 export const requestGenerationSchema = z.object({
-  projectId: z.uuid(),
+  projectId: z.uuid().nullable().optional(),
   imageUrls: z.array(fileUrl).min(1).max(4),
 })
 
@@ -84,6 +84,19 @@ export const presetProjectSchema = z.object({
   description: z.string().trim().max(500).nullable().optional().transform(v => v ?? null),
   plan: planSchema,
   publish: z.boolean().optional(),
+})
+
+/** A new item for "My furniture", made in Add furniture before it is placed in any room. */
+export const libraryItemSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  dims: z.object({ w: z.number().positive().max(10000), d: z.number().positive().max(10000), h: z.number().positive().max(10000) }),
+  priceRM: z.number().nonnegative().nullable(),
+  sourceImageUrl: fileUrl.nullable(),
+  modelUrl: fileUrl.nullable(),
+  sellerUrl: z.string().url().nullable().optional().transform(v => v ?? null),
+  category: z.string().trim().max(60).nullable().optional().transform(v => v || null),
+  remark: z.string().trim().max(200).nullable().optional().transform(v => v || null),
+  generationJobId: z.string().max(100).nullable().optional().transform(v => v ?? null),
 })
 
 export const loginSchema = z.object({ email: z.string().trim().toLowerCase(), password: z.string() })

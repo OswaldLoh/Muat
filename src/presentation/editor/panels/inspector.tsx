@@ -12,7 +12,8 @@ import { CollapsibleSection } from "../../ui/collapsible";
 import { FurnitureThumb } from "../../ui/furniture-thumb";
 import { OpeningModelPicker } from "./opening-model-picker";
 import { Icon } from "../../ui/icon";
-import { Status } from "../../ui/primitives";
+import { PoweredByHi3D, Status } from "../../ui/primitives";
+import { BusyLabel, Spinner } from "../../ui/spinner";
 import { catalogueApi } from "../../catalogue/catalogue-api";
 import { api, ApiError, type ProjectDto, type ServiceStatusDto } from "../api";
 import { innerLength } from "../scene/labels";
@@ -143,6 +144,7 @@ export function FurnitureInspector({
   const fit = useFit();
   const issues = fit.issues.filter((i) => i.furnitureIds.includes(item.id));
   const fileRef = useRef<HTMLInputElement>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const locked = item.locked || readOnly;
@@ -167,12 +169,12 @@ export function FurnitureInspector({
     }
   };
 
-  const retryHi3d = async () => {
-    if (!projectId || !item.sourceImageUrl) return;
+  /** Starts Hi3D image-to-3D for this item. Works outside a room too (Add furniture: projectId null). */
+  const startHi3d = async (imageUrl: string) => {
     const store = editorStore.getState();
     store.setItemGen(item.id, { status: "starting" });
     try {
-      const started = await api.requestGeneration(projectId, [item.sourceImageUrl]);
+      const started = await api.requestGeneration(projectId, [imageUrl]);
       store.setItemGen(item.id, null);
       store.setItemJob(item.id, started.id);
       store.setJob(started.id, { status: "pending", step: null });
@@ -180,6 +182,30 @@ export function FurnitureInspector({
       store.setItemGen(item.id, { status: "error", reason: error instanceof ApiError ? error.message : "Could not start Hi3D" });
     }
   };
+
+  const retryHi3d = () => item.sourceImageUrl && startHi3d(item.sourceImageUrl);
+
+  /** "Generate 3D from a photo": upload the photo, keep it as the item's photo, then start Hi3D. */
+  const generateFromPhoto = async (file: File | undefined) => {
+    if (photoRef.current) photoRef.current.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      editorStore.getState().notify("error", "Use a JPEG, PNG or WebP photo (iPhone HEIC photos: share them as JPEG)");
+      return;
+    }
+    setBusy("Uploading photo…");
+    try {
+      const { url } = await api.uploadImage(file);
+      editorStore.getState().renameItem(item.id, { sourceImageUrl: url });
+      setBusy(null);
+      await startHi3d(url);
+    } catch (error) {
+      editorStore.getState().notify("error", error instanceof ApiError ? error.message : "Uploading the photo failed");
+      setBusy(null);
+    }
+  };
+
+  const generating = gen?.status === "starting" || job?.status === "pending";
 
   const modelState = item.modelUrl
     ? { type: "fits" as const, label: "3D model", note: `Scaled to ${formatDimensions(item.dims)}` }
@@ -201,14 +227,20 @@ export function FurnitureInspector({
         </div>
         <div>
           <span className="eyebrow">Selected item</span>
-          <h2>{item.name}</h2>
+          <h2>{item.name || "Unnamed item"}</h2>
           <p>{item.priceRM !== null ? `RM ${item.priceRM.toLocaleString("en-MY")}` : "No price"}</p>
         </div>
       </div>
 
       <div className="property-section">
         <div className="model-state">
-          <Status type={modelState.type}>{modelState.label}</Status>
+          {generating ? (
+            <span className="model-state__busy">
+              <Spinner size={16} /> {modelState.label}
+            </span>
+          ) : (
+            <Status type={modelState.type}>{modelState.label}</Status>
+          )}
           <small>{modelState.note}</small>
         </div>
         {issues.length > 0 && !focused && (
@@ -220,17 +252,32 @@ export function FurnitureInspector({
             ))}
           </ul>
         )}
-        {!readOnly && !item.modelUrl && (
+        {!readOnly && !item.modelUrl && !generating && (
           <div className="inspector-model-actions">
             <input ref={fileRef} type="file" accept=".glb,model/gltf-binary" hidden onChange={(e) => attachGlb(e.target.files?.[0])} />
+            <input ref={photoRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => generateFromPhoto(e.target.files?.[0])} />
+            {status?.hi3d &&
+              (item.sourceImageUrl ? (
+                // The item already has a photo: build from it, or pick a different one.
+                <>
+                  <button className="app-button app-button--primary" type="button" disabled={Boolean(busy)} onClick={retryHi3d}>
+                    <Icon name="spark" size={16} /> {job?.status === "failed" || gen?.status === "error" ? "Retry 3D model from this photo" : "Generate 3D from this photo"}
+                  </button>
+                  <button className="app-button app-button--ghost" type="button" disabled={Boolean(busy)} onClick={() => photoRef.current?.click()}>
+                    <BusyLabel busy={busy === "Uploading photo…" && busy}>Use a different photo</BusyLabel>
+                  </button>
+                </>
+              ) : (
+                <button className="app-button app-button--primary" type="button" disabled={Boolean(busy)} onClick={() => photoRef.current?.click()}>
+                  <BusyLabel busy={busy === "Uploading photo…" && busy}>
+                    <Icon name="spark" size={16} /> Generate 3D from a photo
+                  </BusyLabel>
+                </button>
+              ))}
             <button className="app-button app-button--secondary" type="button" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
-              {busy ?? "Attach 3D model (.glb)"}
+              <BusyLabel busy={busy === "Uploading model…" && busy}>Upload 3D model (.glb)</BusyLabel>
             </button>
-            {(job?.status === "failed" || gen?.status === "error") && item.sourceImageUrl && status?.hi3d && projectId && (
-              <button className="app-button app-button--ghost" type="button" disabled={Boolean(busy)} onClick={retryHi3d}>
-                Retry Hi3D
-              </button>
-            )}
+            {status?.hi3d && <PoweredByHi3D className="flow-powered" size={14} />}
           </div>
         )}
       </div>

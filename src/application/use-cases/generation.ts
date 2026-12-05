@@ -29,8 +29,9 @@ export class RequestFurnitureGeneration {
     private readonly dailyLimit: number,
   ) {}
 
-  async execute(input: { projectId: string; imageUrls: readonly string[] }): Promise<GenerationJob> {
-    await this.projects.get(input.projectId) // fail before spending Hi3D credits on a missing project
+  async execute(input: { projectId?: string | null; imageUrls: readonly string[] }): Promise<GenerationJob> {
+    // Fail before spending Hi3D credits on a missing project. No project: an item made outside any room.
+    if (input.projectId) await this.projects.get(input.projectId)
     const recent = await this.jobs.countCreatedSince(new Date(this.clock.now().getTime() - DAY_MS))
     if (recent >= this.dailyLimit) {
       throw new QuotaExceededError(
@@ -40,7 +41,7 @@ export class RequestFurnitureGeneration {
     const { externalJobId } = await this.generator.start({ imageUrls: input.imageUrls })
     const job = newGenerationJob({
       id: this.ids.next(),
-      projectId: input.projectId,
+      projectId: input.projectId ?? null,
       externalJobId,
       imageUrls: input.imageUrls,
       now: this.clock.now(),

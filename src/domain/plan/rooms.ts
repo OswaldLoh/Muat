@@ -10,7 +10,7 @@ export type Box = { min: Vec2; max: Vec2 }
 
 export function findRoom(plan: Plan, roomId: string): Room {
   const room = (plan.rooms ?? []).find(r => r.id === roomId)
-  if (!room) throw new NotFoundError(`Room ${roomId} not found`)
+  if (!room) throw new NotFoundError('That room no longer exists')
   return room
 }
 

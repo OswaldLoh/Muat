@@ -152,4 +152,22 @@ export class SupabaseFurnitureLibrary implements FurnitureLibrary {
       }
     })
   }
+
+  async add(item: LibraryItem): Promise<void> {
+    const { error } = await this.db.from('furniture_items').insert({
+      id: item.id,
+      name: item.name,
+      w: item.dims.w,
+      d: item.dims.d,
+      h: item.dims.h,
+      price_rm: item.priceRM,
+      seller_url: item.sellerUrl,
+      source_image_url: item.sourceImageUrl,
+      model_url: item.modelUrl,
+      generation_job_id: item.generationJobId,
+      category: item.category,
+      remark: item.remark,
+    })
+    if (error) throw new Error(`Saving furniture failed: ${error.message}`)
+  }
 }

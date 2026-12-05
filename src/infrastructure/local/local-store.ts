@@ -152,8 +152,17 @@ export class LocalPresetProjectRepository implements PresetProjectRepository {
 
 
 /** Development library: every item placed in any local project, one entry per library id. */
+type StoredLibraryItem = Omit<LibraryItem, 'createdAt'> & { createdAt: string }
+
 export class LocalFurnitureLibrary implements FurnitureLibrary {
+  /** Items saved from Add furniture before they are placed in any room. */
+  private readonly dir = path.join(LOCAL_DATA_DIR, 'library')
+
   constructor(private readonly projects: LocalProjectRepository) {}
+
+  async add(item: LibraryItem): Promise<void> {
+    await writeJson(path.join(this.dir, `${safeId(item.id)}.json`), { ...item, createdAt: item.createdAt.toISOString() })
+  }
 
   async list(): Promise<LibraryItem[]> {
     const items = new Map<string, LibraryItem>()
@@ -178,7 +187,10 @@ export class LocalFurnitureLibrary implements FurnitureLibrary {
         })
       }
     }
-    return [...items.values()]
+    for (const stored of await listJson<StoredLibraryItem>(this.dir)) {
+      if (!items.has(stored.id)) items.set(stored.id, { ...stored, createdAt: new Date(stored.createdAt) })
+    }
+    return [...items.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
   }
 }
 

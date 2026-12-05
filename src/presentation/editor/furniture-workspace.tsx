@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Furniture, Plan } from "@/domain/plan/plan";
-import { addFurniture, emptyPlan } from "@/domain/plan/plan-operations";
-import { findFreeSpot } from "@/domain/plan/snapping";
+import { emptyPlan } from "@/domain/plan/plan-operations";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
 import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
-import { AppLogo, PoweredByHi3D } from "../ui/primitives";
+import { AppLogo } from "../ui/primitives";
+import { BusyLabel, Spinner } from "../ui/spinner";
 import { catalogueApi, type PresetDto } from "../catalogue/catalogue-api";
 import { api, ApiError, type ServiceStatusDto } from "./api";
 import { newId } from "./ids";
@@ -385,62 +385,42 @@ function draftItem(): Furniture {
 }
 
 /**
- * "Add furniture" from the dashboard (/planner/[id]/furniture/new): the item viewer with nothing in
- * it yet. The right panel carries every input needed to create the item — photo, name, price,
- * dimensions — and the size can be dialled in against a direct 3D view before anything is saved.
- * "Add to room" is the only thing that writes to the server; it then opens the item's normal editor.
+ * "Add furniture" from the dashboard (/app/furniture/new): the item viewer with nothing in it yet,
+ * and no room. The right panel carries every input needed to create the item — photo, name, price,
+ * dimensions, a 3D model (Hi3D from a photo, or a .glb) — and the size can be dialled in against a
+ * direct 3D view. Save puts it in "My furniture"; it is placed in a room later from Add furniture.
  */
-export function NewFurnitureWorkspace({ projectId }: { projectId: string }) {
+export function NewFurnitureWorkspace() {
   const status = useServiceStatus();
-  const [projectName, setProjectName] = useState<string | null>(null);
-  const [error, setError] = useState<{ title: string; text: string } | null>(null);
-  const [draft] = useState<Furniture>(draftItem);
+  // Loads the empty draft into the editor once, before the first render of the shell.
+  // projectId null: no autosave ever sees this draft; nothing exists on the server until Save.
+  useState(() => {
+    const draft = draftItem();
+    editorStore.getState().load({ projectId: null, kind: "room", name: "New furniture", plan: soloPlan(draft), readOnly: false });
+    editorStore.setState({ selection: { kind: "furniture", id: draft.id }, viewMode: "3d" });
+    return draft.id;
+  });
 
-  useEffect(() => {
-    let live = true;
-    api
-      .getProject(projectId)
-      .then((p) => {
-        if (!live) return;
-        setProjectName(p.name);
-        // projectId null: the room's autosave never sees this draft; nothing exists until "Add to room".
-        editorStore.getState().load({ projectId: null, kind: "room", name: "New furniture", plan: soloPlan(draft), readOnly: false });
-        editorStore.setState({ selection: { kind: "furniture", id: draft.id }, viewMode: "3d" });
-      })
-      .catch(
-        (e) =>
-          live &&
-          setError({
-            title: e instanceof ApiError && e.status === 404 ? "We couldn't find this room" : "Something went wrong",
-            text: e instanceof ApiError ? e.message : "Couldn't open the room",
-          }),
-      );
-    return () => {
-      live = false;
-    };
-  }, [projectId, draft]);
-
-  if (error) {
-    return (
-      <WorkspaceMessage title={error.title} text={error.text}>
-        <Link className="app-button app-button--primary" href="/app">
-          Back to dashboard <Icon name="arrow" size={16} />
-        </Link>
-      </WorkspaceMessage>
-    );
-  }
-  if (!projectName) return <WorkspaceMessage title="Opening a new item…" />;
-  return <NewFurnitureShell projectId={projectId} projectName={projectName} status={status} />;
+  return <NewFurnitureShell status={status} />;
 }
 
-function NewFurnitureShell({ projectId, projectName, status }: { projectId: string; projectName: string; status: ServiceStatusDto | null }) {
+function NewFurnitureShell({ status }: { status: ServiceStatusDto | null }) {
   const router = useRouter();
   const plan = usePlan();
   const viewMode = useEditor((s) => s.viewMode);
   const tool = useEditor((s) => s.tool);
   const history = useHistory();
   const item = plan.furniture[0];
-  const [placing, setPlacing] = useState(false);
+  const generating = useEditor((s) => {
+    const it = s.plan.furniture[0];
+    if (!it || it.modelUrl) return false;
+    return s.itemGen[it.id]?.status === "starting" || (it.generationJobId ? s.jobs[it.generationJobId]?.status === "pending" : false);
+  });
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  // Hi3D jobs started here are polled so the model lands on the item while the page is open.
+  useGenerationPoller();
 
   useEffect(() => {
     if (editorStore.getState().tool !== "resize") editorStore.getState().setTool("resize");
@@ -457,43 +437,34 @@ function NewFurnitureShell({ projectId, projectName, status }: { projectId: stri
   );
 
   useEffect(() => {
+    if (saved) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, []);
+  }, [saved]);
 
-  /** Creates the item in its room, requests Hi3D if there's a photo, then opens its real editor. */
-  const place = async () => {
+  /** Saves the item to "My furniture" (no room), then goes back to the dashboard's furniture list. */
+  const save = async () => {
     if (editorStore.getState().preview) editorStore.getState().commitPreview();
     const draft = editorStore.getState().plan.furniture[0];
     if (!draft) return;
-    setPlacing(true);
+    setSaving(true);
     try {
-      const project = await api.getProject(projectId);
-      const id = newId();
-      const placed: Furniture = {
-        ...draft,
-        id,
+      const item = await api.addLibraryItem({
         name: draft.name.trim() || "Furniture",
-        position: findFreeSpot(project.plan, draft.dims),
-        rotationDeg: 0,
-        elevation: 0,
-        locked: false,
-      };
-      let plan = addFurniture(project.plan, placed);
-      if (draft.sourceImageUrl && status?.hi3d) {
-        try {
-          const job = await api.requestGeneration(projectId, [draft.sourceImageUrl]);
-          plan = { ...plan, furniture: plan.furniture.map((f) => (f.id === id ? { ...f, generationJobId: job.id } : f)) };
-        } catch {
-          // Placed as a true-size box; Hi3D can be retried from the item's properties.
-        }
-      }
-      await api.saveProject(project.id, project.name, plan);
-      router.replace(`/planner/${projectId}/furniture/${id}`);
+        dims: draft.dims,
+        priceRM: draft.priceRM,
+        sourceImageUrl: draft.sourceImageUrl,
+        modelUrl: draft.modelUrl,
+        category: draft.category ?? null,
+        remark: draft.remark ?? null,
+        generationJobId: draft.modelUrl ? null : draft.generationJobId,
+      });
+      setSaved(true);
+      router.replace(`/app?saved=${encodeURIComponent(item.name)}#furniture`);
     } catch (e) {
-      editorStore.getState().notify("error", e instanceof ApiError ? `Couldn't add the item: ${e.message}` : "Couldn't add the item");
-      setPlacing(false);
+      editorStore.getState().notify("error", e instanceof ApiError ? `Couldn't save: ${e.message}` : "Couldn't save this item");
+      setSaving(false);
     }
   };
 
@@ -514,7 +485,7 @@ function NewFurnitureShell({ projectId, projectName, status }: { projectId: stri
           <div>
             <b>{item?.name || "New furniture"}</b>
             <small className="save-state save-state--dirty" aria-live="polite">
-              Not yet in {projectName}
+              {generating ? "Building the 3D model…" : "Not saved yet"}
             </small>
           </div>
         </div>
@@ -533,8 +504,15 @@ function NewFurnitureShell({ projectId, projectName, status }: { projectId: stri
           ))}
         </div>
         <div className="workspace-tools">
-          <button className="workspace-share" type="button" data-testid="new-furniture-place" disabled={placing} onClick={place}>
-            {placing ? "Adding…" : `Add to ${projectName}`}
+          <button
+            className="workspace-share"
+            type="button"
+            data-testid="new-furniture-save"
+            disabled={saving || generating}
+            title={generating ? "Wait until Hi3D finishes the 3D model" : undefined}
+            onClick={save}
+          >
+            <BusyLabel busy={saving ? "Saving…" : generating && "Building 3D…"}>Save</BusyLabel>
           </button>
           <span className="app-avatar" title={DEMO_USER.name}>
             {DEMO_USER.initials}
@@ -578,7 +556,7 @@ function NewFurnitureShell({ projectId, projectName, status }: { projectId: stri
               <span>
                 <b>{formatDimensions(item.dims)}</b> W × D × H
               </span>
-              <span className="canvas-hint">Drag to orbit · scroll to zoom · drag the X / Y / Z dots to stretch · fill in the details on the right</span>
+              <span className="canvas-hint">Drag to orbit · scroll to zoom · drag the X / Y / Z dots to stretch · fill in the details on the right, then Save</span>
             </div>
           )}
         </section>
@@ -634,7 +612,7 @@ function NewFurnitureInspector({ item, status }: { item: Furniture; status: Serv
       setNote(
         missing
           ? { kind: "warn", text: "We couldn't read every measurement. Check the dimensions below." }
-          : { kind: "ai", text: "We found these details in your photo. Check them before adding the item." },
+          : { kind: "ai", text: "We found these details in your photo. Check them before you save." },
       );
     } catch (e) {
       setNote({ kind: "error", text: e instanceof ApiError ? e.message : "Couldn't read the photo" });
@@ -645,8 +623,9 @@ function NewFurnitureInspector({ item, status }: { item: Furniture; status: Serv
 
   return (
     <>
+      <div className="properties-panel new-item-photo">
       <CollapsibleSection title="Photo" className="property-section">
-        <label className="upload-drop upload-drop--compact">
+        <label className={`upload-drop upload-drop--compact ${item.sourceImageUrl ? "upload-drop--has-photo" : ""}`} aria-disabled={busy}>
           <input
             type="file"
             accept={IMAGE_TYPES.join(",")}
@@ -665,21 +644,23 @@ function NewFurnitureInspector({ item, status }: { item: Furniture; status: Serv
               <Icon name="scan" size={22} />
             </span>
           )}
-          <b>{item.sourceImageUrl ? "Replace photo" : "Choose a photo or screenshot"}</b>
-          <p>AI reads the name, price and size</p>
+          <div>
+            <b>{item.sourceImageUrl ? "Replace photo" : "Choose a photo or screenshot"}</b>
+            <p>{status?.llm ? "AI reads the name, price and size" : "JPEG, PNG or WebP"}</p>
+          </div>
         </label>
         {note && (
           <div className={`ai-note ai-note--${note.kind}`} aria-live="polite">
             {note.kind === "pending" ? (
-              <span className="spinner spinner--small" aria-hidden="true" />
+              <Spinner size={17} />
             ) : (
               <Icon name={note.kind === "ai" ? "spark" : note.kind === "error" ? "x" : "measure"} size={17} />
             )}
             <p>{note.text}</p>
           </div>
         )}
-        <PoweredByHi3D className="flow-powered" size={14} />
       </CollapsibleSection>
+      </div>
       <FurnitureInspector item={item} readOnly={false} status={status} focused />
     </>
   );
