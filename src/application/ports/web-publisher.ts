@@ -14,8 +14,11 @@ export interface WebPublisher {
   prepare(files: PublishFileSpec[]): Promise<PublishTarget[]>
   /** Uploads the bytes straight to the target. */
   put(target: PublishTarget, bytes: Uint8Array, contentType: string): Promise<void>
-  /** Creates the read-only shared room and returns its token. */
-  finish(input: { name: string; kind: ProjectKind; plan: Plan }): Promise<{ shareToken: string }>
+  /**
+   * Creates the read-only shared room and returns its token. With the `token` of a room shared before, that
+   * room is updated in place, so the link and QR code never change; an unknown token creates a new room.
+   */
+  finish(input: { name: string; kind: ProjectKind; plan: Plan; token?: string }): Promise<{ shareToken: string }>
   /** Reads a room shared from the web version, or null when the link is unknown. */
   getShared(token: string): Promise<SharedRoom | null>
 }

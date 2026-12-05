@@ -80,6 +80,10 @@ describe('ShareToWeb', () => {
     expect(f.placement).toBe('wall')
     await share.execute({ id: 'p1' })
     expect(puts).toHaveLength(2) // second share reuses the published files
+    expect(finished).toHaveLength(2)
+    expect((finished[0] as { token?: string }).token).toBeUndefined()
+    expect((finished[1] as { token?: string }).token).toBe('tok-12345678') // same room updated, same link
+    expect((await projects.get('p1')).shareToken).toBe('tok-12345678')
   })
 
   it('drops a file it cannot publish rather than leaking a local path', async () => {
@@ -143,5 +147,22 @@ describe('PublishRoom (web side)', () => {
     expect((await projects.getByShareToken(shareToken)).plan.furniture[0].placement).toBe('wall')
     const bad = makeProject('https://evil.example/x.glb', null)
     await expect(publish.finish({ name: 'x', kind: 'room', plan: bad.plan })).rejects.toBeInstanceOf(ValidationError)
+  })
+
+  it('updates the same shared room when given its token, and makes a new one for an unknown token', async () => {
+    const projects = new Projects()
+    const publish = new PublishRoom(storage, projects, ids, { now: () => now })
+    const v1 = makeProject(null, null)
+    const { shareToken } = await publish.finish({ name: 'Room', kind: 'room', plan: v1.plan })
+    const v2 = { ...v1.plan, furniture: [] }
+    const again = await publish.finish({ name: 'Renamed', kind: 'room', plan: v2, token: shareToken })
+    expect(again.shareToken).toBe(shareToken)
+    expect(projects.saved.size).toBe(1)
+    const shared = await projects.getByShareToken(shareToken)
+    expect(shared.name).toBe('Renamed')
+    expect(shared.plan.furniture).toHaveLength(0)
+    const other = await publish.finish({ name: 'Room', kind: 'room', plan: v1.plan, token: 'gone-token-12' })
+    expect(other.shareToken).not.toBe('gone-token-12')
+    expect(projects.saved.size).toBe(2)
   })
 })

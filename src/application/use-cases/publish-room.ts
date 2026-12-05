@@ -1,7 +1,7 @@
-import { ValidationError } from '@/domain/shared/errors'
+import { NotFoundError, ValidationError } from '@/domain/shared/errors'
 import type { Plan } from '@/domain/plan/plan'
 import { assertValidPlan } from '@/domain/plan/plan-operations'
-import { newProject, replacePlan, shareProject, type ProjectKind } from '@/domain/project/project'
+import { newProject, renameProject, replacePlan, shareProject, type ProjectKind } from '@/domain/project/project'
 import type { FileStorage, UploadTarget } from '../ports/file-storage'
 import type { ProjectRepository } from '../ports/project-repository'
 import type { Clock, IdGenerator } from '../ports/system'
@@ -44,7 +44,7 @@ export class PublishRoom {
     )
   }
 
-  async finish(input: { name: string; kind: ProjectKind; plan: Plan }): Promise<{ shareToken: string }> {
+  async finish(input: { name: string; kind: ProjectKind; plan: Plan; token?: string }): Promise<{ shareToken: string }> {
     const plan = assertValidPlan(input.plan)
     for (const f of plan.furniture) {
       for (const url of [f.modelUrl, f.sourceImageUrl]) {
@@ -52,6 +52,17 @@ export class PublishRoom {
       }
     }
     const now = this.clock.now()
+    if (input.token) {
+      // Same link, newer room. A link whose room is gone falls through and gets a new one.
+      const existing = await this.projects.getByShareToken(input.token).catch(error => {
+        if (error instanceof NotFoundError) return null
+        throw error
+      })
+      if (existing) {
+        await this.projects.save(replacePlan(renameProject(existing, input.name, now), plan, now))
+        return { shareToken: input.token }
+      }
+    }
     const created = newProject({ id: this.ids.next(), name: input.name, kind: input.kind, now })
     const project = shareProject(replacePlan(created, plan, now), this.ids.next(), now)
     await this.projects.save(project)

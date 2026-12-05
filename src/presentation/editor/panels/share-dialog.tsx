@@ -54,13 +54,27 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
         if (!live) return;
         const mode = s.webShare ?? "off";
         setDesktop(mode === "off" ? "no" : mode);
-        if (mode === "off") void create();
+        if (mode === "off") return void create();
+        // Already shared from this computer: show the same link and QR code again, nothing is uploaded.
+        if (projectId && s.webUrl) {
+          api
+            .getProject(projectId)
+            .then(async (p) => {
+              if (!live || !p.shareToken) return;
+              const url = `${s.webUrl}/shared/${p.shareToken}`;
+              const code = await QRCode.toDataURL(url, { margin: 1, width: 360, color: { dark: "#201F20", light: "#FFFFFF" } });
+              if (!live) return;
+              setLink(url);
+              setQr(code);
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => live && setError("Couldn't check the sharing settings"));
     return () => {
       live = false;
     };
-  }, [create]);
+  }, [create, projectId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -98,11 +112,11 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
             <p>
               {desktop === "no" || desktop === "unknown"
                 ? "Anyone with the link sees a read-only copy of this room: the walls, the doorway and exactly where each item goes. It updates as you edit."
-                : "Anyone with the link or QR code sees a read-only copy of this room, in the web version of Muat and in the desktop app. Nothing leaves this computer until you press the button, and each press publishes the room as it is now."}
+                : "Anyone with the link or QR code sees a read-only copy of this room, in the web version of Muat and in the desktop app. Nothing leaves this computer until you press the button. The link stays the same and keeps working, and publishing again updates the room it shows."}
             </p>
             {(desktop === "ready" || desktop === "needs-key") && (
               <button className="app-button app-button--primary" type="button" onClick={create} disabled={publishing || desktop === "needs-key"}>
-                {publishing ? "Publishing…" : link ? "Publish the room again (new link)" : "Publish a copy and get the link"}
+                {publishing ? "Publishing…" : link ? "Update the shared room (same link)" : "Publish a copy and get the link"}
               </button>
             )}
             {desktop === "needs-key" && <p className="form-error">Add the web share key in Settings first.</p>}

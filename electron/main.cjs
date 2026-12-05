@@ -243,8 +243,17 @@ if (!app.requestSingleInstanceLock()) {
   })
   app.whenReady().then(async () => {
     // Muat needs no camera, microphone, location or notifications; Electron would grant them by default.
-    session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
-    session.defaultSession.setPermissionCheckHandler(() => false)
+    // The one exception is pointer lock, which Walk mode uses to look around with the mouse (own pages only).
+    const allowed = new Set(['pointerLock'])
+    const ownPage = url => {
+      try {
+        return Boolean(origin) && new URL(url).origin === origin
+      } catch {
+        return false
+      }
+    }
+    session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => callback(allowed.has(permission) && ownPage(details.requestingUrl)))
+    session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) => allowed.has(permission) && ownPage(requestingOrigin))
     try {
       const url = DEV_URL || (await startServer())
       origin = new URL(url).origin

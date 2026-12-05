@@ -49,7 +49,7 @@ bundled server so the change applies. See `docs/desktop-privacy-design.md` for t
 A desktop room lives only on your computer, so **Share** in the desktop app publishes a read-only copy
 (the room, its photos and 3D models) to the web version, `https://muat3d.vercel.app` by default, and
 shows a link and QR code that open in any browser or in the desktop app. Nothing leaves your computer
-until you press the publish button, and each press makes a new link.
+until you press the publish button. A room keeps one link: publishing again updates the same shared room, and the link and QR code keep working.
 
 - **Web host setup:** set `PUBLISH_KEY` (a long random string) in the Vercel environment variables and redeploy.
   Without it, `/api/publish` answers 503.

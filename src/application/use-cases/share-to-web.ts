@@ -39,7 +39,9 @@ export class ShareToWeb {
       })),
       scan: null, // a room scan is not published
     }
-    const { shareToken } = await this.web.finish({ name: project.name, kind: project.kind, plan })
+    // Sharing again updates the same room on the web, so the link and QR code never change.
+    const { shareToken } = await this.web.finish({ name: project.name, kind: project.kind, plan, token: project.shareToken ?? undefined })
+    if (shareToken !== project.shareToken) await this.projects.save({ ...project, shareToken })
     return { shareToken, shareUrl: `${this.web.webUrl}/shared/${shareToken}` }
   }
 }
