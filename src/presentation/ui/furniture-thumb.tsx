@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Dimensions } from "@/domain/shared/dimensions";
 import { useModelThumbnail } from "./model-thumbnails";
 
 /**
@@ -12,13 +11,11 @@ import { useModelThumbnail } from "./model-thumbnails";
 export function FurnitureThumb({
   modelUrl,
   sourceImageUrl,
-  dims,
   fallback = null,
   className,
 }: {
   modelUrl: string | null;
   sourceImageUrl: string | null;
-  dims: Dimensions;
   fallback?: ReactNode;
   className?: string;
 }) {
@@ -31,7 +28,7 @@ export function FurnitureThumb({
     io.observe(el);
     return () => io.disconnect();
   }, [near, modelUrl]);
-  const snapshot = useModelThumbnail(modelUrl, dims, near);
+  const snapshot = useModelThumbnail(modelUrl, near);
   const src = snapshot || sourceImageUrl;
 
   return (

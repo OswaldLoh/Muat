@@ -601,7 +601,7 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
               }}
             >
               <span className={`layer-thumb ${f.modelUrl ? "layer-thumb--model" : ""}`} aria-hidden="true">
-                <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} dims={f.dims} />
+                <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} />
               </span>
               <div>
                 <b>{f.name}</b>
@@ -672,7 +672,7 @@ function SharedItemsPanel() {
           return (
             <button type="button" key={f.id} className="workspace-item" onClick={() => store.select({ kind: "furniture", id: f.id })}>
               <span className={`layer-thumb ${f.modelUrl ? "layer-thumb--model" : ""}`} aria-hidden="true">
-                <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} dims={f.dims} />
+                <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} />
               </span>
               <div>
                 <b>{f.name}</b>

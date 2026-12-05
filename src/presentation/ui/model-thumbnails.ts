@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { thumbnailKey } from "@/domain/furniture/model-thumbnail";
-import type { Dimensions } from "@/domain/shared/dimensions";
 
 /**
  * Snapshot images of 3D models for cards and lists, instead of a live WebGL canvas per card.
@@ -47,13 +46,10 @@ async function flushLookups() {
   for (const c of current) c.resolve(found[c.key]);
 }
 
-async function store(blob: Blob, modelUrl: string, dims: Dimensions) {
+async function store(blob: Blob, modelUrl: string) {
   const form = new FormData();
   form.set("image", blob, "snapshot.png");
   form.set("modelUrl", modelUrl);
-  form.set("w", String(dims.w));
-  form.set("d", String(dims.d));
-  form.set("h", String(dims.h));
   try {
     await fetch("/api/model-thumbnails", { method: "POST", body: form });
   } catch {
@@ -61,8 +57,8 @@ async function store(blob: Blob, modelUrl: string, dims: Dimensions) {
   }
 }
 
-function resolveThumbnail(modelUrl: string, dims: Dimensions): Promise<string | null> {
-  const key = thumbnailKey(modelUrl, dims);
+function resolveThumbnail(modelUrl: string): Promise<string | null> {
+  const key = thumbnailKey(modelUrl);
   if (known.has(key)) return Promise.resolve(known.get(key) ?? null);
   const pending = inFlight.get(key);
   if (pending) return pending;
@@ -71,8 +67,8 @@ function resolveThumbnail(modelUrl: string, dims: Dimensions): Promise<string | 
     if (stored) return stored;
     try {
       const { renderModelSnapshot } = await import("../editor/scene/model-snapshot");
-      const blob = await renderModelSnapshot(modelUrl, dims);
-      void store(blob, modelUrl, dims);
+      const blob = await renderModelSnapshot(modelUrl);
+      void store(blob, modelUrl);
       return URL.createObjectURL(blob);
     } catch (error) {
       console.warn("Could not take a snapshot of this 3D model; showing its photo or a box instead.", error);
@@ -90,10 +86,11 @@ function resolveThumbnail(modelUrl: string, dims: Dimensions): Promise<string | 
 
 /**
  * Picture of a model (undefined while it is being found or made, null if it cannot be made).
- * Nothing is requested until `enabled`, so off-screen cards cost nothing.
+ * Nothing is requested until `enabled`, so off-screen cards cost nothing. One per model: resizing
+ * an item never asks for a new one.
  */
-export function useModelThumbnail(modelUrl: string | null, dims: Dimensions, enabled = true): string | null | undefined {
-  const key = modelUrl ? thumbnailKey(modelUrl, dims) : null;
+export function useModelThumbnail(modelUrl: string | null, enabled = true): string | null | undefined {
+  const key = modelUrl ? thumbnailKey(modelUrl) : null;
   const [, rerender] = useState(0);
 
   useEffect(() => {
@@ -102,12 +99,10 @@ export function useModelThumbnail(modelUrl: string | null, dims: Dimensions, ena
     const set = listeners.get(key) ?? new Set();
     set.add(notify);
     listeners.set(key, set);
-    void resolveThumbnail(modelUrl, dims);
+    void resolveThumbnail(modelUrl);
     return () => {
       set.delete(notify);
     };
-    // dims are part of key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, modelUrl, enabled]);
 
   if (!key) return null;

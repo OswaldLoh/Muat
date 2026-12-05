@@ -281,7 +281,7 @@ export function FurnitureBrowser({ actions, onDone }: { actions: CreateAction[];
 function CardPreview({ item }: { item: BrowseItem }) {
   return (
     <div className="model-card__preview">
-      <FurnitureThumb modelUrl={item.modelUrl} sourceImageUrl={item.sourceImageUrl} dims={item.dims} fallback={<Icon name="layers" size={28} />} />
+      <FurnitureThumb modelUrl={item.modelUrl} sourceImageUrl={item.sourceImageUrl} fallback={<Icon name="layers" size={28} />} />
     </div>
   );
 }

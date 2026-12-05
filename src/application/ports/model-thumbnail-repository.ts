@@ -1,4 +1,4 @@
-/** Stored snapshot images of 3D models, keyed by thumbnailKey(modelUrl, dims). */
+/** Stored snapshot images of 3D models, keyed by thumbnailKey(modelUrl): one per model. */
 export interface ModelThumbnailRepository {
   /** URLs of the snapshots that exist, by key. Keys without one are left out. */
   find(keys: readonly string[]): Promise<Record<string, string>>

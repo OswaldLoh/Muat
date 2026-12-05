@@ -1,14 +1,14 @@
-import type { Dimensions } from '../shared/dimensions'
-
 /**
- * A model's picture depends on its file and on the true size it is stretched to, so a snapshot is
- * stored per model URL + W × D × H. Sizes are rounded to the millimetre so tiny float noise from
- * editing does not produce a new snapshot.
+ * One snapshot per 3D model: the key is the model's URL. The picture shows the model at its own
+ * proportions (scaled evenly, never stretched), so it is the same whoever sees it first, and
+ * resizing an item never makes a new one.
+ *
+ * Rows saved before this were keyed `<modelUrl>#<W>x<D>x<H>` (one per size an item was ever
+ * resized to); they are no longer read.
  */
-export function thumbnailKey(modelUrl: string, dims: Dimensions): string {
-  const r = (v: number) => Math.round(v * 10) / 10
-  return `${modelUrl}#${r(dims.w)}x${r(dims.d)}x${r(dims.h)}`
+export function thumbnailKey(modelUrl: string): string {
+  return modelUrl
 }
 
-/** Longest key accepted (a long Supabase URL plus the size). */
+/** Longest key accepted (a long Supabase URL). */
 export const MAX_THUMBNAIL_KEY_LENGTH = 2200

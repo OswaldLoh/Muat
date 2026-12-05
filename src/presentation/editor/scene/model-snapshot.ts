@@ -17,8 +17,6 @@ import {
   type Texture,
 } from "three";
 import { DRACOLoader, GLTFLoader, MeshoptDecoder } from "three-stdlib";
-import type { Dimensions } from "@/domain/shared/dimensions";
-import { m } from "./units";
 
 /**
  * Renders still pictures of 3D models with ONE hidden WebGL renderer shared by the whole page.
@@ -99,24 +97,25 @@ function dispose(object: Object3D) {
 }
 
 /**
- * A PNG of the model stretched to its true W × D × H (like GlbModel in the room), on a
- * transparent background. Rejects when the model cannot be loaded.
+ * A PNG of the model at its own proportions (scaled evenly, never stretched), standing on the
+ * floor, on a transparent background. One per model: the same picture however items using it
+ * are resized. Rejects when the model cannot be loaded.
  */
-export async function renderModelSnapshot(url: string, dims: Dimensions): Promise<Blob> {
+export async function renderModelSnapshot(url: string): Promise<Blob> {
   const gltf = await withDownloadSlot(() => getLoader().loadAsync(url));
   return onGpu(async () => {
     const model = gltf.scene;
     try {
-      // Fit to the true size, standing on the floor and centred (same as GlbModel).
+      // Standing on the floor and centred (as in the room), scaled evenly to about 1 m across;
+      // the camera frames whatever size it is, so the scale only keeps numbers comfortable.
       const box = new Box3().setFromObject(model);
       const size = box.getSize(new Vector3());
-      const safe = (v: number) => (v > 1e-6 ? v : 1);
       const centre = box.getCenter(new Vector3());
       model.position.set(-centre.x, -box.min.y, -centre.z);
       const fitted = new Scene();
       const holder = new Scene();
       holder.add(model);
-      holder.scale.set(m(dims.w) / safe(size.x), m(dims.h) / safe(size.y), m(dims.d) / safe(size.z));
+      holder.scale.setScalar(1 / Math.max(size.x, size.y, size.z, 1e-6));
       fitted.add(holder);
       fitted.add(new HemisphereLight("#ffffff", "#c9c2b5", 1.3));
       const sun = new DirectionalLight("#ffffff", 1.5);

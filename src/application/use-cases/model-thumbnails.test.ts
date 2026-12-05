@@ -28,18 +28,16 @@ let n = 0
 const ids = { next: () => `id-${++n}` }
 const clock = { now: () => new Date('2026-12-05T00:00:00Z') }
 const png = (extra = 8) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(extra).fill(0)])
-const dims = { w: 200, d: 90, h: 80 }
 
 describe('model thumbnails', () => {
-  it('keys a snapshot by model and size, ignoring float noise below a millimetre', () => {
-    expect(thumbnailKey('https://x/m.glb', dims)).toBe('https://x/m.glb#200x90x80')
-    expect(thumbnailKey('https://x/m.glb', { w: 200.0001, d: 90, h: 80 })).toBe(thumbnailKey('https://x/m.glb', dims))
-    expect(thumbnailKey('https://x/m.glb', { w: 210, d: 90, h: 80 })).not.toBe(thumbnailKey('https://x/m.glb', dims))
+  it('keys a snapshot by model only, so resizing an item never needs a new one', () => {
+    expect(thumbnailKey('https://x/m.glb')).toBe('https://x/m.glb')
+    expect(thumbnailKey('https://x/m.glb')).not.toBe(thumbnailKey('https://x/other.glb'))
   })
 
   it('stores a PNG under a server-chosen path and finds it again', async () => {
     const repo = new MemoryThumbnails()
-    const saved = await new SaveModelThumbnail(repo, storage, ids, clock).execute({ modelUrl: 'https://x/m.glb', dims, png: png() })
+    const saved = await new SaveModelThumbnail(repo, storage, ids, clock).execute({ modelUrl: 'https://x/m.glb', png: png() })
     expect(saved.url).toMatch(/^https:\/\/storage\/uploads\/thumbnails\/id-\d+\.png$/)
     expect(await new GetModelThumbnails(repo).execute({ keys: [saved.key, 'other'] })).toEqual({ [saved.key]: saved.url })
   })
@@ -47,17 +45,17 @@ describe('model thumbnails', () => {
   it('keeps the first snapshot of a model and does not upload a second one', async () => {
     const repo = new MemoryThumbnails()
     const save = new SaveModelThumbnail(repo, storage, ids, clock)
-    const first = await save.execute({ modelUrl: 'https://x/a.glb', dims, png: png() })
+    const first = await save.execute({ modelUrl: 'https://x/a.glb', png: png() })
     const before = uploads.length
-    const second = await save.execute({ modelUrl: 'https://x/a.glb', dims, png: png(20) })
+    const second = await save.execute({ modelUrl: 'https://x/a.glb', png: png(20) })
     expect(second.url).toBe(first.url)
     expect(uploads.length).toBe(before)
   })
 
   it('refuses anything that is not a small PNG', async () => {
     const save = new SaveModelThumbnail(new MemoryThumbnails(), storage, ids, clock)
-    await expect(save.execute({ modelUrl: 'https://x/m.glb', dims, png: new Uint8Array([1, 2, 3]) })).rejects.toBeInstanceOf(ValidationError)
-    await expect(save.execute({ modelUrl: 'https://x/m.glb', dims, png: new Uint8Array() })).rejects.toBeInstanceOf(ValidationError)
-    await expect(save.execute({ modelUrl: 'https://x/m.glb', dims, png: png(MAX_THUMBNAIL_BYTES) })).rejects.toBeInstanceOf(ValidationError)
+    await expect(save.execute({ modelUrl: 'https://x/m.glb', png: new Uint8Array([1, 2, 3]) })).rejects.toBeInstanceOf(ValidationError)
+    await expect(save.execute({ modelUrl: 'https://x/m.glb', png: new Uint8Array() })).rejects.toBeInstanceOf(ValidationError)
+    await expect(save.execute({ modelUrl: 'https://x/m.glb', png: png(MAX_THUMBNAIL_BYTES) })).rejects.toBeInstanceOf(ValidationError)
   })
 })
