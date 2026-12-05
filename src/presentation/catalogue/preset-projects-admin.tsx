@@ -13,7 +13,6 @@ type Config = {
   kind: ProjectKind;
   title: string;
   description: string;
-  list: () => Promise<PresetProjectDto[]>;
   sidebarKey: "catalogue-rooms" | "catalogue-houses";
 };
 
@@ -24,12 +23,14 @@ export function PresetProjectsAdmin({ config }: { config: Config }) {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
+  // The list function is picked here, not passed in: a server page cannot hand a function to a
+  // client component.
   useEffect(() => {
-    config
-      .list()
+    const list = config.kind === "house" ? api.listPresetHouses : api.listPresetRooms;
+    list()
       .then(setPresets)
       .catch((e) => setError(e instanceof ApiError ? e.message : `Couldn't load preset ${config.kind}s`));
-  }, [config]);
+  }, [config.kind]);
 
   const createDraft = async () => {
     setCreating(true);
