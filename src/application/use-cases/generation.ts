@@ -5,7 +5,7 @@ import {
   updateJobStep,
   type GenerationJob,
 } from '@/domain/generation/generation-job'
-import { QuotaExceededError } from '../errors'
+import { QuotaExceededError, ServiceUnavailableError } from '../errors'
 import type { AssetGenerator } from '../ports/asset-generator'
 import type { FileStorage } from '../ports/file-storage'
 import type { GenerationJobRepository } from '../ports/generation-job-repository'
@@ -14,6 +14,17 @@ import type { ProjectRepository } from '../ports/project-repository'
 import type { Clock, IdGenerator } from '../ports/system'
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Shown while one request downloads, processes and stores the finished model. */
+export const FINISHING_STEP = 'Saving your 3D model'
+/** Shown after a failed finish, so the next poll tries again. */
+export const RETRY_STEP = 'Fetching the 3D model again'
+/**
+ * How long one request may hold the finish. Longer than the route's maxDuration (120 s), so a
+ * second poll never starts the same 30 MB download while the first is still working; a request
+ * that died without saving is retried after this.
+ */
+export const FINISH_LOCK_MS = 150_000
 
 /**
  * Starts a Hi3D image-to-3D job for a project. Each job spends paid Hi3D credits, so at most
@@ -67,6 +78,9 @@ export class SyncGenerationJob {
   async execute(input: { jobId: string }): Promise<GenerationJob> {
     const job = await this.jobs.get(input.jobId)
     if (job.status !== 'pending') return job
+    // Another request is already finishing this job: polls run every few seconds, and each would
+    // otherwise download and process the whole model again, in parallel.
+    if (job.step === FINISHING_STEP && this.clock.now().getTime() - job.updatedAt.getTime() < FINISH_LOCK_MS) return job
 
     const remote = await this.generator.status(job.externalJobId)
     const now = this.clock.now()
@@ -84,15 +98,25 @@ export class SyncGenerationJob {
       return failed
     }
 
-    const { glb, nativeSize } = await this.processor.normalize({ sourceUrl: remote.modelUrl })
-    const { url } = await this.storage.upload({
-      bucket: 'models',
-      path: `${job.id}.glb`,
-      bytes: glb,
-      contentType: 'model/gltf-binary',
-    })
-    const ready = markJobReady(job, url, nativeSize, now)
-    await this.jobs.save(ready)
-    return ready
+    const finishing = updateJobStep(job, FINISHING_STEP, now)
+    await this.jobs.save(finishing)
+    try {
+      const { glb, nativeSize } = await this.processor.normalize({ sourceUrl: remote.modelUrl })
+      const { url } = await this.storage.upload({
+        bucket: 'models',
+        path: `${job.id}.glb`,
+        bytes: glb,
+        contentType: 'model/gltf-binary',
+      })
+      const ready = markJobReady(finishing, url, nativeSize, this.clock.now())
+      await this.jobs.save(ready)
+      return ready
+    } catch (error) {
+      // Hi3D's model is still there: free the job so the next poll tries again, and answer 503
+      // (try again later) instead of a 500.
+      await this.jobs.save(updateJobStep(finishing, RETRY_STEP, this.clock.now())).catch(() => undefined)
+      console.error(`Finishing generation job ${job.id} failed`, error)
+      throw new ServiceUnavailableError('Hi3D finished, but saving the 3D model failed. Trying again…')
+    }
   }
 }

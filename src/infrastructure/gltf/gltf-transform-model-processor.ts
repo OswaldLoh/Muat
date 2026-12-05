@@ -23,6 +23,22 @@ function triangleCount(document: Document): number {
 }
 
 /**
+ * Hi3D serves models (often 30 MB) from a CDN in China, far from the server: a connection can drop
+ * mid-download. Each try has a time limit, and one failed try is retried.
+ */
+async function download(url: string, tries = 2): Promise<Uint8Array> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(50_000) })
+      if (!response.ok) throw new Error(`Downloading model failed: HTTP ${response.status}`)
+      return new Uint8Array(await response.arrayBuffer())
+    } catch (error) {
+      if (attempt >= tries) throw error
+    }
+  }
+}
+
+/**
  * Expects a binary glTF (.glb). Moves the pivot to the bottom centre so the model stands on
  * the floor at its position, simplifies heavy meshes, and removes duplicate and unused data.
  */
@@ -30,9 +46,7 @@ export class GltfTransformModelProcessor implements ModelProcessor {
   private readonly io = new NodeIO()
 
   async normalize(input: { sourceUrl: string }): Promise<NormalizedModel> {
-    const response = await fetch(input.sourceUrl)
-    if (!response.ok) throw new Error(`Downloading model failed: HTTP ${response.status}`)
-    return this.normalizeBytes({ bytes: new Uint8Array(await response.arrayBuffer()) })
+    return this.normalizeBytes({ bytes: await download(input.sourceUrl) })
   }
 
   async normalizeBytes(input: { bytes: Uint8Array }): Promise<NormalizedModel> {
