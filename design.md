@@ -323,6 +323,9 @@ The header CTA (`.header__cta`) is the 44px compact version.
   right-click on the canvas goes back to select.
 - Drawing walls: closing a chain back on its first point (3+ walls) makes it a room ("Room N") and selects it.
 - A selected room colours all of its walls teal and tints its floor, so it never looks like a single wall.
+- Walls have an optional paint colour (Properties > Colour: 8 preset swatches, a custom picker, "apply to the
+  whole room"). It shows in 3D and walk; 2D keeps dark plan walls. In 3D a selected wall keeps its colour and
+  gets a teal glow instead of turning teal, so the paint stays visible while picking.
 - Selecting: click selects a wall, item or opening; double-clicking a wall selects its whole room, and the
   room's Properties show its inside W × D × H (the top-left inside corner stays put on resize).
 - Moving furniture: drag the item in 2D; in 3D use the move gizmo on the selected item (red X, green Y,

@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Furniture, Opening, Plan, Room, Wall } from "@/domain/plan/plan";
-import { moveFurniture, resizeFurniture, rotateFurniture, setFurnitureElevation } from "@/domain/plan/plan-operations";
+import { moveFurniture, resizeFurniture, rotateFurniture, setFurnitureElevation, updateWall } from "@/domain/plan/plan-operations";
 import { moveRoom, resizeRoom, roomInterior, roomSize } from "@/domain/plan/rooms";
 import { wallDirection, wallLength } from "@/domain/plan/plan-geometry";
 import { planBounds } from "@/domain/plan/snapping";
@@ -321,6 +321,7 @@ function WallInspector({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readO
         </div>
         <p className="inspector-hint">Length is measured along the wall centre, from its start point.</p>
       </CollapsibleSection>
+      <WallColour plan={plan} wall={wall} readOnly={readOnly} />
       {!readOnly && (
         <>
           <CollapsibleSection title="Add to this wall" className="property-section">
@@ -345,6 +346,85 @@ function WallInspector({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readO
         </>
       )}
     </div>
+  );
+}
+
+const DEFAULT_WALL_COLOUR = "#f3f4f1";
+const WALL_PAINTS: { name: string; hex: string }[] = [
+  { name: "Off-white", hex: DEFAULT_WALL_COLOUR },
+  { name: "Warm white", hex: "#f4ede1" },
+  { name: "Greige", hex: "#d8d0c3" },
+  { name: "Light grey", hex: "#cfd3d1" },
+  { name: "Sage", hex: "#b9c8b4" },
+  { name: "Sky", hex: "#bcd3df" },
+  { name: "Terracotta", hex: "#c98b6b" },
+  { name: "Charcoal", hex: "#4a4f4d" },
+];
+
+/** Paint colour for a wall: preset swatches, a custom picker, and "apply to the whole room". */
+function WallColour({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readOnly: boolean }) {
+  const store = editorStore.getState();
+  const current = (wall.color ?? DEFAULT_WALL_COLOUR).toLowerCase();
+  const room = (plan.rooms ?? []).find((r) => r.wallIds.includes(wall.id));
+  const paint = (color: string) => store.changeWall({ ...wall, color });
+  const pickerRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const el = pickerRef.current;
+    if (!el) return;
+    const commit = () => editorStore.getState().commitPreview();
+    el.addEventListener("change", commit);
+    return () => {
+      el.removeEventListener("change", commit);
+      commit(); // leaving the wall mid-pick keeps what was picked
+    };
+  }, []);
+  const paintRoom = () => {
+    if (!room) return;
+    store.previewEdit((p) => room.wallIds.reduce((next, id) => {
+      const w = next.walls.find((x) => x.id === id);
+      return w ? updateWall(next, { ...w, color: current }) : next;
+    }, p));
+    store.commitPreview();
+  };
+  return (
+    <CollapsibleSection title="Colour" className="property-section">
+      <div className="colour-swatches" role="radiogroup" aria-label="Wall colour">
+        {WALL_PAINTS.map((c) => (
+          <button
+            key={c.hex}
+            type="button"
+            role="radio"
+            aria-checked={current === c.hex}
+            aria-label={c.name}
+            title={c.name}
+            disabled={readOnly}
+            style={{ background: c.hex }}
+            onClick={() => paint(c.hex)}
+          />
+        ))}
+      </div>
+      <div className="colour-custom">
+        <label>
+          <span>Custom</span>
+          {/* Dragging in the picker previews live (React onChange = input event); the native change
+              event fires when the picker closes and keeps the colour as one undo step. */}
+          <input
+            ref={pickerRef}
+            type="color"
+            value={current}
+            disabled={readOnly}
+            onChange={(e) => store.previewEdit((p) => updateWall(p, { ...wall, color: e.target.value }))}
+          />
+          <code>{current}</code>
+        </label>
+        {room && !readOnly && (
+          <button type="button" className="app-button app-button--secondary" onClick={paintRoom}>
+            Apply to all walls of {room.name}
+          </button>
+        )}
+      </div>
+      <p className="inspector-hint">Shown in 3D and walk-through; the 2D plan keeps dark walls.</p>
+    </CollapsibleSection>
   );
 }
 

@@ -10,6 +10,7 @@ import {
   removeWall,
   rotateFurniture,
   setFurnitureLocked,
+  updateWall,
 } from './plan-operations'
 
 describe('plan operations', () => {
@@ -65,5 +66,21 @@ describe('plan operations', () => {
     expect(assertValidPlan(plan)).toEqual(plan)
     const broken = { ...plan, openings: [{ ...plan.openings[0], wallId: 'missing' }] }
     expect(() => assertValidPlan(broken)).toThrow(NotFoundError)
+  })
+})
+
+describe('wall colour', () => {
+  it('keeps a hex paint colour and refuses anything else', () => {
+    const plan = roomWithDoor()
+    const wall = plan.walls[0]
+    expect(updateWall(plan, { ...wall, color: '#b9c8b4' }).walls[0].color).toBe('#b9c8b4')
+    expect(() => updateWall(plan, { ...wall, color: 'red' })).toThrow(ValidationError)
+    expect(() => updateWall(plan, { ...wall, color: '#fff' })).toThrow(ValidationError)
+  })
+
+  it('survives plan validation, so it is saved', () => {
+    const plan = roomWithDoor()
+    const painted = updateWall(plan, { ...plan.walls[0], color: '#c98b6b' })
+    expect(assertValidPlan(painted).walls[0].color).toBe('#c98b6b')
   })
 })

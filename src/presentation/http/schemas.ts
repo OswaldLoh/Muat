@@ -8,7 +8,14 @@ const fileUrl = z.union([z.url(), z.string().regex(/^\/(?![/\\])/, 'Expected a U
 const vec2 = z.object({ x: z.number(), y: z.number() })
 const dims = z.object({ w: z.number(), d: z.number(), h: z.number() })
 
-const wall = z.object({ id: z.string(), a: vec2, b: vec2, thickness: z.number(), height: z.number() })
+const wall = z.object({
+  id: z.string(),
+  a: vec2,
+  b: vec2,
+  thickness: z.number(),
+  height: z.number(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+})
 
 const opening = z.object({
   id: z.string(),

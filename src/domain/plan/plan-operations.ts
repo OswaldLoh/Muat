@@ -36,6 +36,7 @@ function validateWall(wall: Wall) {
     throw new ValidationError(`Wall ${wall.id} needs positive thickness and height`)
   }
   if (wallLength(wall) === 0) throw new ValidationError(`Wall ${wall.id} has zero length`)
+  if (wall.color !== undefined && !/^#[0-9a-f]{6}$/i.test(wall.color)) throw new ValidationError('Wall colour must be a hex colour like #f3f4f1')
 }
 
 function validateOpening(plan: Plan, opening: Opening) {

@@ -8,6 +8,8 @@ export type Wall = Readonly<{
   b: Vec2
   thickness: number
   height: number
+  /** Paint colour as #rrggbb, shown in 3D and walk mode. Absent = the default off-white. */
+  color?: string
 }>
 
 /**

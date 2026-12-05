@@ -141,7 +141,9 @@ function WallMesh({
   const pieces = useMemo(() => wallPieces(plan, wall, openings, flat), [plan, wall, openings, flat]);
   const u = wallDirection(wall);
   const yaw = -Math.atan2(u.y, u.x);
-  const color = selected ? (flat ? COLORS.teal : COLORS.tealLight) : flat ? COLORS.wall2d : COLORS.wall3d;
+  // 2D keeps the dark plan style for readability. In 3D the wall keeps its paint colour, and a
+  // selection shows as a teal glow, so the colour stays visible while it is being picked.
+  const color = flat ? (selected ? COLORS.teal : COLORS.wall2d) : (wall.color ?? COLORS.wall3d);
   const group = useRef<Group>(null);
 
   // Dollhouse view: a wall between the camera and the room would hide the whole interior, so it
@@ -171,7 +173,11 @@ function WallMesh({
         return (
           <mesh key={i} position={[x, m((p.bottom + p.top) / 2), z]} rotation-y={yaw}>
             <boxGeometry args={[m(p.to - p.from), m(p.top - p.bottom), m(wall.thickness)]} />
-            {flat ? <meshBasicMaterial color={color} /> : <meshStandardMaterial color={color} roughness={0.92} />}
+            {flat ? (
+              <meshBasicMaterial color={color} />
+            ) : (
+              <meshStandardMaterial color={color} roughness={0.92} emissive={selected ? COLORS.teal : "#000000"} emissiveIntensity={selected ? 0.45 : 0} />
+            )}
           </mesh>
         );
       })}

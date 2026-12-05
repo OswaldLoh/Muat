@@ -4567,3 +4567,15 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 
 /* Split view: the pane that receives W A S D (last clicked into) gets a thin teal frame. */
 .editor-views--split .editor-view--keys::after { content: ""; position: absolute; inset: 0; z-index: 4; border: 2px solid rgb(36 95 80 / 55%); pointer-events: none; }
+
+/* Wall colour picker (Properties > Colour). */
+.colour-swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.colour-swatches button { aspect-ratio: 1; padding: 0; border: 1px solid rgb(32 31 32 / 18%); border-radius: 50%; cursor: pointer; }
+.colour-swatches button:hover:not(:disabled) { transform: scale(1.08); }
+.colour-swatches button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--teal); }
+.colour-swatches button:disabled { cursor: not-allowed; opacity: .5; }
+.colour-custom { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.colour-custom label { display: flex; align-items: center; gap: 10px; font-size: var(--type-caption); }
+.colour-custom label > span { color: var(--muted); }
+.colour-custom input[type="color"] { width: 36px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: var(--app-radius-sm); background: none; cursor: pointer; }
+.colour-custom code { color: var(--muted); font-size: var(--type-micro); }
