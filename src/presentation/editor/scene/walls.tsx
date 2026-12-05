@@ -57,6 +57,18 @@ function wallPieces(plan: Plan, wall: Wall, openings: readonly Opening[], flat: 
 /** Ignore clicks that ended a drag or pan. */
 export const isClick = (e: ThreeEvent<MouseEvent>) => e.delta <= 4;
 
+/*
+ * Furniture selects on pointer-down; walls and openings select on click (pointer-up). When an item behind a
+ * (faded) wall takes the press, the wall in front would still get the click and steal the selection.
+ * Furniture claims the press, and wall/opening clicks from that same press are ignored.
+ */
+let pressClaimed = false;
+if (typeof window !== "undefined") window.addEventListener("pointerdown", () => (pressClaimed = false), true);
+export const claimPress = () => {
+  pressClaimed = true;
+};
+const wallClick = (e: ThreeEvent<MouseEvent>) => isClick(e) && !pressClaimed;
+
 export function Walls({
   plan,
   flat,
@@ -96,7 +108,7 @@ export function Walls({
             onSelect={
               interactive && selectsByClick(tool)
                 ? (e) => {
-                    if (!isClick(e)) return;
+                    if (!wallClick(e)) return;
                     e.stopPropagation();
                     editorStore.getState().select({ kind: "wall", id: wall.id });
                   }
@@ -107,7 +119,7 @@ export function Walls({
                 ? (e) => {
                     // Double-click selects the whole room the wall belongs to (the first click already selected the wall).
                     const room = (plan.rooms ?? []).find((r) => r.wallIds.includes(wall.id));
-                    if (!room) return;
+                    if (!room || pressClaimed) return;
                     e.stopPropagation();
                     editorStore.getState().select({ kind: "room", id: room.id });
                   }
@@ -131,7 +143,7 @@ export function Walls({
             onSelect={
               interactive && selectsByClick(tool)
                 ? (e) => {
-                    if (!isClick(e)) return;
+                    if (!wallClick(e)) return;
                     e.stopPropagation();
                     editorStore.getState().select({ kind: "opening", id: o.id });
                   }
