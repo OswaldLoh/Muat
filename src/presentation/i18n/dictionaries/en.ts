@@ -51,7 +51,7 @@ export const en = {
   'feature3.body': 'Muat checks more than the wall. See tight walkways, blocked door swings, furniture overlaps and delivery access before money changes hands.',
   'feature3.p1': 'Clear, explainable fit results',
   'feature3.p2': 'Compare options side by side',
-  'feature3.p3': 'Share with the seller to confirm',
+  'feature3.p3': 'Share with family to decide together',
 
   // Sellers
 

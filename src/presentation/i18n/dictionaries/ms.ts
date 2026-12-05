@@ -48,7 +48,7 @@ export const ms: Record<TranslationKey, string> = {
   'feature3.body': 'Muat menyemak lebih daripada dinding. Lihat lorong sempit, pintu yang terhalang, perabot yang bertindih dan laluan penghantaran sebelum wang bertukar tangan.',
   'feature3.p1': 'Keputusan muat yang jelas dan boleh dijelaskan',
   'feature3.p2': 'Banding pilihan secara bersebelahan',
-  'feature3.p3': 'Kongsi dengan penjual untuk pengesahan',
+  'feature3.p3': 'Kongsi dengan keluarga untuk berbincang bersama',
 
 
   'stories.index': '03 / KISAH PENGGUNA',

@@ -48,7 +48,7 @@ export const zh: Record<TranslationKey, string> = {
   'feature3.body': 'Muat 检查的不只是墙面。付款前就能看到过道太窄、门被挡住、家具重叠以及搬运通道的问题。',
   'feature3.p1': '清晰、可解释的检查结果',
   'feature3.p2': '并排比较不同选择',
-  'feature3.p3': '分享给商家确认',
+  'feature3.p3': '分享给家人，一起决定',
 
 
   'stories.index': '03 / 用户故事',
