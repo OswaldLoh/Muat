@@ -3614,15 +3614,15 @@
 }
 
 .app-button--danger {
-  border-color: #efd0cc;
-  background: var(--paper);
-  color: var(--fail);
+  border-color: var(--fail);
+  background: var(--fail);
+  color: #fff;
   box-shadow: none;
 }
 
 .app-button--danger:hover {
-  border-color: #e5ada6;
-  background: var(--fail-bg);
+  border-color: #831912;
+  background: #831912;
 }
 
 .app-button--icon {

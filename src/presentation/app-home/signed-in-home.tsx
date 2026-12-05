@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
 import { api, ApiError, type LibraryItemDto, type PresetProjectDto, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
@@ -37,7 +37,15 @@ export function SignedInHome() {
   const [suggested, setSuggested] = useState<PresetProjectDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [toast, setToast] = useState<{ kind: "info" | "error"; text: string } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const now = useNow();
+
+  const showToast = (kind: "info" | "error", text: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast({ kind, text });
+    toastTimer.current = setTimeout(() => setToast(null), kind === "error" ? 6000 : 4500);
+  };
 
   useEffect(() => {
     api
@@ -108,6 +116,7 @@ export function SignedInHome() {
     onDelete: async () => {
       await api.deleteProject(p.id);
       setProjects((list) => (list ?? []).filter((x) => x.id !== p.id));
+      showToast("info", `"${p.name}" was deleted`);
     },
   });
 
@@ -302,6 +311,15 @@ export function SignedInHome() {
           </div>
         </div>
       </section>
+      {toast && (
+        <div className={`editor-toast editor-toast--${toast.kind}`} role={toast.kind === "error" ? "alert" : "status"}>
+          <span aria-hidden="true">{toast.kind === "error" ? "!" : "✓"}</span>
+          <p>{toast.text}</p>
+          <button type="button" aria-label="Dismiss" onClick={() => setToast(null)}>
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+      )}
     </main>
   );
 }
