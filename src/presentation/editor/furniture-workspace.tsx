@@ -156,6 +156,7 @@ export function PresetWorkspace({ presetId }: { presetId: string }) {
                 sourceImageUrl: preset.sourceImageUrl,
                 sellerUrl: preset.sellerUrl,
                 priceRM: edited.priceRM,
+                remark: preset.remark,
               }),
             ),
         });

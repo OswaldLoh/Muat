@@ -36,6 +36,7 @@ const input = {
   sourceImageUrl: null,
   sellerUrl: null,
   priceRM: 450,
+  remark: null as string | null,
 }
 
 describe('preset catalogue', () => {
@@ -66,5 +67,13 @@ describe('preset catalogue', () => {
     expect(edited.createdAt).toEqual(added.createdAt)
     await expect(update.execute({ ...input, id: added.id, dims: { w: -1, d: 1, h: 1 } })).rejects.toThrow(ValidationError)
     await expect(update.execute({ ...input, id: 'missing' })).rejects.toThrow(NotFoundError)
+  })
+
+  it('asks for a remark when the category is Other, and drops it for other categories', async () => {
+    const add = new AddPreset(new MemoryCatalogue(), new MemoryCategories(), ids, clock)
+    await expect(add.execute({ ...input, category: 'Other', remark: '  ' })).rejects.toThrow(/remark/i)
+    await expect(add.execute({ ...input, category: 'Other', remark: null })).rejects.toThrow(/remark/i)
+    expect(await add.execute({ ...input, category: 'Other', remark: ' Bean bag ' })).toMatchObject({ category: 'Other', remark: 'Bean bag' })
+    expect(await add.execute({ ...input, remark: 'not kept' })).toMatchObject({ remark: null })
   })
 })

@@ -5,7 +5,7 @@ import type { Preset } from '@/domain/furniture/preset'
 import { NotFoundError } from '@/domain/shared/errors'
 import type { FurnitureItemRow } from './furniture-rows'
 
-type PresetRow = FurnitureItemRow & { category: string | null; created_at: string }
+type PresetRow = FurnitureItemRow & { category: string | null; remark: string | null; created_at: string }
 
 const toPreset = (r: PresetRow): Preset => ({
   id: r.id,
@@ -16,6 +16,7 @@ const toPreset = (r: PresetRow): Preset => ({
   sourceImageUrl: r.source_image_url,
   sellerUrl: r.seller_url,
   priceRM: r.price_rm,
+  remark: r.remark ?? null,
   createdAt: new Date(r.created_at),
 })
 
@@ -29,6 +30,7 @@ export class SupabasePresetCatalogue implements PresetCatalogue {
       .update({
         name: p.name,
         category: p.category,
+        remark: p.remark,
         w: p.dims.w,
         d: p.dims.d,
         h: p.dims.h,
@@ -74,6 +76,7 @@ export class SupabasePresetCatalogue implements PresetCatalogue {
       seller_url: p.sellerUrl,
       source_image_url: p.sourceImageUrl,
       model_url: p.modelUrl,
+      remark: p.remark,
       is_preset: true,
       created_at: p.createdAt.toISOString(),
       updated_at: p.createdAt.toISOString(),

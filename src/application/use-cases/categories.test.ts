@@ -14,6 +14,7 @@ const preset = (id: string, category: string): Preset => ({
   sourceImageUrl: null,
   sellerUrl: null,
   priceRM: null,
+  remark: null,
   createdAt: new Date(),
 })
 const catalogue = (presets: Preset[]): PresetCatalogue => ({

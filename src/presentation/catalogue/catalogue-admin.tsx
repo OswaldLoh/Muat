@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { needsRemark } from "@/domain/furniture/preset";
 import { ProductSidebar } from "../app-home/product-sidebar";
 import { api } from "../editor/api";
 import { FileDrop } from "../ui/file-drop";
@@ -24,6 +25,8 @@ type Row = {
   modelUrl: string | null;
   sourceImageUrl: string | null;
   sellerUrl: string | null;
+  /** Catalogue items in the "Other" category say what they are. */
+  remark: string | null;
   usedIn: string | null;
   /** Focused furniture editor for this row; null when a user item is no longer in any room. */
   href: string | null;
@@ -57,6 +60,7 @@ const toPreset = (r: Row): PresetDto => ({
   sourceImageUrl: r.sourceImageUrl,
   sellerUrl: r.sellerUrl,
   priceRM: r.priceRM,
+  remark: r.remark,
   createdAt: r.createdAt,
 });
 const fromPreset = (p: PresetDto): Row => ({
@@ -110,6 +114,7 @@ export function CatalogueAdmin() {
             ...i,
             source: "user",
             category: null,
+            remark: null,
             href: usedAt ? `/planner/${encodeURIComponent(usedAt.projectId)}/furniture/${encodeURIComponent(usedAt.furnitureId)}` : null,
           })),
         ]),
@@ -128,7 +133,7 @@ export function CatalogueAdmin() {
         (!q ||
           r.name.toLowerCase().includes(q) ||
           (r.sellerUrl ?? "").toLowerCase().includes(q) ||
-          (r.usedIn ?? "").toLowerCase().includes(q)) &&
+          (r.remark ?? "").toLowerCase().includes(q)) &&
         (filters.source === "all" || r.source === filters.source) &&
         (filters.category === "all" ||
           (filters.category === "none"
@@ -238,7 +243,7 @@ export function CatalogueAdmin() {
                 type="search"
                 value={filters.q}
                 onChange={(e) => set("q", e.target.value)}
-                placeholder="Name, seller or room"
+                placeholder="Name, seller or remark"
               />
             </label>
             <label>
@@ -332,7 +337,6 @@ export function CatalogueAdmin() {
                     {header("size", "Size (W × D × H cm)")}
                     {header("price", "Price")}
                     <th>3D model</th>
-                    <th>Used in</th>
                     {header("added", "Added")}
                     <th aria-label="Actions" />
                   </tr>
@@ -383,7 +387,10 @@ export function CatalogueAdmin() {
                           {r.source === "catalogue" ? "Catalogue" : "User"}
                         </span>
                       </td>
-                      <td>{r.category ?? "—"}</td>
+                      <td>
+                        {r.category ?? "—"}
+                        {r.remark && <small className={styles.remark}>{r.remark}</small>}
+                      </td>
                       <td className={styles.numeric}>
                         {Math.round(r.dims.w)} × {Math.round(r.dims.d)} ×{" "}
                         {Math.round(r.dims.h)}
@@ -394,7 +401,6 @@ export function CatalogueAdmin() {
                           {r.modelUrl ? "Model" : "Box only"}
                         </Status>
                       </td>
-                      <td>{r.usedIn ?? "—"}</td>
                       <td className={styles.numeric}>{date(r.createdAt)}</td>
                       <td className={styles.actionsCell}>
                         <RowMenu
@@ -457,6 +463,7 @@ type Form = {
   h: string;
   price: string;
   sellerUrl: string;
+  remark: string;
 };
 const emptyForm: Form = {
   name: "",
@@ -466,6 +473,7 @@ const emptyForm: Form = {
   h: "",
   price: "",
   sellerUrl: "",
+  remark: "",
 };
 
 /**
@@ -494,6 +502,7 @@ function PresetDialog({
           h: String(initial.dims.h),
           price: initial.priceRM === null ? "" : String(initial.priceRM),
           sellerUrl: initial.sellerUrl ?? "",
+          remark: initial.remark ?? "",
         }
       : { ...emptyForm, category: categories[0] ?? "" },
   );
@@ -518,6 +527,8 @@ function PresetDialog({
     e.preventDefault();
     setError(null);
     if (!form.category) return setError("Choose a category. Add one under Administrator → Categories.");
+    const remarkNeeded = needsRemark(form.category);
+    if (remarkNeeded && !form.remark.trim()) return setError('Add a remark: say what this "Other" item is.');
     const dims = { w: num(form.w), d: num(form.d), h: num(form.h) };
     if (![dims.w, dims.d, dims.h].every((v) => Number.isFinite(v) && v > 0))
       return setError("Enter the real width, depth and height in cm.");
@@ -543,6 +554,7 @@ function PresetDialog({
         sourceImageUrl,
         sellerUrl: form.sellerUrl.trim() || null,
         priceRM: form.price.trim() ? price : null,
+        remark: remarkNeeded ? form.remark.trim() : null,
       };
       setBusy(initial ? "Saving changes…" : "Adding to the catalogue…");
       onSaved(initial ? await catalogueApi.update(initial.id, details) : await catalogueApi.add(details));
@@ -597,6 +609,22 @@ function PresetDialog({
               ))}
             </select>
           </label>
+          {/* "Other" says nothing about the item, so the administrator must describe it. */}
+          {needsRemark(form.category) && (
+            <label className={styles.wide}>
+              <span>
+                Remark <b className={styles.required}>Required</b>
+              </span>
+              <input
+                value={form.remark}
+                onChange={set("remark")}
+                required
+                maxLength={300}
+                placeholder="What is it? e.g. Bean bag, room divider, wall mirror"
+                autoFocus={!initial}
+              />
+            </label>
+          )}
           <label>
             <span>Price (RM, optional)</span>
             <input

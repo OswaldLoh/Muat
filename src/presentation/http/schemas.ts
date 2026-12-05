@@ -70,6 +70,7 @@ export const presetSchema = z.object({
   sourceImageUrl: fileUrl.nullable(),
   sellerUrl: z.url().nullable(),
   priceRM: z.number().nonnegative().nullable(),
+  remark: z.string().trim().max(300).nullable().optional().transform(v => v ?? null),
 })
 
 export const categorySchema = z.object({ name: z.string().trim().min(1).max(60) })

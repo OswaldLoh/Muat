@@ -39,8 +39,8 @@ export class UpdatePreset {
   async execute(input: NewPresetInput & { id: string }): Promise<Preset> {
     // Same rules as adding; the stored creation date is kept by the catalogue.
     const known = await existingCategory(this.categories, input.category)
-    const { id, name, category, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM } = newPreset({ ...input, category: known, now: new Date() })
-    return this.catalogue.update({ id, name, category, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM })
+    const { id, name, category, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM, remark } = newPreset({ ...input, category: known, now: new Date() })
+    return this.catalogue.update({ id, name, category, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM, remark })
   }
 }
 

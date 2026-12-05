@@ -404,3 +404,20 @@
   color: var(--teal);
   text-decoration: underline;
 }
+
+.remark {
+  display: block;
+  max-width: 220px;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--type-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.required {
+  margin-left: 4px;
+  color: var(--fail, #a01f16);
+  font-weight: 600;
+}

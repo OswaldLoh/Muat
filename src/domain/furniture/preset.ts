@@ -17,8 +17,13 @@ export type Preset = Readonly<{
   sourceImageUrl: string | null
   sellerUrl: string | null
   priceRM: number | null
+  /** Required when the category is "Other" (what the item is); null for every other category. */
+  remark: string | null
   createdAt: Date
 }>
+
+/** "Other" (any case) asks the administrator for a remark. */
+export const needsRemark = (category: string) => category.trim().toLowerCase() === 'other'
 
 export type NewPresetInput = Omit<Preset, 'id' | 'createdAt'>
 
@@ -29,6 +34,9 @@ export function newPreset(input: NewPresetInput & { id: string; now: Date }): Pr
   const { w, d, h } = input.dims
   if (![w, d, h].every(v => Number.isFinite(v) && v > 0 && v <= 2000)) throw new ValidationError('Width, depth and height must be between 0 and 2000 cm')
   if (input.priceRM !== null && !(input.priceRM >= 0)) throw new ValidationError('Price cannot be negative')
+  const remark = needsRemark(input.category) ? (input.remark ?? '').trim() : ''
+  if (needsRemark(input.category) && remark.length === 0) throw new ValidationError('Add a remark: say what this "Other" item is')
+  if (remark.length > 300) throw new ValidationError('Remark must be at most 300 characters')
   return {
     id: input.id,
     name,
@@ -38,6 +46,7 @@ export function newPreset(input: NewPresetInput & { id: string; now: Date }): Pr
     sourceImageUrl: input.sourceImageUrl,
     sellerUrl: input.sellerUrl,
     priceRM: input.priceRM,
+    remark: remark || null,
     createdAt: input.now,
   }
 }

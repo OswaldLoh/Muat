@@ -11,6 +11,8 @@ export type PresetDto = {
   sourceImageUrl: string | null
   sellerUrl: string | null
   priceRM: number | null
+  /** Required for the "Other" category. */
+  remark: string | null
   createdAt: string
 }
 
