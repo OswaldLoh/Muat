@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useSearchParams } from "next/navigation";
-import { FurnitureWorkspace, PresetWorkspace } from "./furniture-workspace";
+import { FurnitureWorkspace, NewFurnitureWorkspace, PresetWorkspace } from "./furniture-workspace";
 import { EditorWorkspace, SharedRoomViewer } from "./workspace";
 
 export function PlannerRoute() {
@@ -17,6 +17,7 @@ export function SharedRoute() {
 
 export function FurnitureRoute() {
   const { id, furnitureId } = useParams<{ id: string; furnitureId: string }>();
+  if (furnitureId === "new") return <NewFurnitureWorkspace key={id} projectId={id} />;
   return <FurnitureWorkspace key={`${id}/${furnitureId}`} projectId={id} furnitureId={furnitureId} />;
 }
 
