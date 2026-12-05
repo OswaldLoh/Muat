@@ -7,20 +7,49 @@ models with Hi3D, and check that everything fits before you buy.
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in Supabase, Hi3D and LLM keys
+cp .env.example .env.local   # optional: Supabase, Hi3D and LLM keys
 npm run dev
 ```
 
-Create the database tables and storage buckets by running `supabase/migrations/0001_init.sql`
-in the Supabase SQL editor.
+Without Supabase keys the app stores projects, files and your furniture library under `.data/`
+(development only). To use Supabase, run the files in `supabase/migrations/` in order in the
+Supabase SQL editor (or `supabase db push`).
 
 | Script | What it does |
 |---|---|
 | `npm run dev` | Dev server on http://localhost:3000 |
 | `npm test` | Domain and use-case tests (Vitest) |
 | `npm run lint` | ESLint, including the layer-boundary rules |
-| `npm run typecheck` | TypeScript |
+| `npm run typecheck` | Generates Next route types, then TypeScript |
 | `npm run build` | Production build |
+| `npm run electron:start` | Build, then open the desktop app |
+| `npm run electron:dev` | Desktop window on a running `npm run dev` (set `MUAT_DEV_URL=http://localhost:3000`) |
+| `npm run electron:build` | Windows or macOS installer in `release/` |
+
+## Desktop app (Electron)
+
+The desktop shell (`electron/`) starts the bundled Next.js server on a random loopback port and shows
+it in a locked-down window (no Node access, permissions denied, CSP headers). Projects and files live in
+your per-user app-data folder (`MUAT_DATA_DIR`), not in the installer.
+
+**Settings page:** enter your Hi3D access and secret keys (and an optional Anthropic key) there. They are
+encrypted with the operating system (Windows DPAPI via Electron `safeStorage`), stored in
+`%APPDATA%\muat\secrets.bin`, and never travel through Muat's own API. The same page sets
+**3D model quality** (Cheapest ≈ 15, Balanced ≈ 20, Best ≈ 25 Hi3D credits per model). Saving restarts the
+bundled server so the change applies. See `docs/desktop-privacy-design.md` for the privacy plan.
+
+## Furniture: ground and wall items
+
+Every item is placed **on the ground** (sofa, chair, table) or **on the wall** (clock, picture or graffiti,
+mirror, shelf or bookshelf, TV, wall lamp). A wall item snaps flush to the nearest wall, faces into the room
+and hangs at the usual height for its kind (editable with Z). It cannot be rotated; drag it to another
+wall instead. The fit check flags a wall item hung over a door or window.
+
+**My furniture** saves every item you generate, upload or type in automatically, so you can reuse it in any
+room. Delete entries from the add-furniture dialog.
+
+Hi3D models are reduced after download to at most 30,000 triangles and 1024 px textures, which keeps rooms
+with many items smooth.
 
 ## Architecture (clean architecture)
 
@@ -31,12 +60,13 @@ src/
 ├─ domain/          Pure TypeScript rules. Imports nothing from other layers.
 │  ├─ shared/       Vec2, Dimensions (cm), domain errors
 │  ├─ geometry/     Polygon maths, walk-mode collision
-│  ├─ plan/         Wall, Opening, Furniture, Plan + pure plan operations
-│  ├─ fit-check/    Overlap, wall, door-swing, doorway and walkway rules
+│  ├─ plan/         Wall, Opening, Furniture, Plan, wall mounting + pure plan operations
+│  ├─ library/      Saved furniture ("My furniture")
+│  ├─ fit-check/    Overlap, wall, door-swing, doorway, walkway and wall-mount rules
 │  ├─ generation/   Hi3D generation job lifecycle
 │  └─ project/      Project entity
 ├─ application/     Use cases + ports (interfaces for everything external)
-├─ infrastructure/  Adapters: Supabase, Hi3D, vision LLM, glTF-Transform; container.ts wires them
+├─ infrastructure/  Adapters: Supabase, local JSON files, Hi3D, vision LLM, glTF-Transform; container.ts wires them
 ├─ presentation/    UI and HTTP helpers (request schemas, error → status mapping)
 └─ app/             Next.js routing only; API route handlers call use cases from the container
 ```
@@ -62,10 +92,12 @@ Conventions:
 | POST | `/api/listings/extract` | Read name, price, W × D × H from an image `{ imageUrl }` |
 | POST | `/api/generations` | Start Hi3D generation `{ projectId, imageUrls }` |
 | GET | `/api/generations/:id` | Poll a job until `ready` (with `modelUrl`, `nativeSize`) or `failed` |
+| GET | `/api/library` | List saved furniture |
+| PUT | `/api/library/:id` | Save or update an item (`placement` is `floor` or `wall`) |
+| DELETE | `/api/library/:id` | Remove an item from My furniture |
 
-## Not wired yet
+## Status
 
-- `src/infrastructure/hi3d/hi3d-asset-generator.ts`: waiting on Hi3D API access and docs.
-- `src/infrastructure/llm/vision-listing-extractor.ts`: choose the LLM provider.
-
-Both throw a clear error until implemented; nothing else needs to change when they are.
+- Hi3D generation works end to end (keys in the desktop Settings page or `.env.local`; without keys, upload a GLB).
+- Photo size reading needs `LLM_API_KEY`; without it, type the size in.
+- Planned: per-user accounts, expiring share links and an on-device database (see `IMPLEMENTATION_PLAN.md`).

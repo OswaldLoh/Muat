@@ -1,3 +1,11 @@
+## Project notes
+
+- Architecture, scripts and API: see `README.md`. Layers point inwards only (`domain` → `application` → `infrastructure` / `presentation` → `app`); `npm run lint` enforces it.
+- Units are centimetres in the domain. Plan operations are pure and return a new `Plan`.
+- Furniture has `placement: 'floor' | 'wall'`. Wall items are positioned only through `src/domain/plan/wall-mount.ts` and `moveFurniture`; never set their x/y/rotation by hand.
+- Desktop app: `electron/main.cjs` (secrets via `safeStorage`, never in env files or the installer). Keep `.data/`, `dist-server/` and `release*/` out of commits and bundles.
+- Before finishing, run `npm run typecheck`, `npm run lint` and `npm test`.
+
 <!-- reticle:begin (managed by `reticle init` — edit outside these markers) -->
 ## Verifying with Reticle
 
