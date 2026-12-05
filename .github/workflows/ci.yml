@@ -62,6 +62,8 @@ jobs:
           version: latest
 
       # Applies only migrations not yet recorded in supabase_migrations.schema_migrations; a no-op otherwise.
+      # --include-all also applies a migration numbered below one already applied (two people adding
+      # migrations at once), instead of refusing the whole push.
       - name: supabase db push
         if: env.SUPABASE_DB_URL != ''
-        run: supabase db push --remote="$SUPABASE_DB_URL" --yes
+        run: supabase db push --remote="$SUPABASE_DB_URL" --yes --include-all
