@@ -20,7 +20,7 @@ import { DescribeStep } from "./panels/add-furniture-flow";
 import { FurnitureInspector } from "./panels/inspector";
 import { viewEvents } from "./scene/view-events";
 import { editorStore, useEditor, useHistory, usePlan, type ViewMode } from "./store";
-import { NoticeToast, ResetViewButton, ResizeDotsIcon, WorkspaceMessage } from "./workspace";
+import { NoticeToast, PointerToolButton, ResetViewButton, ResizeDotsIcon, WorkspaceMessage } from "./workspace";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -298,10 +298,6 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
   const item = plan.furniture[0];
   const [saving, setSaving] = useState(false);
 
-  // Resize is the headline edit in this workspace, so turn it on by default.
-  useEffect(() => {
-    if (editorStore.getState().tool !== "resize") editorStore.getState().setTool("resize");
-  }, []);
 
   // Hi3D models still generating keep arriving while the item is open.
   useGenerationPoller();
@@ -398,13 +394,14 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
       <div className="workspace-layout editor-layout furniture-editor__layout">
         <section className="workspace-canvas editor-stage" aria-label="Furniture view">
           <div className="canvas-toolbar editor-toolbar" role="toolbar" aria-label="Editor tools">
+            <PointerToolButton />
             <button
               type="button"
               className={tool === "resize" ? "active" : ""}
               aria-pressed={tool === "resize"}
               aria-label="Stretch the item along X / Y / Z"
               title="Stretch — X / Y / Z dots"
-              onClick={() => editorStore.getState().setTool(tool === "resize" ? "select" : "resize")}
+              onClick={() => editorStore.getState().setTool(tool === "resize" ? "pointer" : "resize")}
             >
               <ResizeDotsIcon />
             </button>
@@ -432,7 +429,7 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
               <span>
                 <b>{formatDimensions(item.dims)}</b> W × D × H
               </span>
-              <span className="canvas-hint">Drag to orbit · scroll to zoom · drag the X / Y / Z dots to stretch, or change the size on the right, then Save</span>
+              <span className="canvas-hint">Drag to orbit · scroll to zoom · pick Stretch in the toolbar to drag the X / Y / Z dots, or change the size on the right, then Save</span>
             </div>
           )}
         </section>
@@ -504,9 +501,6 @@ function NewFurnitureShell({ status }: { status: ServiceStatusDto | null }) {
   // Hi3D jobs started here are polled so the model lands on the item while the page is open.
   useGenerationPoller();
 
-  useEffect(() => {
-    if (editorStore.getState().tool !== "resize") editorStore.getState().setTool("resize");
-  }, []);
 
   // The item is always the selection: re-select it if a click on empty floor cleared it.
   useEffect(
@@ -604,13 +598,14 @@ function NewFurnitureShell({ status }: { status: ServiceStatusDto | null }) {
       <div className="workspace-layout editor-layout furniture-editor__layout">
         <section className="workspace-canvas editor-stage" aria-label="Furniture view">
           <div className="canvas-toolbar editor-toolbar" role="toolbar" aria-label="Editor tools">
+            <PointerToolButton />
             <button
               type="button"
               className={tool === "resize" ? "active" : ""}
               aria-pressed={tool === "resize"}
               aria-label="Stretch the item along X / Y / Z"
               title="Stretch — X / Y / Z dots"
-              onClick={() => editorStore.getState().setTool(tool === "resize" ? "select" : "resize")}
+              onClick={() => editorStore.getState().setTool(tool === "resize" ? "pointer" : "resize")}
             >
               <ResizeDotsIcon />
             </button>
@@ -638,7 +633,7 @@ function NewFurnitureShell({ status }: { status: ServiceStatusDto | null }) {
               <span>
                 <b>{formatDimensions(item.dims)}</b> W × D × H
               </span>
-              <span className="canvas-hint">Drag to orbit · scroll to zoom · drag the X / Y / Z dots to stretch · fill in the details on the right, then Save</span>
+              <span className="canvas-hint">Drag to orbit · scroll to zoom · pick Stretch in the toolbar to drag the X / Y / Z dots · fill in the details on the right, then Save</span>
             </div>
           )}
         </section>

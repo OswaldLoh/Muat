@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, type ServiceStatusDto } from "./api";
 import { rotateRoom } from "@/domain/plan/rooms";
-import { editorStore, redo, undo } from "./store";
+import { editorStore, redo, selectsByClick, undo } from "./store";
 
 const AUTOSAVE_MS = 800;
 const POLL_MS = 3000;
@@ -159,17 +159,22 @@ export function useEditorShortcuts() {
         const dy = key === "arrowup" ? -step : key === "arrowdown" ? step : 0;
         store.moveItem(item.id, { x: item.position.x + dx, y: item.position.y + dy });
       } else if (key === "escape") {
-        if (store.tool !== "select") store.setTool("select");
+        // Leaving a drawing tool goes back to Select; with a select tool on, Esc clears the selection.
+        if (!selectsByClick(store.tool)) store.setTool("pointer");
         else store.select(null);
+      } else if (key === "v") {
+        // Plain Select, in every view: click to edit in Properties, nothing moves.
+        e.preventDefault();
+        store.setTool("pointer");
       } else if (key === "m") {
         e.preventDefault();
-        store.setTool(store.tool === "move" ? "select" : "move");
+        store.setTool(store.tool === "move" ? "pointer" : "move");
       } else if (key === "s") {
         e.preventDefault();
-        store.setTool(store.tool === "resize" ? "select" : "resize");
+        store.setTool(store.tool === "resize" ? "pointer" : "resize");
       } else if (store.viewMode === "2d" || store.viewMode === "split") {
         // W A S D pan the 2D view (cameras.tsx), so walls are L (line) and doors E (entrance).
-        const tools = { l: "wall", e: "door", n: "window", o: "opening", v: "select" } as const;
+        const tools = { l: "wall", e: "door", n: "window", o: "opening", g: "select" } as const;
         const tool = tools[key as keyof typeof tools];
         if (tool) {
           e.preventDefault();

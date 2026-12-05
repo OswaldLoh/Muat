@@ -7,6 +7,7 @@ export type IconName =
   | "chevron"
   | "cursor"
   | "door"
+  | "hand"
   | "layers"
   | "measure"
   | "menu"
@@ -35,6 +36,13 @@ const paths: Record<IconName, ReactNode> = {
   chevron: <path d="m7 10 5 5 5-5" />,
   // Editor toolbar set: same 24px grid and stroke as the rest, so the toolbar reads as one family.
   cursor: <path d="M6 3.5 18.5 12l-5.6 1.3 3.2 6.2-2.4 1.2-3.2-6.2L6 18.5V3.5Z" />,
+  hand: (
+    <>
+      <path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11" />
+      <path d="M11 10V4.5a1.5 1.5 0 0 1 3 0V11" />
+      <path d="M14 10.5V6a1.5 1.5 0 0 1 3 0v7.5c0 4-2.5 7-6 7-2.6 0-4-1.2-5.3-3.2L3.6 14a1.5 1.5 0 0 1 2.5-1.6L8 15" />
+    </>
+  ),
   wall: (
     <>
       <path d="M3 9h18v6H3z" />

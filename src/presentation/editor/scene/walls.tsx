@@ -10,7 +10,7 @@ import { type Vec2, add, distance, dot, perpLeft, scale, sub } from "@/domain/sh
 import { planBounds } from "@/domain/plan/snapping";
 import { GlbModel, ModelBoundary } from "./furniture";
 import { wallRoomCentres } from "./rooms";
-import { editorStore, useEditor } from "../store";
+import { editorStore, selectsByClick, useEditor } from "../store";
 import { useViewEvents } from "./view-events";
 import { COLORS, m, toWorld } from "./units";
 
@@ -94,7 +94,7 @@ export function Walls({
             selected={selected}
             cutawayFrom={cutaway ? (roomCentres.get(wall.id) ?? planCentre) : null}
             onSelect={
-              interactive && tool === "select"
+              interactive && selectsByClick(tool)
                 ? (e) => {
                     if (!isClick(e)) return;
                     e.stopPropagation();
@@ -103,7 +103,7 @@ export function Walls({
                 : undefined
             }
             onSelectRoom={
-              interactive && tool === "select"
+              interactive && selectsByClick(tool)
                 ? (e) => {
                     // Double-click selects the whole room the wall belongs to (the first click already selected the wall).
                     const room = (plan.rooms ?? []).find((r) => r.wallIds.includes(wall.id));
@@ -129,7 +129,7 @@ export function Walls({
             walk={walk}
             selected={selected}
             onSelect={
-              interactive && tool === "select"
+              interactive && selectsByClick(tool)
                 ? (e) => {
                     if (!isClick(e)) return;
                     e.stopPropagation();

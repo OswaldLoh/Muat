@@ -89,7 +89,7 @@ function FurnitureItem({
   // "Doesn't fit" always shows; a tight fit is outlined only on the selected item, so the scene isn't boxed in yellow.
   const shown: Severity = severity === "doesnt-fit" || selected ? severity : null;
   const edgeColor = shown === "doesnt-fit" ? COLORS.fail : shown === "tight" ? COLORS.tight : selected ? COLORS.teal : "#5b6b66";
-  const canEdit = interactive && (tool === "select" || tool === "move" || tool === "resize");
+  const canEdit = interactive && (tool === "pointer" || tool === "select" || tool === "move" || tool === "resize");
 
   // Clicking selects. In 2D the item is dragged across the floor; in 3D it moves only by the arrows of MoveGizmo.
   const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
@@ -97,7 +97,8 @@ function FurnitureItem({
     e.stopPropagation();
     const store = editorStore.getState();
     store.select({ kind: "furniture", id: item.id });
-    if (!flat || readOnly || item.locked || e.button !== 0) return;
+    // The plain Select tool (pointer) only selects: no drag.
+    if (!flat || readOnly || item.locked || e.button !== 0 || tool === "pointer") return;
     if (!e.ray.intersectPlane(floorPlane, hit)) return;
     const p = fromWorld(hit.x, hit.z);
     grab.current = { dx: item.position.x - p.x, dy: item.position.y - p.y, pointerId: e.pointerId };
