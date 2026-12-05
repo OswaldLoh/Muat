@@ -12,7 +12,7 @@ import { formatDimensions } from "@/domain/shared/dimensions";
 import { editorStore, useEditor } from "../store";
 import { MoveGizmo } from "./move-gizmo";
 import { ResizeGizmo } from "./resize-gizmo";
-import { isClick } from "./walls";
+import { claimPress, isClick } from "./walls";
 import { COLORS, fromWorld, m, toWorld, yawOf } from "./units";
 
 const floorPlane = new Plane(new Vector3(0, 1, 0), 0);
@@ -97,6 +97,7 @@ function FurnitureItem({
     e.stopPropagation();
     const store = editorStore.getState();
     store.select({ kind: "furniture", id: item.id });
+    claimPress();
     // The plain Select tool (pointer) only selects: no drag.
     if (!flat || readOnly || item.locked || e.button !== 0 || tool === "pointer") return;
     if (!e.ray.intersectPlane(floorPlane, hit)) return;
