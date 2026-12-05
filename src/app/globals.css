@@ -4137,8 +4137,7 @@
 
 /* Left panel layers */
 .editor-layers { padding: 12px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; border-bottom: 1px solid #eceeed; }
-.editor-layers .layer-title { padding: 4px 4px 6px; display: flex; justify-content: space-between; font-size: var(--type-micro); letter-spacing: .8px; text-transform: uppercase; }
-.editor-layers .layer-title small, .editor-layers > button small { color: var(--muted); }
+.editor-layers > button small { color: var(--muted); }
 .editor-layers > button:not(.workspace-item) {
   min-height: 36px;
   padding: 0 8px;
@@ -4187,8 +4186,9 @@
 .editor-left { display: flex; flex-direction: column; overflow: hidden; }
 .editor-left .workspace-left__head { flex: none; }
 .editor-left .left-panel-body { flex: 1; min-height: 0; overflow-y: auto; }
-/* Collapsible group headers. */
-.editor-layers > .layer-title {
+/* Collapsible sections (ui/collapsible.tsx): layer groups and Properties sections share this header. Selectors are .workspace .collapsible > .section-toggle so they beat the older .layer-group > button rules. */
+.collapsible__body { display: contents; }
+.workspace .collapsible > .section-toggle {
   width: 100%;
   min-height: 32px;
   margin: 0;
@@ -4200,20 +4200,24 @@
   border-radius: var(--app-radius-sm);
   background: transparent;
   color: var(--ink);
+  font-size: var(--type-micro);
   font-weight: 700;
+  letter-spacing: .8px;
+  text-align: left;
+  text-transform: uppercase;
   cursor: pointer;
   transition: background 120ms ease;
 }
-.editor-layers > .layer-title:hover { background: var(--surface); }
-.editor-layers > .layer-title:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
-.editor-layers > .layer-title small { margin-left: auto; color: var(--muted); font-weight: 600; }
-.editor-layers > .layer-title .layer-chevron { display: inline-flex; color: #8a948f; transition: transform 160ms ease; }
-.editor-layers > .layer-title > span:first-child { flex: 1; }
-.editor-layers > .layer-title small + .layer-chevron { margin-left: 0; }
-.editor-layers--collapsed > .layer-title .layer-chevron { transform: rotate(-90deg); }
-.editor-layers--collapsed { padding-bottom: 12px; }
-/* Keep the small uppercase heading the group titles had before they became buttons. */
-.workspace .editor-layers > .layer-title { font-size: var(--type-micro); letter-spacing: .8px; text-transform: uppercase; }
+.workspace .collapsible > .section-toggle:hover { background: var(--surface); }
+.workspace .collapsible > .section-toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.section-toggle__title { flex: 1; min-width: 0; }
+.section-toggle small { color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.section-toggle__chevron { display: inline-flex; flex: none; color: #8a948f; transition: transform 160ms ease; }
+.collapsible--closed > .section-toggle .section-toggle__chevron { transform: rotate(-90deg); }
+/* In Properties the header sits flush with the fields: pull it out by its own padding. */
+.property-section.collapsible > .section-toggle { width: calc(100% + 16px); margin: -6px -8px 0; }
+.property-section.collapsible:not(.collapsible--closed) > .section-toggle { margin-bottom: 8px; }
+.property-section.collapsible--closed { padding-bottom: 11px; }
 
 /* A checkbox row inside the add-room form: a normal-size box beside a sentence-case label,
    not the full-width 44px input and uppercase field caption the form gives other fields. */
@@ -4348,24 +4352,6 @@
 .walk-overlay { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .walk-overlay > * { pointer-events: auto; }
 .walk-look-zone { position: absolute; inset: 0; touch-action: none; }
-.walk-start {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(420px, calc(100% - 32px));
-  padding: 24px;
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  transform: translate(-50%, -50%);
-  border-radius: var(--app-radius-lg);
-  background: rgb(255 255 255 / 94%);
-  box-shadow: var(--app-shadow-md);
-  text-align: center;
-}
-.walk-start[hidden] { display: none; }
-.walk-start b { font: 500 var(--type-section) var(--display); }
-.walk-start p { margin: 0 0 6px; color: var(--muted); line-height: 1.5; }
 .walk-hint { position: absolute; left: 50%; top: 14px; padding: 6px 12px; transform: translateX(-50%); border-radius: 999px; background: rgb(32 31 32 / 72%); color: var(--white); font-size: var(--type-micro); pointer-events: none; }
 .walk-joystick { position: absolute; left: 20px; bottom: 20px; width: 150px; height: 150px; }
 .walk-minimap { position: absolute; right: 14px; bottom: 14px; width: 200px; padding: 8px; border-radius: var(--app-radius-md); background: rgb(255 255 255 / 92%); box-shadow: var(--app-shadow-md); pointer-events: none; }

@@ -283,6 +283,7 @@ The header CTA (`.header__cta`) is the 44px compact version.
 | **Eyebrow** | `<span className="eyebrow">Selected item</span>` above a heading. |
 | **Segmented control** | `.workspace-modes` / `.builder-view`: pill track `#EDF1F0`, active segment white with `--app-shadow-sm`. |
 | **Tabs** | `.right-tabs` with `role="tablist"`, `role="tab"` and `aria-selected`. |
+| **Collapsible section** | `<CollapsibleSection title="Dimensions" count={3} className="property-section">` from `ui/collapsible.tsx`. Every titled group in a side panel uses it: the editor's layer groups (Rooms, Walls and openings, Furniture) and each Properties section. The header is a full-width `<button class="section-toggle">` with `aria-expanded`: small uppercase title (`--type-micro`, 700, .8px tracking), optional muted count, and a grey (`#8a948f`) 16px chevron at the far right that points down when open and turns -90° (pointing right) when closed, 160ms. Hovering the row gives it the `--surface` background with `--app-radius-sm`; focus shows a 2px teal outline. Sections start open and the state is not saved. Don't build another expand/collapse pattern. |
 | **Dialog** | Overlay `rgb(20 19 20 / 65%)` + 3px blur, panel `--paper` with `--app-radius-lg`, max 620px wide. Needs `role="dialog"`, `aria-modal="true"`, `aria-label`, a close button with `aria-label="Close"`, and Esc to close. Header = eyebrow + title + close; actions at the bottom, primary on the right. |
 | **Empty state** | Small line diagram, eyebrow, display headline, one sentence, one primary action, optional keyboard hints in `<kbd>` (see `.blank-canvas`). |
 | **Floating canvas toolbar** | `.canvas-toolbar` / `.plan-canvas__tools`: 4px padding, `--app-radius-md`, `--app-shadow-md`. |
@@ -311,7 +312,15 @@ The header CTA (`.header__cta`) is the 44px compact version.
   `--measure` ink (wall lengths, the wall being drawn), `--gap` pale teal (distance to walls).
 - Placeholders are true-size boxes with dashed edges; edge colour = fit status (fail red, tight amber,
   selected teal). Never show a model at anything other than its confirmed W × D × H.
-- Tool keys: V select, W wall, D door, N window, O opening (2D/Split only); R rotates 15°; arrows nudge.
+- Tool keys: V select, L wall, E door, N window, O opening (2D/Split only); R rotates 15°; arrows nudge.
+- W A S D (held) pan the 2D view at a constant on-screen speed; that is why walls and doors are not on W and D.
+- Drawing and placing tools stay on after each use (several walls, doors or windows in a row). Esc or a
+  right-click on the canvas goes back to select.
+- Selecting: click selects a wall, item or opening; double-clicking a wall selects its whole room, and the
+  room's Properties show its inside W × D × H (the top-left inside corner stays put on resize).
+- Moving furniture: drag the item in 2D; in 3D use the move gizmo on the selected item (red X, green Y,
+  blue Z = height, matching the Position fields). Dragging the item body in 3D does nothing.
+- Walk mode has no start dialog: clicking the view captures the mouse; a `.walk-hint` pill shows the keys.
 - Transient feedback uses the `.editor-toast` (bottom centre, auto-dismiss; errors use `role="alert"`).
 - Two-option toggles inside panels use `.segmented` with `aria-pressed`.
 - Missing backend keys are shown honestly in the left panel's `.service-note` ("Demo setup"), never hidden.

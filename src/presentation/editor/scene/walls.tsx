@@ -74,6 +74,17 @@ export function Walls({ plan, flat, interactive, cutaway = false }: { plan: Plan
                   }
                 : undefined
             }
+            onSelectRoom={
+              interactive && tool === "select"
+                ? (e) => {
+                    // Double-click selects the whole room the wall belongs to (the first click already selected the wall).
+                    const room = (plan.rooms ?? []).find((r) => r.wallIds.includes(wall.id));
+                    if (!room) return;
+                    e.stopPropagation();
+                    editorStore.getState().select({ kind: "room", id: room.id });
+                  }
+                : undefined
+            }
           />
         );
       })}
@@ -112,6 +123,7 @@ function WallMesh({
   selected,
   cutawayFrom,
   onSelect,
+  onSelectRoom,
 }: {
   plan: Plan;
   wall: Wall;
@@ -121,6 +133,7 @@ function WallMesh({
   /** Room centre; when set, the wall fades out while the camera looks at it from outside. */
   cutawayFrom: Vec2 | null;
   onSelect?: (e: ThreeEvent<MouseEvent>) => void;
+  onSelectRoom?: (e: ThreeEvent<MouseEvent>) => void;
 }) {
   const pieces = useMemo(() => wallPieces(plan, wall, openings, flat), [plan, wall, openings, flat]);
   const u = wallDirection(wall);
@@ -148,7 +161,7 @@ function WallMesh({
   });
 
   return (
-    <group ref={group} onClick={onSelect}>
+    <group ref={group} onClick={onSelect} onDoubleClick={onSelectRoom}>
       {pieces.map((p, i) => {
         const centre = add(wall.a, scale(u, (p.from + p.to) / 2));
         const [x, , z] = toWorld(centre);

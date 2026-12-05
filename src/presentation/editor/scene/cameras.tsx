@@ -70,6 +70,40 @@ export function TopDownCamera({ plan }: { plan: Plan }) {
     return () => el.removeEventListener("wheel", onWheel);
   }, [gl, invalidate]);
 
+  // W A S D (held) move the 2D view; speed is constant on screen, whatever the zoom.
+  const held = useRef(new Set<string>());
+  useEffect(() => {
+    const keys = new Set(["w", "a", "s", "d"]);
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && Boolean(t.closest("input, textarea, select, [contenteditable], [role=dialog]"));
+    const down = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (!keys.has(key) || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      e.preventDefault();
+      held.current.add(key);
+      invalidate();
+    };
+    const up = (e: KeyboardEvent) => held.current.delete(e.key.toLowerCase());
+    const clear = () => held.current.clear();
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+    };
+  }, [invalidate]);
+  useFrame((_, delta) => {
+    const cam = ref.current;
+    const keys = held.current;
+    if (!cam || keys.size === 0) return;
+    const step = (600 * Math.min(delta, 0.05)) / cam.zoom; // 600 screen px per second
+    cam.position.x += ((keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0)) * step;
+    cam.position.z += ((keys.has("s") ? 1 : 0) - (keys.has("w") ? 1 : 0)) * step;
+    cam.updateMatrixWorld();
+    invalidate(); // on-demand rendering: keep drawing while a key is held
+  });
+
   return <OrthographicCamera ref={ref} makeDefault rotation={[-Math.PI / 2, 0, 0]} near={0.1} far={200} position={[2, 60, 2]} zoom={80} />;
 }
 

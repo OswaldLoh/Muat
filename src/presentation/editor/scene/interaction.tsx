@@ -178,8 +178,16 @@ export function InteractionLayer({ plan, flat, interactive }: { plan: Plan; flat
       store.notify("info", "Click on a wall to place it");
       return;
     }
+    // The tool stays on so several doors or windows can be placed; Esc or right-click ends it.
     store.placeOpening(tool, wall.id, openingOffset(wall, p, OPENING_WIDTH[tool]));
-    store.setTool("select");
+  };
+
+  // Right-click leaves any drawing or placing tool and goes back to select.
+  const onContextMenu = (e: ThreeEvent<MouseEvent>) => {
+    if (tool === "select") return;
+    e.stopPropagation();
+    e.nativeEvent.preventDefault();
+    editorStore.getState().setTool("select");
   };
 
   const onDoubleClick = () => {
@@ -223,6 +231,7 @@ export function InteractionLayer({ plan, flat, interactive }: { plan: Plan; flat
         onPointerDown={onPointerDown}
         onClick={onClick}
         onDoubleClick={onDoubleClick}
+        onContextMenu={onContextMenu}
         onPointerLeave={() => setCursor(null)}
       >
         <planeGeometry args={[400, 400]} />

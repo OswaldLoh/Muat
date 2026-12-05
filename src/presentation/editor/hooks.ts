@@ -155,7 +155,8 @@ export function useEditorShortcuts() {
         if (store.tool !== "select") store.setTool("select");
         else store.select(null);
       } else if (store.viewMode === "2d" || store.viewMode === "split") {
-        const tools = { w: "wall", d: "door", n: "window", o: "opening", v: "select" } as const;
+        // W A S D pan the 2D view (cameras.tsx), so walls are L (line) and doors E (entrance).
+        const tools = { l: "wall", e: "door", n: "window", o: "opening", v: "select" } as const;
         const tool = tools[key as keyof typeof tools];
         if (tool) {
           e.preventDefault();

@@ -7,6 +7,7 @@ import type { Plan } from "@/domain/plan/plan";
 import { roomInterior } from "@/domain/plan/rooms";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
+import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
 import { AppLogo, Status } from "../ui/primitives";
 import { api, ApiError, type ServiceStatusDto } from "./api";
@@ -289,9 +290,10 @@ function Stage({ mode }: { mode: Mode }) {
             </div>
           </>
         ) : (
-          <div className="editor-view">
+          // In walk mode a click anywhere on the view captures the mouse and starts walking.
+          <div className="editor-view" id={viewMode === "walk" ? LOCK_ID : undefined}>
             <PlanCanvas mode={viewMode} interactive lockSelector={`#${LOCK_ID}`} />
-            {viewMode === "walk" && <WalkOverlay lockId={LOCK_ID} />}
+            {viewMode === "walk" && <WalkOverlay />}
           </div>
         )}
       </div>
@@ -325,8 +327,8 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
   const drawing = viewMode === "2d" || viewMode === "split";
   const tools: { id: Tool; label: string; key: string; icon: React.ReactNode }[] = [
     { id: "select", label: "Select and move", key: "V", icon: <Icon name="move" size={16} /> },
-    { id: "wall", label: "Draw walls", key: "W", icon: <span aria-hidden="true">▬</span> },
-    { id: "door", label: "Add door", key: "D", icon: <Icon name="door" size={16} /> },
+    { id: "wall", label: "Draw walls", key: "L", icon: <span aria-hidden="true">▬</span> },
+    { id: "door", label: "Add door", key: "E", icon: <Icon name="door" size={16} /> },
     { id: "window", label: "Add window", key: "N", icon: <span aria-hidden="true">▭</span> },
     { id: "opening", label: "Add opening", key: "O", icon: <span aria-hidden="true">┊</span> },
   ];
@@ -523,18 +525,10 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
 
 /** A collapsible section of the layers list: click the header to hide or show its rows. */
 function LayerGroup({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
-  const [open, setOpen] = useState(true);
   return (
-    <section className={`layer-group editor-layers ${open ? "" : "editor-layers--collapsed"}`}>
-      <button type="button" className="layer-title" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span>{title}</span>
-        {count !== undefined && <small>{count}</small>}
-        <span className="layer-chevron">
-          <Icon name="chevron" size={16} />
-        </span>
-      </button>
-      {open && children}
-    </section>
+    <CollapsibleSection title={title} count={count} className="layer-group editor-layers">
+      {children}
+    </CollapsibleSection>
   );
 }
 

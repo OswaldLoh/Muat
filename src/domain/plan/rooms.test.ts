@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { item } from '@/test/fixtures'
 import { checkFit } from '../fit-check/fit-check'
 import { addFurniture, assertValidPlan, emptyPlan, removeWall } from './plan-operations'
-import { addRoomToHouse, moveRoom, removeRoom, renameRoom, roomInterior, roomOuterBounds, snapRoomDelta } from './rooms'
+import { addRoomToHouse, moveRoom, removeRoom, renameRoom, resizeRoom, roomInterior, roomOuterBounds, roomSize, snapRoomDelta } from './rooms'
 
 let n = 0
 const ids = () => `id-${++n}`
@@ -55,5 +55,32 @@ describe('house rooms', () => {
     const room = plan.rooms!.find(r => r.id === bedroom)!
     const left = room.wallIds.reduce((p, id) => removeWall(p, id), plan)
     expect(left.rooms!.some(r => r.id === bedroom)).toBe(false)
+  })
+})
+
+describe('resizeRoom', () => {
+  const single = () => addRoomToHouse(emptyPlan(), { name: 'Living room', width: 420, depth: 340, height: 270, withDoor: true }, ids)
+
+  it('keeps the top-left inside corner and moves the right and bottom walls', () => {
+    const { plan, roomId } = single()
+    const next = resizeRoom(plan, roomId, { width: 500, depth: 300, height: 250 })
+    const room = next.rooms!.find(r => r.id === roomId)!
+    expect(roomInterior(next, room)).toEqual({ min: { x: 0, y: 0 }, max: { x: 500, y: 300 } })
+    expect(roomSize(next, room)).toEqual({ width: 500, depth: 300, height: 250 })
+    expect(() => assertValidPlan(next)).not.toThrow()
+  })
+
+  it('keeps doors where they were on the floor', () => {
+    const { plan, roomId } = single()
+    const door = plan.openings[0]
+    expect(resizeRoom(plan, roomId, { width: 600 }).openings[0].offset).toBe(door.offset)
+  })
+
+  it('refuses sizes below the minimum and a door that would not fit', () => {
+    const { plan, roomId } = single()
+    expect(() => resizeRoom(plan, roomId, { width: 90 })).toThrow()
+    expect(() => resizeRoom(plan, roomId, { height: 150 })).toThrow()
+    const wide = { ...plan, openings: plan.openings.map(o => ({ ...o, offset: 300 })) }
+    expect(() => resizeRoom(wide, roomId, { width: 320 })).toThrow()
   })
 })

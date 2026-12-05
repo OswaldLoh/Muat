@@ -1,8 +1,9 @@
 import { NotFoundError, ValidationError } from '../shared/errors'
-import { type Vec2, add } from '../shared/vec2'
+import { type Vec2, add, dot, sub } from '../shared/vec2'
 import type { Plan, Room } from './plan'
 import { addRectangularRoom, type RectangularRoomInput } from './room-templates'
 import { removeWall } from './plan-operations'
+import { wallDirection, wallLength } from './plan-geometry'
 import { planBounds } from './snapping'
 
 export type Box = { min: Vec2; max: Vec2 }
@@ -110,4 +111,45 @@ export function snapRoomDelta(plan: Plan, roomId: string, delta: Vec2, threshold
     }
   }
   return { x: dx, y: dy }
+}
+
+/** Clear inside size of a rectangular room, in cm. Height is the tallest of its walls. */
+export function roomSize(plan: Plan, room: Room): { width: number; depth: number; height: number } {
+  const b = roomInterior(plan, room)
+  const height = Math.max(...plan.walls.filter(w => room.wallIds.includes(w.id)).map(w => w.height))
+  return { width: b.max.x - b.min.x, depth: b.max.y - b.min.y, height }
+}
+
+/**
+ * Resizes a room to a new clear inside width, depth and/or ceiling height. The top-left inside
+ * corner stays put: the right and bottom walls move. Doors and windows keep their place on the
+ * floor; if one would no longer fit on its wall, the resize is refused.
+ */
+export function resizeRoom(plan: Plan, roomId: string, size: Partial<{ width: number; depth: number; height: number }>): Plan {
+  const room = findRoom(plan, roomId)
+  const current = roomSize(plan, room)
+  const width = size.width ?? current.width
+  const depth = size.depth ?? current.depth
+  const height = size.height ?? current.height
+  if (!(width >= 100 && depth >= 100)) throw new ValidationError('Rooms must be at least 100 × 100 cm')
+  if (!(height >= 180)) throw new ValidationError('Ceiling height must be at least 180 cm')
+  const walls = plan.walls.filter(w => room.wallIds.includes(w.id))
+  const maxX = Math.max(...walls.flatMap(w => [w.a.x, w.b.x]))
+  const maxY = Math.max(...walls.flatMap(w => [w.a.y, w.b.y]))
+  const dx = width - current.width
+  const dy = depth - current.depth
+  const eps = 0.01
+  const move = (p: Vec2): Vec2 => ({ x: Math.abs(p.x - maxX) < eps ? p.x + dx : p.x, y: Math.abs(p.y - maxY) < eps ? p.y + dy : p.y })
+
+  const moved = new Map(walls.map(w => [w.id, { ...w, a: move(w.a), b: move(w.b), height }]))
+  const openings = plan.openings.map(o => {
+    const before = plan.walls.find(w => w.id === o.wallId)
+    const after = moved.get(o.wallId)
+    if (!before || !after) return o
+    // Keep the opening where it was on the floor: re-measure its offset from the wall's (moved) start.
+    const offset = Math.round((o.offset - dot(sub(after.a, before.a), wallDirection(after))) * 10) / 10
+    if (offset < 0 || offset + o.width > wallLength(after)) throw new ValidationError('A door or window would no longer fit on its wall')
+    return offset === o.offset ? o : { ...o, offset }
+  })
+  return { ...plan, walls: plan.walls.map(w => moved.get(w.id) ?? w), openings }
 }

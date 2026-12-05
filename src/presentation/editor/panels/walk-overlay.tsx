@@ -8,7 +8,7 @@ import { PlanSvg } from "./plan-svg";
 const isTouch = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
 /** Controls and minimap drawn over the walk-mode canvas. */
-export function WalkOverlay({ lockId }: { lockId: string }) {
+export function WalkOverlay() {
   const plan = usePlan();
   const pose = useViewEvents((s) => s.walkPose);
   const [locked, setLocked] = useState(false);
@@ -65,17 +65,12 @@ export function WalkOverlay({ lockId }: { lockId: string }) {
   return (
     <div className="walk-overlay">
       {touch && <div className="walk-look-zone" onPointerDown={onLookDown} onPointerMove={onLookMove} onPointerUp={() => (lastLook.current = null)} />}
-      {/* Stays mounted (hidden while locked): PointerLockControls binds its click listener once. */}
+      {/* No start dialog: clicking the view (the lock element in workspace.tsx) starts walking. */}
       {!touch && (
-        <div className="walk-start" hidden={locked}>
-          <b>Walk through the room at eye height (160 cm)</b>
-          <p>W A S D or arrow keys to move · mouse to look · Shift to walk faster · Esc to stop</p>
-          <button id={lockId} className="app-button app-button--primary" type="button">
-            Start walking
-          </button>
+        <div className="walk-hint">
+          {locked ? "W A S D to move · Shift to walk faster · Esc to release the mouse" : "Click the view to walk · W A S D to move · mouse to look"}
         </div>
       )}
-      {!touch && locked && <div className="walk-hint">Esc to release the mouse</div>}
       {touch && <div className="walk-joystick" ref={joystickZone} aria-label="Movement joystick" />}
       {touch && <div className="walk-hint walk-hint--touch">Drag to look · joystick to move</div>}
       <div className="walk-minimap" aria-label="Minimap">
