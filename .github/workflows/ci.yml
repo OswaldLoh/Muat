@@ -64,4 +64,4 @@ jobs:
       # Applies only migrations not yet recorded in supabase_migrations.schema_migrations; a no-op otherwise.
       - name: supabase db push
         if: env.SUPABASE_DB_URL != ''
-        run: supabase db push --db-url "$SUPABASE_DB_URL" --yes
+        run: supabase db push --remote="$SUPABASE_DB_URL" --yes
