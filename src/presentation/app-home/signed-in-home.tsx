@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
-import { api, ApiError, type LibraryItemDto, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
+import { api, ApiError, type LibraryItemDto, type PresetProjectDto, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
 import { useServiceStatus } from "../editor/hooks";
 import { FurnitureThumb } from "../ui/furniture-thumb";
 import { Icon } from "../ui/icon";
@@ -34,9 +34,18 @@ export function SignedInHome() {
   const status = useServiceStatus();
   const [projects, setProjects] = useState<ProjectDto[] | null>(null);
   const [library, setLibrary] = useState<LibraryItemDto[] | null>(null);
+  const [suggested, setSuggested] = useState<PresetProjectDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [toast, setToast] = useState<{ kind: "info" | "error"; text: string } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const now = useNow();
+
+  const showToast = (kind: "info" | "error", text: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast({ kind, text });
+    toastTimer.current = setTimeout(() => setToast(null), kind === "error" ? 6000 : 4500);
+  };
 
   useEffect(() => {
     api
@@ -47,7 +56,20 @@ export function SignedInHome() {
       .listFurniture()
       .then(setLibrary)
       .catch((e) => setError(e instanceof ApiError ? e.message : "Couldn't load your furniture"));
+    api
+      .listSuggested()
+      .then(setSuggested)
+      .catch(() => setSuggested([]));
   }, []);
+
+  const openSuggestion = async (preset: PresetProjectDto) => {
+    try {
+      const clone = await api.clonePreset(preset.id);
+      router.push(`/planner/${clone.id}`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't open that suggestion");
+    }
+  };
 
   const create = async (kind: ProjectKind) => {
     setCreating(true);
@@ -94,6 +116,7 @@ export function SignedInHome() {
     onDelete: async () => {
       await api.deleteProject(p.id);
       setProjects((list) => (list ?? []).filter((x) => x.id !== p.id));
+      showToast("info", `"${p.name}" was deleted`);
     },
   });
 
@@ -177,6 +200,41 @@ export function SignedInHome() {
             </button>
           </div>
 
+          <div className="home-section-head" id="suggested">
+            <div>
+              <span className="section-index">STARTER TEMPLATES</span>
+              <h2>Suggested</h2>
+            </div>
+          </div>
+          <div className="room-cards">
+            {suggested === null && <p className="home-loading">Loading suggestions…</p>}
+            {suggested !== null && suggested.length === 0 && (
+              <p className="home-loading">No suggestions yet…</p>
+            )}
+            {suggested?.map((preset) => (
+              <div className="project-card" key={preset.id}>
+                <button
+                  type="button"
+                  className="room-card"
+                  onClick={() => openSuggestion(preset)}
+                  style={{ textAlign: "left", width: "100%" }}
+                >
+                  <div className="room-card__preview">
+                    <span className="room-card__box" aria-hidden="true" />
+                    <small>{preset.kind === "house" ? "House" : "Room"}</small>
+                  </div>
+                  <div className="room-card__copy">
+                    <div>
+                      <h3>{preset.name}</h3>
+                      <p>{preset.description ?? "Clone this starter and make it your own."}</p>
+                    </div>
+                    <Status type="fits">Starter</Status>
+                  </div>
+                </button>
+              </div>
+            ))}
+          </div>
+
           <SectionHead index="YOUR SPACES" title="Rooms" id="rooms" addLabel="New room" onAdd={createRoom} disabled={creating} />
           <div className="room-cards">
             {projects === null && !error && <p className="home-loading">Loading your rooms…</p>}
@@ -253,6 +311,15 @@ export function SignedInHome() {
           </div>
         </div>
       </section>
+      {toast && (
+        <div className={`editor-toast editor-toast--${toast.kind}`} role={toast.kind === "error" ? "alert" : "status"}>
+          <span aria-hidden="true">{toast.kind === "error" ? "!" : "✓"}</span>
+          <p>{toast.text}</p>
+          <button type="button" aria-label="Dismiss" onClick={() => setToast(null)}>
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+      )}
     </main>
   );
 }

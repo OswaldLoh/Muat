@@ -221,7 +221,7 @@ New app actions use `.app-button` plus exactly one variant.
 | Primary | `--primary` | `--app-primary` fill, white label, `0 4px 12px rgb(23 77 89 / 18%)` | The single main action: "Add room", "Continue in 3D", "Generate 3D model" |
 | Secondary | `--secondary` | White, `#D6DDDB` border, `--app-shadow-sm` | Safe alternative of similar weight |
 | Ghost | `--ghost` | Transparent, `--text` label | Toolbar and low-emphasis actions |
-| Danger | `--danger` | White, `#EFD0CC` border, `--fail` label | Destructive: "Delete room" |
+| Danger | `--danger` | `--fail` background, white label, darker on hover | Destructive: "Delete room", "Delete house" |
 | Icon | `--icon` | Square, icon only, needs `aria-label` | Undo, zoom, close |
 
 | State | Behaviour |
@@ -395,7 +395,14 @@ One design for every administrator report: the furniture catalogue (`/app/catalo
 - Moving furniture: drag the item in 2D; in 3D use the move gizmo on the selected item (red X, green Y,
   blue Z = height, matching the Position fields). Dragging the item body in 3D does nothing.
 - Walk mode has no start dialog: clicking the view captures the mouse; a `.walk-hint` pill shows the keys.
-- Transient feedback uses the `.editor-toast` (bottom centre, auto-dismiss; errors use `role="alert"`).
+- Transient feedback uses `NoticeToast` (from `workspace.tsx`), rendered as `.editor-toast` fixed at
+  the bottom-centre of every workspace. It is driven by `editorStore.notify(kind, text)`:
+  - `"info"` — green tick, auto-dismisses after 4.5 s, `role="status"`.
+  - `"error"` — amber `!`, auto-dismisses after 6 s, `role="alert"` (screen readers announce it).
+  - A dismiss `×` button is always shown. The same `NoticeToast` component is used in the room
+    editor, the furniture workspace and the new-furniture workspace.
+  - **When to use:** save confirmation ("Saved "Sofa" at 200 × 90 × 85 cm"), model attachment,
+    any recoverable error that shouldn't block the UI with a dialog.
 - Two-option toggles inside panels use `.segmented` with `aria-pressed`.
 - Missing backend keys are shown honestly in the left panel's `.service-note` ("Demo setup"), never hidden.
 

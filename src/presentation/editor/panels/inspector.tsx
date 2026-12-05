@@ -13,6 +13,7 @@ import { FurnitureThumb } from "../../ui/furniture-thumb";
 import { OpeningModelPicker } from "./opening-model-picker";
 import { Icon } from "../../ui/icon";
 import { Status } from "../../ui/primitives";
+import { catalogueApi } from "../../catalogue/catalogue-api";
 import { api, ApiError, type ProjectDto, type ServiceStatusDto } from "../api";
 import { innerLength } from "../scene/labels";
 import { editorStore, useEditor, useFit, usePlan } from "../store";
@@ -143,7 +144,13 @@ export function FurnitureInspector({
   const issues = fit.issues.filter((i) => i.furnitureIds.includes(item.id));
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [categories, setCategories] = useState<string[]>([]);
   const locked = item.locked || readOnly;
+
+  useEffect(() => {
+    if (!focused || readOnly) return;
+    catalogueApi.categories().then((cats) => setCategories(cats.map((c) => c.name))).catch(() => {});
+  }, [focused, readOnly]);
 
   const attachGlb = async (file: File | undefined) => {
     if (!file) return;
@@ -245,6 +252,36 @@ export function FurnitureInspector({
               min={0}
               onCommit={(v) => store.renameItem(item.id, { priceRM: v > 0 ? v : null })}
             />
+            {focused && (
+              <>
+                <label>
+                  <span>Category</span>
+                  <select
+                    value={item.category ?? ""}
+                    onChange={(e) => store.renameItem(item.id, { category: e.target.value || null, remark: e.target.value !== "Other" ? null : item.remark ?? null })}
+                  >
+                    <option value="">No category</option>
+                    {item.category && !categories.includes(item.category) && (
+                      <option value={item.category}>{item.category}</option>
+                    )}
+                    {categories.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+                {item.category?.toLowerCase() === "other" && (
+                  <label>
+                    <span>Describe this item</span>
+                    <input
+                      defaultValue={item.remark ?? ""}
+                      placeholder="e.g. Piano, fish tank, art piece"
+                      onBlur={(e) => store.renameItem(item.id, { remark: e.target.value.trim() || null })}
+                      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                    />
+                  </label>
+                )}
+              </>
+            )}
           </div>
         </CollapsibleSection>
       )}

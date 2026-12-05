@@ -14,6 +14,57 @@
   text-transform: uppercase;
 }
 
+/* Nested subsection: Catalogue group header with Furniture / Rooms / Houses children. */
+.subNavGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.subNavHeader {
+  padding: 4px 12px;
+  color: var(--muted);
+  font-size: var(--type-micro);
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.subNavHeader:hover {
+  color: var(--ink, inherit);
+}
+
+.chevron {
+  display: inline-flex;
+  margin-left: auto;
+  transition: transform 150ms ease;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.subNavChildren {
+  display: flex;
+  flex-direction: column;
+  padding-left: 22px;
+}
+
+/* display: flex above would otherwise override the hidden attribute. */
+.subNavChildren[hidden] {
+  display: none;
+}
+
 @media (max-width: 720px) {
   .adminNav {
     display: none !important;

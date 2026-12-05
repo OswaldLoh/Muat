@@ -11,7 +11,7 @@ import type { ModelThumbnailRepository } from '@/application/ports/model-thumbna
 import type { ListingExtractor } from '@/application/ports/listing-extractor'
 import type { CategoryRepository } from '@/application/ports/category-repository'
 import type { PresetCatalogue } from '@/application/ports/preset-catalogue'
-import type { ProjectRepository } from '@/application/ports/project-repository'
+import type { PresetProjectRepository, ProjectRepository } from '@/application/ports/project-repository'
 import { ExtractListingDetails } from '@/application/use-cases/extract-listing-details'
 import { ListFurnitureLibrary } from '@/application/use-cases/furniture-library'
 import { GenerateConcepts } from '@/application/use-cases/generate-concepts'
@@ -28,6 +28,13 @@ import {
 } from '@/application/use-cases/projects'
 import { AddCategory, ListCategories, RenameCategory } from '@/application/use-cases/categories'
 import { AddPreset, ListPresets, RetirePreset, UpdatePreset } from '@/application/use-cases/preset-catalogue'
+import {
+  ClonePresetProject,
+  ListAllPresetProjects,
+  ListPresetProjects,
+  RetirePresetProject,
+  SavePresetProject,
+} from '@/application/use-cases/preset-projects'
 import { UploadImage } from '@/application/use-cases/upload-image'
 import { GetModelThumbnails, SaveModelThumbnail } from '@/application/use-cases/model-thumbnails'
 import { ChatWithImagine } from '@/application/use-cases/imagine-chat'
@@ -39,7 +46,15 @@ import { UnavailableChatModel, UnavailableConceptBriefWriter, UnavailableImageGe
 import { GltfTransformModelProcessor } from './gltf/gltf-transform-model-processor'
 import { Hi3DAssetGenerator, hi3dQuality, UnavailableAssetGenerator } from './hi3d/hi3d-asset-generator'
 import { UnavailableListingExtractor, VisionListingExtractor } from './llm/vision-listing-extractor'
-import { LocalConceptRepository, LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalModelThumbnailRepository, LocalProjectRepository } from './local/local-store'
+import {
+  LocalConceptRepository,
+  LocalFileStorage,
+  LocalFurnitureLibrary,
+  LocalGenerationJobRepository,
+  LocalModelThumbnailRepository,
+  LocalPresetProjectRepository,
+  LocalProjectRepository,
+} from './local/local-store'
 import { SupabaseModelThumbnailRepository } from './supabase/model-thumbnail-repository'
 import { LocalCategoryRepository } from './local/local-categories'
 import { LocalPresetCatalogue } from './local/local-presets'
@@ -49,7 +64,7 @@ import { SupabaseConceptRepository } from './supabase/concept-repository'
 import { SupabaseFileStorage } from './supabase/file-storage'
 import { SupabaseGenerationJobRepository } from './supabase/generation-job-repository'
 import { SupabasePresetCatalogue } from './supabase/preset-catalogue'
-import { SupabaseFurnitureLibrary, SupabaseProjectRepository } from './supabase/project-repository'
+import { SupabaseFurnitureLibrary, SupabasePresetProjectRepository, SupabaseProjectRepository } from './supabase/project-repository'
 import { systemClock, uuidGenerator } from './system/system'
 
 const env = (name: string) => process.env[name]?.trim() || undefined
@@ -87,6 +102,7 @@ export function serviceStatus(): ServiceStatus {
 function buildContainer() {
   const status = serviceStatus()
   let projects: ProjectRepository
+  let presetProjects: PresetProjectRepository
   let jobs: GenerationJobRepository
   let storage: FileStorage
   let concepts: ConceptRepository
@@ -97,6 +113,7 @@ function buildContainer() {
   if (status.storage === 'supabase') {
     const db = createSupabaseServerClient()
     projects = new SupabaseProjectRepository(db)
+    presetProjects = new SupabasePresetProjectRepository(db)
     jobs = new SupabaseGenerationJobRepository(db)
     storage = new SupabaseFileStorage(db)
     concepts = new SupabaseConceptRepository(db)
@@ -108,6 +125,7 @@ function buildContainer() {
     console.warn('[muat] Supabase is not configured: storing projects and files under .data/ (development only)')
     const local = new LocalProjectRepository()
     projects = local
+    presetProjects = new LocalPresetProjectRepository()
     library = new LocalFurnitureLibrary(local)
     catalogue = new LocalPresetCatalogue()
     categories = new LocalCategoryRepository()
@@ -155,6 +173,11 @@ function buildContainer() {
     addCategory: new AddCategory(categories, uuidGenerator, systemClock),
     renameCategory: new RenameCategory(categories, catalogue, systemClock),
     retirePreset: new RetirePreset(catalogue),
+    listPresetProjects: new ListPresetProjects(presetProjects),
+    listAllPresetProjects: new ListAllPresetProjects(presetProjects),
+    savePresetProject: new SavePresetProject(presetProjects, catalogue, uuidGenerator, systemClock),
+    retirePresetProject: new RetirePresetProject(presetProjects),
+    clonePresetProject: new ClonePresetProject(presetProjects, projects, uuidGenerator, systemClock),
     saveProject: new SaveProject(projects, systemClock),
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),
     getSharedProject: new GetSharedProject(projects),

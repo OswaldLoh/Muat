@@ -1,11 +1,11 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FurnitureLibrary } from '@/application/ports/furniture-library'
-import type { ProjectRepository } from '@/application/ports/project-repository'
+import type { PresetProjectRepository, ProjectRepository } from '@/application/ports/project-repository'
 import type { LibraryItem } from '@/domain/furniture/library-item'
 import { NotFoundError } from '@/domain/shared/errors'
 import type { Project } from '@/domain/project/project'
-import { toProject, toSaveArgs, type FurnitureItemRow, type ProjectRowWithFurniture } from './furniture-rows'
+import { toPresetSaveArgs, toProject, toSaveArgs, type FurnitureItemRow, type ProjectRowWithFurniture } from './furniture-rows'
 
 /** A project row with its placements and each placement's library item (migration 0005). */
 const PROJECT_WITH_FURNITURE = '*, project_furniture(*, furniture_items(*))'
@@ -22,9 +22,11 @@ export class SupabaseProjectRepository implements ProjectRepository {
   }
 
   async list(): Promise<Project[]> {
+    // Preset rooms/houses live in the Suggested catalogue; the dashboard shows only user projects.
     const { data, error } = await this.db
       .from('projects')
       .select(PROJECT_WITH_FURNITURE)
+      .eq('is_preset', false)
       .order('updated_at', { ascending: false })
       .limit(100)
       .returns<ProjectRowWithFurniture[]>()
@@ -54,6 +56,53 @@ export class SupabaseProjectRepository implements ProjectRepository {
     if (error) throw new Error(`Loading project failed: ${error.message}`)
     if (!data) throw new NotFoundError(notFound)
     return toProject(data)
+  }
+}
+
+export class SupabasePresetProjectRepository implements PresetProjectRepository {
+  constructor(private readonly db: SupabaseClient) {}
+
+  async list(kind: 'room' | 'house'): Promise<Project[]> {
+    const { data, error } = await this.db
+      .from('projects')
+      .select(PROJECT_WITH_FURNITURE)
+      .eq('is_preset', true)
+      .is('retired_at', null)
+      .eq('kind', kind)
+      .order('updated_at', { ascending: false })
+      .limit(100)
+      .returns<ProjectRowWithFurniture[]>()
+    if (error) throw new Error(`Listing preset ${kind}s failed: ${error.message}`)
+    return (data ?? []).map(toProject)
+  }
+
+  async listAll(): Promise<Project[]> {
+    const { data, error } = await this.db
+      .from('projects')
+      .select(PROJECT_WITH_FURNITURE)
+      .eq('is_preset', true)
+      .is('retired_at', null)
+      .order('updated_at', { ascending: false })
+      .limit(200)
+      .returns<ProjectRowWithFurniture[]>()
+    if (error) throw new Error(`Listing preset projects failed: ${error.message}`)
+    return (data ?? []).map(toProject)
+  }
+
+  async save(project: Project): Promise<void> {
+    const { error } = await this.db.rpc('save_preset_project', toPresetSaveArgs(project))
+    if (error) throw new Error(`Saving preset project ${project.id} failed: ${error.message}`)
+  }
+
+  async retire(id: string): Promise<void> {
+    const { data, error } = await this.db
+      .from('projects')
+      .update({ retired_at: new Date().toISOString() })
+      .eq('id', id)
+      .eq('is_preset', true)
+      .select('id')
+    if (error) throw new Error(`Retiring preset ${id} failed: ${error.message}`)
+    if (!data?.length) throw new NotFoundError(`Preset ${id} not found`)
   }
 }
 
