@@ -55,6 +55,8 @@ function saveIntoRoom(projectId: string) {
       priceRM: edited.priceRM,
       modelUrl: edited.modelUrl,
       generationJobId: edited.generationJobId,
+      category: edited.category ?? null,
+      remark: edited.remark ?? null,
     };
     const plan = { ...project.plan, furniture: project.plan.furniture.map((f) => (f.id === merged.id ? merged : f)) };
     await api.saveProject(project.id, project.name, plan);
