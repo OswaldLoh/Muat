@@ -1,7 +1,7 @@
 import 'server-only'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { FileStorage, StorageBucket, StoredFile } from '@/application/ports/file-storage'
+import type { FileStorage, StorageBucket, StoredFile, UploadTarget } from '@/application/ports/file-storage'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
 import type { ProjectRepository } from '@/application/ports/project-repository'
 import type { GenerationJob } from '@/domain/generation/generation-job'
@@ -137,8 +137,45 @@ const contentTypes: Record<string, string> = {
   glb: 'model/gltf-binary',
 }
 
+type PendingUpload = { contentType: string; maxBytes: number }
+
+/**
+ * Upload targets handed out and not used yet, keyed `bucket/path`. Kept on globalThis because
+ * route handlers in `next dev` may each load their own copy of this module.
+ */
+const pendingUploads: Map<string, PendingUpload> = ((globalThis as { __muatPendingUploads?: Map<string, PendingUpload> })
+  .__muatPendingUploads ??= new Map())
+
 export class LocalFileStorage implements FileStorage {
   private readonly dir = path.join(LOCAL_DATA_DIR, 'files')
+
+  /** Points the browser at the PUT handler of the file-serving route, for this one path only. */
+  async createUploadTarget(input: { bucket: StorageBucket; path: string; contentType: string; maxBytes: number }) {
+    this.resolve(input.bucket, input.path)
+    pendingUploads.set(`${input.bucket}/${input.path}`, { contentType: input.contentType, maxBytes: input.maxBytes })
+    const url = `${LOCAL_FILES_PREFIX}${input.bucket}/${input.path}`
+    const upload: UploadTarget = { url, headers: { 'Content-Type': input.contentType } }
+    return { upload, url }
+  }
+
+  /** Used by the file-serving route's PUT: accepts only a target handed out by createUploadTarget. */
+  async receiveUpload(bucket: string, name: string, contentType: string, bytes: Uint8Array) {
+    const key = `${bucket}/${name}`
+    const pending = pendingUploads.get(key)
+    if (!pending) throw new NotFoundError('No upload was prepared for this file')
+    if (contentType.split(';')[0].trim() !== pending.contentType) throw new ValidationError(`Expected ${pending.contentType}`)
+    if (bytes.byteLength > pending.maxBytes) throw new ValidationError('File is too large')
+    pendingUploads.delete(key)
+    await this.upload({ bucket: bucket as StorageBucket, path: name, bytes, contentType })
+  }
+
+  async readObject(input: { bucket: StorageBucket; path: string }): Promise<StoredFile> {
+    return this.readFile(input.bucket, input.path)
+  }
+
+  async remove(input: { bucket: StorageBucket; path: string }) {
+    await rm(this.resolve(input.bucket, input.path), { force: true })
+  }
 
   async upload(input: { bucket: StorageBucket; path: string; bytes: Uint8Array; contentType: string }) {
     const file = this.resolve(input.bucket, input.path)
@@ -169,6 +206,9 @@ export class LocalFileStorage implements FileStorage {
 
   private resolve(bucket: string, name: string): string {
     if (!buckets.includes(bucket as StorageBucket)) throw new NotFoundError('Unknown bucket')
-    return path.join(this.dir, bucket, safeId(name))
+    // One folder level at most (e.g. incoming/<id>.glb); each part must be a safe name.
+    const parts = name.split('/')
+    if (parts.length > 2) throw new NotFoundError(`Unknown file ${name}`)
+    return path.join(this.dir, bucket, ...parts.map(safeId))
   }
 }

@@ -1,13 +1,16 @@
-import { ValidationError } from '@/domain/shared/errors'
+import { z } from 'zod'
 import { getContainer } from '@/infrastructure/container'
 import { handle } from '@/presentation/http/handle'
 
-/** Multipart upload with a single `file` field holding a .glb (e.g. exported from Hi3D Agent). */
+const body = z.object({ path: z.string() })
+
+/**
+ * Step 2 of a GLB import: `{ path }` from POST /api/models/uploads, once the browser has uploaded
+ * the file there. Normalises the model and returns `{ modelUrl, nativeSize }`.
+ */
 export async function POST(request: Request) {
   return handle(async () => {
-    const file = (await request.formData()).get('file')
-    if (!(file instanceof File)) throw new ValidationError('Expected a `file` field with a .glb model')
-    const result = await getContainer().importModel.execute({ bytes: new Uint8Array(await file.arrayBuffer()) })
-    return Response.json(result, { status: 201 })
+    const { path } = body.parse(await request.json())
+    return Response.json(await getContainer().importModel.execute({ path }), { status: 201 })
   })
 }
