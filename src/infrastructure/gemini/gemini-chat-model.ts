@@ -4,8 +4,9 @@ import type { ChatModel } from '@/application/ports/chat-model'
 import type { ChatMessage } from '@/domain/imagine/chat'
 import { toAppError } from './gemini-errors'
 
-/** Newest Flash-Lite, Google's cheapest Gemini tier: enough for the prototype chat. Override with GEMINI_CHAT_MODEL. */
-export const DEFAULT_GEMINI_CHAT_MODEL = 'gemini-flash-lite-latest'
+/** Flash-Lite, Google's cheapest Gemini tier: enough for the prototype chat. Override with GEMINI_CHAT_MODEL.
+ * (The `gemini-flash-lite-latest` alias answers 404 on generateContent.) */
+export const DEFAULT_GEMINI_CHAT_MODEL = 'gemini-3.5-flash-lite'
 
 const REPLY_FAILED = "MuatImagine couldn't reply right now. Try again."
 
