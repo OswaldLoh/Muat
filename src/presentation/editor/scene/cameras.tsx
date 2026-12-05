@@ -12,6 +12,17 @@ import { editorStore, useEditor } from "../store";
 import { m } from "./units";
 import { useViewEvents } from "./view-events";
 
+/**
+ * W A S D by physical key position (e.code), so movement works on any keyboard layout and while an
+ * input method is active (e.key is then "Process" or a different letter). Falls back to e.key.
+ */
+const MOVE_CODES: Record<string, "w" | "a" | "s" | "d"> = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" };
+function moveKey(e: KeyboardEvent): "w" | "a" | "s" | "d" | null {
+  if (MOVE_CODES[e.code]) return MOVE_CODES[e.code];
+  const k = e.key.toLowerCase();
+  return k === "w" || k === "a" || k === "s" || k === "d" ? k : null;
+}
+
 function roomFrame(plan: Plan) {
   const b = planBounds(plan);
   if (!b) return { cx: 2.1, cz: 1.7, w: 4.2, d: 3.4 };
@@ -73,16 +84,19 @@ export function TopDownCamera({ plan }: { plan: Plan }) {
   // W A S D (held) move the 2D view; speed is constant on screen, whatever the zoom.
   const held = useRef(new Set<string>());
   useEffect(() => {
-    const keys = new Set(["w", "a", "s", "d"]);
     const typing = (t: EventTarget | null) => t instanceof HTMLElement && Boolean(t.closest("input, textarea, select, [contenteditable], [role=dialog]"));
     const down = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      if (!keys.has(key) || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      const key = moveKey(e);
+      if (!key || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
       e.preventDefault();
       held.current.add(key);
       invalidate();
     };
-    const up = (e: KeyboardEvent) => held.current.delete(e.key.toLowerCase());
+    const up = (e: KeyboardEvent) => {
+      const key = moveKey(e);
+      if (key) held.current.delete(key);
+      if (e.key === "Shift") held.current.delete("shift");
+    };
     const clear = () => held.current.clear();
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -142,18 +156,21 @@ export function OrbitCamera({ plan }: { plan: Plan }) {
   // where the camera faces; Shift moves faster. 3D view only: in Split they pan the 2D plan.
   const held = useRef(new Set<string>());
   useEffect(() => {
-    const keys = new Set(["w", "a", "s", "d"]);
     const typing = (t: EventTarget | null) => t instanceof HTMLElement && Boolean(t.closest("input, textarea, select, [contenteditable], [role=dialog]"));
     const down = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      if (key === "shift") held.current.add("shift");
-      if (!keys.has(key) || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      if (e.key === "Shift") held.current.add("shift");
+      const key = moveKey(e);
+      if (!key || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
       if (editorStore.getState().viewMode !== "3d") return;
       e.preventDefault();
       held.current.add(key);
       invalidate();
     };
-    const up = (e: KeyboardEvent) => held.current.delete(e.key.toLowerCase());
+    const up = (e: KeyboardEvent) => {
+      const key = moveKey(e);
+      if (key) held.current.delete(key);
+      if (e.key === "Shift") held.current.delete("shift");
+    };
     const clear = () => held.current.clear();
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);

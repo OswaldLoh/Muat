@@ -311,7 +311,11 @@ function Stage({ mode }: { mode: Mode }) {
               <b>{(stats.ceiling / 100).toFixed(2)} m</b> ceiling
             </span>
           )}
-          {editable && (viewMode === "2d" || viewMode === "split" || tool === "select") && <span className="canvas-hint">{toolHints[tool]}</span>}
+          {editable && (viewMode === "2d" || viewMode === "split" || tool === "select") && (
+            <span className="canvas-hint">
+              {viewMode === "3d" ? "Arrows move the selected item · W A S D to move the camera · R to rotate" : toolHints[tool]}
+            </span>
+          )}
         </div>
       )}
     </>
