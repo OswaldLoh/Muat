@@ -185,14 +185,13 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
         </header>
 
         {step === "methods" && (
-          <div className="method-grid">
+          <div className="method-grid method-grid--tiles">
             <button type="button" onClick={() => setStep("upload")}>
               <span>
                 <Icon name="scan" size={25} />
               </span>
               <b>Photo or screenshot</b>
-              <small>A store photo, price tag or a Shopee, Lazada, IKEA or Facebook listing. AI reads the size.</small>
-              <Icon name="arrow" />
+              <small>AI reads the size from a listing or tag</small>
             </button>
             <button
               type="button"
@@ -207,24 +206,21 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
                 <Icon name="measure" size={25} />
               </span>
               <b>Enter the size</b>
-              <small>Type W × D × H and place a true-size box right away.</small>
-              <Icon name="arrow" />
+              <small>Type W × D × H for a true-size box</small>
             </button>
             <button type="button" onClick={() => setStep("glb")}>
               <span>
                 <Icon name="spark" size={25} />
               </span>
               <b>Upload a 3D model</b>
-              <small>A .glb from Hi3D Agent or the seller, scaled to the size you enter.</small>
-              <Icon name="arrow" />
+              <small>A .glb file, scaled to your size</small>
             </button>
             <button type="button" onClick={() => setStep("library")}>
               <span>
                 <Icon name="layers" size={25} />
               </span>
               <b>My furniture</b>
-              <small>Reuse items and models from your other rooms.</small>
-              <Icon name="arrow" />
+              <small>Reuse items from your other rooms</small>
             </button>
           </div>
         )}
