@@ -2,20 +2,26 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Furniture, Plan } from "@/domain/plan/plan";
-import { emptyPlan } from "@/domain/plan/plan-operations";
+import { addFurniture, emptyPlan } from "@/domain/plan/plan-operations";
+import { findFreeSpot } from "@/domain/plan/snapping";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
+import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
-import { AppLogo } from "../ui/primitives";
+import { AppLogo, PoweredByHi3D } from "../ui/primitives";
 import { catalogueApi, type PresetDto } from "../catalogue/catalogue-api";
-import { api, ApiError } from "./api";
+import { api, ApiError, type ServiceStatusDto } from "./api";
+import { newId } from "./ids";
 import { useGenerationPoller, useServiceStatus } from "./hooks";
 import { FurnitureInspector } from "./panels/inspector";
 import { viewEvents } from "./scene/view-events";
 import { editorStore, useEditor, useHistory, usePlan, type ViewMode } from "./store";
 import { NoticeToast, ResetViewButton, WorkspaceMessage } from "./workspace";
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const PlanCanvas = dynamic(() => import("./scene/plan-canvas").then((m) => m.PlanCanvas), {
   ssr: false,
@@ -338,5 +344,308 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
       </div>
       <NoticeToast />
     </main>
+  );
+}
+
+/** A blank item to edit before it exists anywhere, centred on an empty floor. */
+function draftItem(): Furniture {
+  return {
+    id: newId(),
+    name: "",
+    dims: { w: 80, d: 80, h: 80 },
+    position: { x: 0, y: 0 },
+    rotationDeg: 0,
+    elevation: 0,
+    locked: false,
+    modelUrl: null,
+    generationJobId: null,
+    sourceImageUrl: null,
+    priceRM: null,
+    sellerUrl: null,
+  };
+}
+
+/**
+ * "Add furniture" from the dashboard (/planner/[id]/furniture/new): the item viewer with nothing in
+ * it yet. The right panel carries every input needed to create the item — photo, name, price,
+ * dimensions — and the size can be dialled in against a direct 3D view before anything is saved.
+ * "Add to room" is the only thing that writes to the server; it then opens the item's normal editor.
+ */
+export function NewFurnitureWorkspace({ projectId }: { projectId: string }) {
+  const status = useServiceStatus();
+  const [projectName, setProjectName] = useState<string | null>(null);
+  const [error, setError] = useState<{ title: string; text: string } | null>(null);
+  const [draft] = useState<Furniture>(draftItem);
+
+  useEffect(() => {
+    let live = true;
+    api
+      .getProject(projectId)
+      .then((p) => {
+        if (!live) return;
+        setProjectName(p.name);
+        // projectId null: the room's autosave never sees this draft; nothing exists until "Add to room".
+        editorStore.getState().load({ projectId: null, kind: "room", name: "New furniture", plan: soloPlan(draft), readOnly: false });
+        editorStore.setState({ selection: { kind: "furniture", id: draft.id }, viewMode: "3d" });
+      })
+      .catch(
+        (e) =>
+          live &&
+          setError({
+            title: e instanceof ApiError && e.status === 404 ? "We couldn't find this room" : "Something went wrong",
+            text: e instanceof ApiError ? e.message : "Couldn't open the room",
+          }),
+      );
+    return () => {
+      live = false;
+    };
+  }, [projectId, draft]);
+
+  if (error) {
+    return (
+      <WorkspaceMessage title={error.title} text={error.text}>
+        <Link className="app-button app-button--primary" href="/app">
+          Back to dashboard <Icon name="arrow" size={16} />
+        </Link>
+      </WorkspaceMessage>
+    );
+  }
+  if (!projectName) return <WorkspaceMessage title="Opening a new item…" />;
+  return <NewFurnitureShell projectId={projectId} projectName={projectName} status={status} />;
+}
+
+function NewFurnitureShell({ projectId, projectName, status }: { projectId: string; projectName: string; status: ServiceStatusDto | null }) {
+  const router = useRouter();
+  const plan = usePlan();
+  const viewMode = useEditor((s) => s.viewMode);
+  const history = useHistory();
+  const item = plan.furniture[0];
+  const [placing, setPlacing] = useState(false);
+
+  // The item is always the selection: re-select it if a click on empty floor cleared it.
+  useEffect(
+    () =>
+      editorStore.subscribe((s) => {
+        const only = s.plan.furniture[0];
+        if (only && s.selection?.id !== only.id) editorStore.setState({ selection: { kind: "furniture", id: only.id } });
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+
+  /** Creates the item in its room, requests Hi3D if there's a photo, then opens its real editor. */
+  const place = async () => {
+    if (editorStore.getState().preview) editorStore.getState().commitPreview();
+    const draft = editorStore.getState().plan.furniture[0];
+    if (!draft) return;
+    setPlacing(true);
+    try {
+      const project = await api.getProject(projectId);
+      const id = newId();
+      const placed: Furniture = {
+        ...draft,
+        id,
+        name: draft.name.trim() || "Furniture",
+        position: findFreeSpot(project.plan, draft.dims),
+        rotationDeg: 0,
+        elevation: 0,
+        locked: false,
+      };
+      let plan = addFurniture(project.plan, placed);
+      if (draft.sourceImageUrl && status?.hi3d) {
+        try {
+          const job = await api.requestGeneration(projectId, [draft.sourceImageUrl]);
+          plan = { ...plan, furniture: plan.furniture.map((f) => (f.id === id ? { ...f, generationJobId: job.id } : f)) };
+        } catch {
+          // Placed as a true-size box; Hi3D can be retried from the item's properties.
+        }
+      }
+      await api.saveProject(project.id, project.name, plan);
+      router.replace(`/planner/${projectId}/furniture/${id}`);
+    } catch (e) {
+      editorStore.getState().notify("error", e instanceof ApiError ? `Couldn't add the item: ${e.message}` : "Couldn't add the item");
+      setPlacing(false);
+    }
+  };
+
+  const modes: { id: ViewMode; label: string }[] = [
+    { id: "3d", label: "3D" },
+    { id: "2d", label: "Top view" },
+  ];
+
+  return (
+    <main className="workspace room-editor furniture-editor" data-testid="new-furniture-editor">
+      <header className="workspace-topbar">
+        <AppLogo />
+        <div className="workspace-room-title">
+          <Link href="/app">
+            <Icon name="chevron" size={16} /> Dashboard
+          </Link>
+          <span />
+          <div>
+            <b>{item?.name || "New furniture"}</b>
+            <small className="save-state save-state--dirty" aria-live="polite">
+              Not yet in {projectName}
+            </small>
+          </div>
+        </div>
+        <div className="workspace-modes" role="tablist" aria-label="View">
+          {modes.map((m) => (
+            <button
+              key={m.id}
+              className={viewMode === m.id ? "active" : ""}
+              type="button"
+              role="tab"
+              aria-selected={viewMode === m.id}
+              onClick={() => editorStore.getState().setViewMode(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <div className="workspace-tools">
+          <button className="workspace-share" type="button" data-testid="new-furniture-place" disabled={placing} onClick={place}>
+            {placing ? "Adding…" : `Add to ${projectName}`}
+          </button>
+          <span className="app-avatar" title={DEMO_USER.name}>
+            {DEMO_USER.initials}
+          </span>
+        </div>
+      </header>
+      <div className="workspace-layout editor-layout furniture-editor__layout">
+        <section className="workspace-canvas editor-stage" aria-label="Furniture view">
+          <div className="canvas-toolbar editor-toolbar" role="toolbar" aria-label="Editor tools">
+            <button type="button" aria-label="Undo" title="Undo" disabled={!history.canUndo} onClick={history.undo}>
+              ↶
+            </button>
+            <button type="button" aria-label="Redo" title="Redo" disabled={!history.canRedo} onClick={history.redo}>
+              ↷
+            </button>
+            <span />
+            <button type="button" aria-label="Fit item in view" title="Fit item in view" onClick={() => viewEvents.getState().requestFit()}>
+              <Icon name="scan" size={16} />
+            </button>
+          </div>
+          <div className="editor-views editor-views--3d">
+            <div className="editor-view">
+              {/* Not interactive: the item can't be dragged away; the camera still orbits and zooms. */}
+              <PlanCanvas key={viewMode} mode={viewMode === "2d" ? "2d" : "3d"} interactive={false} />
+              <ResetViewButton />
+            </div>
+          </div>
+          {item && (
+            <div className="canvas-bottom">
+              <span>
+                <b>{formatDimensions(item.dims)}</b> W × D × H
+              </span>
+              <span className="canvas-hint">Drag to orbit · scroll to zoom · fill in the details on the right</span>
+            </div>
+          )}
+        </section>
+        <aside className="workspace-right editor-right">
+          <div className="right-panel-body">{item && <NewFurnitureInspector key={item.id} item={item} status={status} />}</div>
+        </aside>
+      </div>
+      <NoticeToast />
+    </main>
+  );
+}
+
+type PhotoNote = { kind: "ai" | "warn" | "pending" | "error"; text: string };
+
+/**
+ * Right panel for a brand-new item: a photo step (AI reads name, price and size) above the usual
+ * name/price/dimensions fields, so filling it in and watching the 3D box resize is one motion.
+ */
+function NewFurnitureInspector({ item, status }: { item: Furniture; status: ServiceStatusDto | null }) {
+  const [note, setNote] = useState<PhotoNote | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const patch = (p: Partial<Furniture>) =>
+    editorStore.getState().apply((plan) => ({ ...plan, furniture: plan.furniture.map((f) => (f.id === item.id ? { ...f, ...p } : f)) }));
+
+  const readPhoto = async (file: File) => {
+    if (!IMAGE_TYPES.includes(file.type)) {
+      setNote({ kind: "error", text: "Use a JPEG, PNG or WebP image (iPhone HEIC photos: share them as JPEG)." });
+      return;
+    }
+    setBusy(true);
+    setNote({ kind: "pending", text: "Uploading your photo…" });
+    try {
+      const { url } = await api.uploadImage(file);
+      patch({ sourceImageUrl: url });
+      if (!status?.llm) {
+        setNote({ kind: "warn", text: "Photo uploaded. Automatic size reading is off on this server: enter the size from the listing or tag." });
+        return;
+      }
+      setNote({ kind: "pending", text: "Photo uploaded. Reading name, price and size…" });
+      const details = await api.extractListing(url);
+      const current = editorStore.getState().plan.furniture.find((f) => f.id === item.id);
+      patch({
+        name: current?.name || details.name || current?.name || "",
+        priceRM: current?.priceRM ?? (details.priceRM !== null ? details.priceRM : null),
+        dims: {
+          w: details.dims.w ?? current?.dims.w ?? item.dims.w,
+          d: details.dims.d ?? current?.dims.d ?? item.dims.d,
+          h: details.dims.h ?? current?.dims.h ?? item.dims.h,
+        },
+      });
+      const missing = [details.dims.w, details.dims.d, details.dims.h].some((v) => v === null);
+      setNote(
+        missing
+          ? { kind: "warn", text: "We couldn't read every measurement. Check the dimensions below." }
+          : { kind: "ai", text: "We found these details in your photo. Check them before adding the item." },
+      );
+    } catch (e) {
+      setNote({ kind: "error", text: e instanceof ApiError ? e.message : "Couldn't read the photo" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <CollapsibleSection title="Photo" className="property-section">
+        <label className="upload-drop upload-drop--compact">
+          <input
+            type="file"
+            accept={IMAGE_TYPES.join(",")}
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void readPhoto(file);
+              e.target.value = "";
+            }}
+          />
+          {item.sourceImageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.sourceImageUrl} alt="" className="upload-drop__preview" />
+          ) : (
+            <span>
+              <Icon name="scan" size={22} />
+            </span>
+          )}
+          <b>{item.sourceImageUrl ? "Replace photo" : "Choose a photo or screenshot"}</b>
+          <p>AI reads the name, price and size</p>
+        </label>
+        {note && (
+          <div className={`ai-note ai-note--${note.kind}`} aria-live="polite">
+            {note.kind === "pending" ? (
+              <span className="spinner spinner--small" aria-hidden="true" />
+            ) : (
+              <Icon name={note.kind === "ai" ? "spark" : note.kind === "error" ? "x" : "measure"} size={17} />
+            )}
+            <p>{note.text}</p>
+          </div>
+        )}
+        <PoweredByHi3D className="flow-powered" size={14} />
+      </CollapsibleSection>
+      <FurnitureInspector item={item} readOnly={false} status={status} focused />
+    </>
   );
 }

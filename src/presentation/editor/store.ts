@@ -22,7 +22,7 @@ import {
   updateWall,
 } from '@/domain/plan/plan-operations'
 import { rectangularRoom, type RectangularRoomInput } from '@/domain/plan/room-templates'
-import { addRoomToHouse, moveRoom, removeRoom, renameRoom } from '@/domain/plan/rooms'
+import { addRoomToHouse, mergeRoomInto, moveRoom, removeRoom, renameRoom } from '@/domain/plan/rooms'
 import type { ProjectKind } from '@/domain/project/project'
 import { findFreeSpot, snapAngle } from '@/domain/plan/snapping'
 import type { Dimensions } from '@/domain/shared/dimensions'
@@ -72,6 +72,8 @@ export type EditorState = {
   addRoom: (input: RectangularRoomInput) => void
   /** House editor: adds a room beside the existing ones and selects it. */
   addHouseRoom: (input: RectangularRoomInput) => void
+  /** House editor: copies a whole pre-built room (another project's plan) in beside the existing ones. */
+  addExistingRoom: (plan: Plan, name: string) => boolean
   renameRoomTo: (roomId: string, name: string) => void
   /**
    * Live edit: shows the result immediately (as a preview) while typing or dragging. commitPreview
@@ -219,6 +221,17 @@ export const editorStore = createStore<EditorState>()(
             return added.plan
           })
           if (ok && roomId) set({ selection: { kind: 'room', id: roomId }, tool: 'select' })
+        },
+
+        addExistingRoom: (sourcePlan, name) => {
+          let roomId: string | null = null
+          const ok = apply(plan => {
+            const added = mergeRoomInto(plan, sourcePlan, name, newId)
+            roomId = added.roomId
+            return added.plan
+          })
+          if (ok && roomId) set({ selection: { kind: 'room', id: roomId }, tool: 'select' })
+          return ok
         },
 
         renameRoomTo: (roomId, name) => void apply(plan => renameRoom(plan, roomId, name)),

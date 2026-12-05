@@ -58,11 +58,25 @@ export function SignedInHome() {
   const createRoom = () => create("room");
   const createHouse = () => create("house");
 
-  /** "Add furniture": open the latest room or house that has walls, with the add dialog open. */
-  const addFurniture = () => {
+  /**
+   * "Add furniture": go straight to the item viewer, empty, so the size can be set with a direct 3D
+   * view before it lands in a room. Uses the latest room or house that has walls; if none exists yet,
+   * create one first.
+   */
+  const addFurniture = async () => {
     const target = projects?.find((p) => p.plan.walls.length > 0);
-    if (target) router.push(`/planner/${target.id}?add=1`);
-    else void createRoom();
+    if (target) {
+      router.push(`/planner/${target.id}/furniture/new`);
+      return;
+    }
+    setCreating(true);
+    try {
+      const project = await api.createProject("Living room", "room");
+      router.push(`/planner/${project.id}/furniture/new`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't create a room");
+      setCreating(false);
+    }
   };
 
   const replace = (next: ProjectDto) => setProjects((list) => (list ?? []).map((p) => (p.id === next.id ? next : p)));

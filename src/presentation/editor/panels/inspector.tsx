@@ -11,7 +11,7 @@ import { add, scale } from "@/domain/shared/vec2";
 import { CollapsibleSection } from "../../ui/collapsible";
 import { Icon } from "../../ui/icon";
 import { Status } from "../../ui/primitives";
-import { api, ApiError, type ServiceStatusDto } from "../api";
+import { api, ApiError, type ProjectDto, type ServiceStatusDto } from "../api";
 import { innerLength } from "../scene/labels";
 import { editorStore, useEditor, useFit, usePlan } from "../store";
 
@@ -501,9 +501,16 @@ function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: b
 
 /**
  * The panel's creation form when nothing is selected: the room shell for a single room, or
- * "add a room" for a house (placed beside the existing rooms).
+ * "add a room" for a house (placed beside the existing rooms) — built fresh, or copied whole from
+ * one of the user's own pre-built rooms.
  */
 function QuickRoom({ house = false, roomCount = 0 }: { house?: boolean; roomCount?: number }) {
+  const [mode, setMode] = useState<"new" | "existing">("new");
+  if (house && mode === "existing") return <ExistingRoomPicker onBuildNew={() => setMode("new")} />;
+  return <NewRoomForm house={house} roomCount={roomCount} onUseExisting={house ? () => setMode("existing") : undefined} />;
+}
+
+function NewRoomForm({ house, roomCount, onUseExisting }: { house: boolean; roomCount: number; onUseExisting?: () => void }) {
   const [name, setName] = useState(house ? (roomCount === 0 ? "Living room" : "Bedroom") : "");
   const [width, setWidth] = useState(house && roomCount > 0 ? 360 : 420);
   const [depth, setDepth] = useState(house && roomCount > 0 ? 300 : 340);
@@ -527,6 +534,16 @@ function QuickRoom({ house = false, roomCount = 0 }: { house?: boolean; roomCoun
             : "Enter the inside measurements. You can also draw walls one by one with the wall tool."}
         </p>
       </div>
+      {onUseExisting && (
+        <div className="segmented">
+          <button type="button" aria-pressed>
+            Build new
+          </button>
+          <button type="button" aria-pressed={false} onClick={onUseExisting}>
+            Use an existing room
+          </button>
+        </div>
+      )}
       <div className="quick-room-form__fields">
         {house && (
           <label>
@@ -572,6 +589,77 @@ function QuickRoom({ house = false, roomCount = 0 }: { house?: boolean; roomCoun
         {house ? "Add room to house" : "Add room"} <Icon name="arrow" size={16} />
       </button>
     </form>
+  );
+}
+
+/**
+ * Picks one of the user's own pre-built rooms (a standalone room project with walls) and copies it
+ * whole — walls, doors, windows and furniture — in beside the house's other rooms.
+ */
+function ExistingRoomPicker({ onBuildNew }: { onBuildNew: () => void }) {
+  const projectId = useEditor((s) => s.projectId);
+  const [rooms, setRooms] = useState<ProjectDto[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    api
+      .listProjects()
+      .then((projects) => live && setRooms(projects.filter((p) => (p.kind ?? "room") === "room" && p.id !== projectId && p.plan.walls.length > 0)))
+      .catch((e) => live && setError(e instanceof ApiError ? e.message : "Couldn't load your rooms"));
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+
+  const add = async (room: ProjectDto) => {
+    setAdding(room.id);
+    try {
+      // Read it fresh: it may have changed since this list was loaded.
+      const fresh = await api.getProject(room.id);
+      editorStore.getState().addExistingRoom(fresh.plan, fresh.name);
+    } catch (e) {
+      editorStore.getState().notify("error", e instanceof ApiError ? e.message : "Couldn't add that room");
+    } finally {
+      setAdding(null);
+    }
+  };
+
+  return (
+    <div className="quick-room-form">
+      <div className="quick-room-form__head">
+        <div className="quick-room-form__icon">+</div>
+        <span className="eyebrow">From your rooms</span>
+        <h2>Use an existing room</h2>
+        <p>Copies its walls, doors, windows and furniture in beside the house&apos;s other rooms, exactly as built.</p>
+      </div>
+      <div className="segmented">
+        <button type="button" aria-pressed={false} onClick={onBuildNew}>
+          Build new
+        </button>
+        <button type="button" aria-pressed>
+          Use an existing room
+        </button>
+      </div>
+      {error && <p className="form-error">{error}</p>}
+      {!rooms && !error && <p className="layer-empty">Loading your rooms…</p>}
+      {rooms && rooms.length === 0 && <p className="layer-empty">No pre-built rooms yet: rooms you plan on their own (not inside a house) will show up here.</p>}
+      <div className="library-grid">
+        {rooms?.map((room) => (
+          <button type="button" key={room.id} disabled={adding !== null} onClick={() => add(room)}>
+            <div className="library-thumb">
+              <Icon name="layers" size={22} />
+            </div>
+            <b>{room.name}</b>
+            <small>
+              {room.plan.furniture.length} {room.plan.furniture.length === 1 ? "item" : "items"}
+            </small>
+            {adding === room.id && <Status type="tight">Adding…</Status>}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
