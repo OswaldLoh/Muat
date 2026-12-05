@@ -132,4 +132,4 @@ Conventions:
 
 - Hi3D generation works end to end (keys in the desktop Settings page or `.env.local`; without keys, upload a GLB).
 - Photo size reading needs `LLM_API_KEY`; without it, type the size in.
-- Planned: per-user accounts, expiring share links and an on-device database (see `IMPLEMENTATION_PLAN.md`).
+- Planned: expiring share links and an on-device database (see `IMPLEMENTATION_PLAN.md`).
