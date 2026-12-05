@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "origin": "failed-assert",
+  "expected": "route **/editor/**",
+  "observed": "route changed to '/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1', expected '**/editor/**'",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "e308"
+      },
+      "action": "click"
+    }
+  ],
+  "id": "1796455602416-click-4b7f1b02",
+  "createdAt": 1796455602416,
+  "seen": 1,
+  "lastSeenAt": 1796455602416
+}

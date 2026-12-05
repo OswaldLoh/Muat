@@ -1,0 +1,11 @@
+{
+  "entries": [
+    {
+      "id": "inline:opening-a-furniture-item-from-the-dashboard-show-f26c6de5",
+      "statement": "Opening a furniture item from the dashboard shows only that item; a siz…",
+      "status": "proved",
+      "subject": "app"
+    }
+  ],
+  "version": 1
+}

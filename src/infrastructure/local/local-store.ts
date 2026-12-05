@@ -3,9 +3,11 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { FileStorage, StorageBucket, StoredFile, UploadTarget } from '@/application/ports/file-storage'
 import type { FurnitureLibrary } from '@/application/ports/furniture-library'
+import type { ConceptRepository } from '@/application/ports/concept-repository'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
 import type { ProjectRepository } from '@/application/ports/project-repository'
 import type { LibraryItem } from '@/domain/furniture/library-item'
+import type { Concept } from '@/domain/generation/concept'
 import type { GenerationJob } from '@/domain/generation/generation-job'
 import type { Project } from '@/domain/project/project'
 import { NotFoundError, ValidationError } from '@/domain/shared/errors'
@@ -152,6 +154,30 @@ export class LocalGenerationJobRepository implements GenerationJobRepository {
     let count = 0
     for (const name of names.filter(n => n.endsWith('.json'))) {
       const stored = await readJson<StoredJob>(path.join(this.dir, name))
+      if (stored && new Date(stored.createdAt) >= since) count++
+    }
+    return count
+  }
+}
+
+export class LocalConceptRepository implements ConceptRepository {
+  private readonly dir = path.join(LOCAL_DATA_DIR, 'concepts')
+
+  async save(concept: Concept): Promise<void> {
+    await writeJson(path.join(this.dir, `${safeId(concept.id)}.json`), { ...concept, createdAt: concept.createdAt.toISOString() })
+  }
+
+  async countCreatedSince(since: Date): Promise<number> {
+    let names: string[]
+    try {
+      names = await readdir(this.dir)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0
+      throw error
+    }
+    let count = 0
+    for (const name of names.filter(n => n.endsWith('.json'))) {
+      const stored = await readJson<{ createdAt: string }>(path.join(this.dir, name))
       if (stored && new Date(stored.createdAt) >= since) count++
     }
     return count

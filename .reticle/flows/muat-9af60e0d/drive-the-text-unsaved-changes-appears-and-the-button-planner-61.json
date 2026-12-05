@@ -1,0 +1,96 @@
+{
+  "version": 2,
+  "name": "drive-the-text-unsaved-changes-appears-and-the-button-planner-61",
+  "projectId": "muat-9af60e0d",
+  "createdAt": 1796455944043,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "spinbutton",
+        "name": "W · cm"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "spinbutton",
+            "name": "W · cm"
+          },
+          "args": {
+            "value": "75"
+          },
+          "action": "fill",
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "text",
+                "contains": "Unsaved changes"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "button",
+                  "name": "Save"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "testid",
+            "value": "furniture-save"
+          },
+          "args": {},
+          "action": "click",
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "net",
+                "method": "PUT",
+                "urlContains": "/api/projects/6182d48e-5190-4c0a-b47e-37c01ef4fde1",
+                "status": 200
+              },
+              {
+                "kind": "text",
+                "contains": "Saved “Speed” at",
+                "satisfies": {
+                  "property": "matchesPattern",
+                  "pattern": "Saved “Speed” at \\d[\\d,.]* × \\d[\\d,.]* × \\d[\\d,.]* cm"
+                }
+              }
+            ]
+          },
+          "writes": true
+        }
+      ],
+      "timeoutMs": 15000,
+      "page": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66",
+      "writes": true
+    }
+  ],
+  "startPath": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66",
+  "intent": "The text \"Unsaved changes\" appears and the button \"Save\" appears, then a PUT request to /api/projects/6182d48e-5190-4c0a-b47e-37c01ef4fde1 is made and the text \"Saved “Speed” at 75 × 60 × 120 cm\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

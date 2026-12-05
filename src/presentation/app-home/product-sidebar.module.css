@@ -1,0 +1,21 @@
+/* Administrator subsection of the dashboard sidebar (product-sidebar.tsx). */
+.adminNav {
+  margin: 0 12px;
+  padding: 14px 0 0 !important;
+  border-top: 1px solid var(--line);
+}
+
+.adminLabel {
+  padding: 0 12px 6px;
+  color: var(--muted);
+  font-size: var(--type-micro);
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+@media (max-width: 720px) {
+  .adminNav {
+    display: none !important;
+  }
+}
