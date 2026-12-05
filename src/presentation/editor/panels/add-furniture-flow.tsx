@@ -273,7 +273,7 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
           </div>
         )}
 
-        {step === "describe" && <DescribeStep hi3d={Boolean(status?.hi3d)} onUse={pickConcept} />}
+        {step === "describe" && <DescribeStep useLabel={status?.hi3d ? "Use this image and confirm the size" : "Use this image"} onUse={pickConcept} />}
 
         {step === "details" && (
           <form className="details-step" onSubmit={place}>
@@ -522,7 +522,7 @@ function GeneratingStep({
  * Text to image: the shopper describes the item, the server draws 2 product shots (Pollinations),
  * and the chosen one continues like an uploaded photo. Nothing goes to Hi3D until one is picked.
  */
-function DescribeStep({ hi3d, onUse }: { hi3d: boolean; onUse: (concept: ConceptDto, imageUrl: string) => void }) {
+export function DescribeStep({ useLabel, onUse }: { useLabel: string; onUse: (concept: ConceptDto, imageUrl: string) => void }) {
   const [prompt, setPrompt] = useState("");
   const [concept, setConcept] = useState<ConceptDto | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -617,7 +617,7 @@ function DescribeStep({ hi3d, onUse }: { hi3d: boolean; onUse: (concept: Concept
             </div>
             {concept.imageUrls.length === 1 && <p className="flow-hint">Only one image could be drawn this time. Draw again for more options.</p>}
             <button className="flow-primary" type="button" disabled={!chosen} onClick={() => chosen && onUse(concept, chosen)}>
-              {hi3d ? "Use this image and confirm the size" : "Use this image"} <Icon name="arrow" />
+              {useLabel} <Icon name="arrow" />
             </button>
           </>
         ) : (

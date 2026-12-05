@@ -13,9 +13,10 @@ import { Icon } from "../ui/icon";
 import { AppLogo } from "../ui/primitives";
 import { BusyLabel, Spinner } from "../ui/spinner";
 import { catalogueApi, type PresetDto } from "../catalogue/catalogue-api";
-import { api, ApiError, type ServiceStatusDto } from "./api";
+import { api, ApiError, type ConceptDto, type ServiceStatusDto } from "./api";
 import { newId } from "./ids";
 import { useGenerationPoller, useServiceStatus } from "./hooks";
+import { DescribeStep } from "./panels/add-furniture-flow";
 import { FurnitureInspector } from "./panels/inspector";
 import { viewEvents } from "./scene/view-events";
 import { editorStore, useEditor, useHistory, usePlan, type ViewMode } from "./store";
@@ -578,9 +579,46 @@ type PhotoNote = { kind: "ai" | "warn" | "pending" | "error"; text: string };
 function NewFurnitureInspector({ item, status }: { item: Furniture; status: ServiceStatusDto | null }) {
   const [note, setNote] = useState<PhotoNote | null>(null);
   const [busy, setBusy] = useState(false);
+  const [describing, setDescribing] = useState(false);
 
   const patch = (p: Partial<Furniture>) =>
     editorStore.getState().apply((plan) => ({ ...plan, furniture: plan.furniture.map((f) => (f.id === item.id ? { ...f, ...p } : f)) }));
+
+  /** Starts Hi3D image-to-3D with no room (projectId null); the poller drops the model onto the item. */
+  const startHi3d = async (imageUrl: string) => {
+    const store = editorStore.getState();
+    store.setItemGen(item.id, { status: "starting" });
+    try {
+      const started = await api.requestGeneration(null, [imageUrl]);
+      store.setItemGen(item.id, null);
+      store.setItemJob(item.id, started.id);
+      store.setJob(started.id, { status: "pending", step: null });
+    } catch (e) {
+      store.setItemGen(item.id, { status: "error", reason: e instanceof ApiError ? e.message : "Could not start Hi3D" });
+    }
+  };
+
+  /** Text to 3D: the chosen generated image becomes the item's photo, then Hi3D builds the model from it. */
+  const pickConcept = (concept: ConceptDto, url: string) => {
+    setDescribing(false);
+    const current = editorStore.getState().plan.furniture.find((f) => f.id === item.id) ?? item;
+    patch({
+      sourceImageUrl: url,
+      name: current.name || concept.name,
+      dims: { w: concept.dims.w ?? current.dims.w, d: concept.dims.d ?? current.dims.d, h: concept.dims.h ?? current.dims.h },
+    });
+    const sized = [concept.dims.w, concept.dims.d, concept.dims.h].every((v) => v !== null);
+    if (!status?.hi3d) {
+      setNote({ kind: "warn", text: "Image added. Hi3D isn't connected on this server: upload a .glb below, or save it as a true-size box." });
+      return;
+    }
+    setNote(
+      sized
+        ? { kind: "ai", text: "Hi3D is building the 3D model from your image. Check the size below while it works, then Save." }
+        : { kind: "warn", text: "Hi3D is building the 3D model. Generated images have no real size: set the width, depth and height below, then Save." },
+    );
+    void startHi3d(url);
+  };
 
   const readPhoto = async (file: File) => {
     if (!IMAGE_TYPES.includes(file.type)) {
@@ -624,6 +662,36 @@ function NewFurnitureInspector({ item, status }: { item: Furniture; status: Serv
   return (
     <>
       <div className="properties-panel new-item-photo">
+      {status?.imageGen && !item.modelUrl && (
+        <CollapsibleSection title="Describe it" className="property-section">
+          <button className="app-button app-button--primary" type="button" disabled={busy} onClick={() => setDescribing(true)}>
+            <Icon name="spark" size={16} /> {item.sourceImageUrl ? "Draw a new image from a description" : "Text to 3D: describe the item"}
+          </button>
+          <p className="inspector-hint">AI draws 2 options; pick one and Hi3D builds the 3D model from it.</p>
+        </CollapsibleSection>
+      )}
+      {describing && (
+        <div
+          className="flow-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Describe your furniture"
+          onKeyDown={(e) => e.key === "Escape" && setDescribing(false)}
+        >
+          <div className="flow-panel">
+            <header className="flow-panel__header">
+              <div>
+                <span className="eyebrow">Text to 3D</span>
+                <h2>Describe your furniture</h2>
+              </div>
+              <button type="button" onClick={() => setDescribing(false)} aria-label="Close">
+                <Icon name="x" />
+              </button>
+            </header>
+            <DescribeStep useLabel={status?.hi3d ? "Use this image and build the 3D model" : "Use this image"} onUse={pickConcept} />
+          </div>
+        </div>
+      )}
       <CollapsibleSection title="Photo" className="property-section">
         <label className={`upload-drop upload-drop--compact ${item.sourceImageUrl ? "upload-drop--has-photo" : ""}`} aria-disabled={busy}>
           <input
