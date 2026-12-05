@@ -18,6 +18,9 @@ export type FurnitureItemRow = {
   source_image_url: string | null
   model_url: string | null
   generation_job_id: string | null
+  /** Set on catalogue presets and on items added with a category (Upload a .glb). */
+  category?: string | null
+  remark?: string | null
   created_at?: string
 }
 
@@ -60,8 +63,11 @@ export type ProjectRow = {
   kind: 'room' | 'house' | null
   plan: Plan & { wallItems?: WallMeta }
   share_token: string | null
-  /** Set by the server after save_project (migration 0008); never sent to it. */
+  /** Set by the server after save_project (migration 0016); never sent to it. */
   owner_id?: string | null
+  is_preset?: boolean
+  description?: string | null
+  published_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -88,6 +94,8 @@ export function splitFurniture(furniture: readonly Furniture[]): { items: SavedI
       source_image_url: f.sourceImageUrl,
       model_url: f.modelUrl,
       generation_job_id: f.generationJobId,
+      category: f.category ?? null,
+      remark: f.remark ?? null,
       owned,
     }
     const seen = items.get(id)
@@ -121,6 +129,8 @@ function mergeMissing(base: SavedItemRow, other: SavedItemRow): SavedItemRow {
     source_image_url: base.source_image_url ?? other.source_image_url,
     model_url: base.model_url ?? other.model_url,
     generation_job_id: base.generation_job_id ?? other.generation_job_id,
+    category: base.category ?? other.category ?? null,
+    remark: base.remark ?? other.remark ?? null,
   }
 }
 
@@ -141,6 +151,8 @@ export function joinFurniture(placements: readonly PlacementWithItem[]): Furnitu
       sourceImageUrl: p.furniture_items?.source_image_url ?? null,
       priceRM: p.price_rm,
       sellerUrl: p.furniture_items?.seller_url ?? null,
+      // Only items with a category carry these keys, so older items keep their exact shape.
+      ...(p.furniture_items?.category ? { category: p.furniture_items.category, remark: p.furniture_items.remark ?? null } : {}),
       itemId: p.furniture_item_id,
     }))
 }
@@ -162,6 +174,9 @@ export function toProject(row: ProjectRowWithFurniture): Project {
     plan: { ...plan, furniture },
     ownerId: row.owner_id ?? null,
     shareToken: row.share_token,
+    isPreset: row.is_preset ?? false,
+    description: row.description ?? null,
+    publishedAt: row.published_at ? new Date(row.published_at) : null,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   }
@@ -181,6 +196,29 @@ export function toSaveArgs(p: Project): { p_project: ProjectRow; p_items: SavedI
       updated_at: p.updatedAt.toISOString(),
     },
     p_items: items,
+    p_placements: placements,
+  }
+}
+
+/**
+ * Arguments for save_preset_project(): same shape as toSaveArgs() but without the library-item
+ * side (presets reuse catalogue furniture only — see the admin page's validation) and with the
+ * description blurb shown in Suggested.
+ */
+export function toPresetSaveArgs(p: Project): { p_project: ProjectRow & { description: string | null }; p_placements: PlacementRow[] } {
+  const { placements } = splitFurniture(p.plan.furniture)
+  return {
+    p_project: {
+      id: p.id,
+      name: p.name,
+      kind: p.kind,
+      plan: { ...p.plan, furniture: [] },
+      share_token: p.shareToken,
+      description: p.description ?? null,
+      published_at: p.publishedAt ? p.publishedAt.toISOString() : null,
+      created_at: p.createdAt.toISOString(),
+      updated_at: p.updatedAt.toISOString(),
+    },
     p_placements: placements,
   }
 }

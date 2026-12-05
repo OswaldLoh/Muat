@@ -5,7 +5,8 @@ import type { FileStorage, StorageBucket, StoredFile, UploadTarget } from '@/app
 import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { ConceptRepository } from '@/application/ports/concept-repository'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
-import type { ProjectRepository } from '@/application/ports/project-repository'
+import type { ModelThumbnailRepository } from '@/application/ports/model-thumbnail-repository'
+import type { PresetProjectRepository, ProjectRepository } from '@/application/ports/project-repository'
 import { EmailTakenError, type UserRepository } from '@/application/ports/user-repository'
 import type { User } from '@/domain/user/user'
 import type { LibraryItem } from '@/domain/furniture/library-item'
@@ -55,12 +56,13 @@ async function listJson<T>(dir: string): Promise<T[]> {
   return items.filter((x): x is Awaited<T> => x !== null) as T[]
 }
 
-type StoredProject = Omit<Project, 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string }
+type StoredProject = Omit<Project, 'createdAt' | 'updatedAt' | 'publishedAt'> & { createdAt: string; updatedAt: string; publishedAt?: string | null }
 
 const fromStoredProject = (p: StoredProject): Project => ({
   ...p,
   kind: p.kind ?? 'room',
   ownerId: p.ownerId ?? null,
+  publishedAt: p.publishedAt ? new Date(p.publishedAt) : null,
   createdAt: new Date(p.createdAt),
   updatedAt: new Date(p.updatedAt),
 })
@@ -81,9 +83,10 @@ export class LocalProjectRepository implements ProjectRepository {
   }
 
   async list(ownerId: string): Promise<Project[]> {
+    // Preset rooms/houses live in the Suggested catalogue and have their own listing.
     return (await listJson<StoredProject>(this.dir))
       .map(fromStoredProject)
-      .filter(p => p.ownerId === ownerId)
+      .filter(p => !p.isPreset && p.ownerId === ownerId)
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
   }
 
@@ -93,6 +96,9 @@ export class LocalProjectRepository implements ProjectRepository {
   }
 
   async save(project: Project): Promise<void> {
+    if ((await readJson<StoredProject>(path.join(this.dir, `${safeId(project.id)}.json`)))?.isPreset) {
+      throw new ValidationError(`Cannot overwrite preset project ${project.id}`)
+    }
     await writeJson(path.join(this.dir, `${safeId(project.id)}.json`), {
       ...project,
       createdAt: project.createdAt.toISOString(),
@@ -101,9 +107,66 @@ export class LocalProjectRepository implements ProjectRepository {
   }
 }
 
+/** Development fallback for preset projects: shares the `.data/projects` folder with user projects. */
+export class LocalPresetProjectRepository implements PresetProjectRepository {
+  private readonly dir = path.join(LOCAL_DATA_DIR, 'projects')
+
+  private async all(): Promise<Project[]> {
+    return (await listJson<StoredProject>(this.dir))
+      .map(fromStoredProject)
+      .filter(p => p.isPreset)
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+  }
+
+  async list(kind: 'room' | 'house'): Promise<Project[]> {
+    return (await this.all()).filter(p => p.kind === kind)
+  }
+
+  async listAll(): Promise<Project[]> {
+    return (await this.all()).filter(p => p.publishedAt)
+  }
+
+  async save(project: Project): Promise<void> {
+    const file = path.join(this.dir, `${safeId(project.id)}.json`)
+    // Once published a preset stays published; a draft save never un-publishes it.
+    const previous = await readJson<StoredProject>(file)
+    await writeJson(file, {
+      ...project,
+      isPreset: true,
+      publishedAt: project.publishedAt?.toISOString() ?? previous?.publishedAt ?? null,
+      createdAt: project.createdAt.toISOString(),
+      updatedAt: project.updatedAt.toISOString(),
+    })
+  }
+
+  async setPublished(id: string, publishedAt: Date | null): Promise<void> {
+    const file = path.join(this.dir, `${safeId(id)}.json`)
+    const stored = await readJson<StoredProject>(file)
+    if (!stored?.isPreset) throw new NotFoundError(`Preset ${id} not found`)
+    await writeJson(file, { ...stored, publishedAt: publishedAt?.toISOString() ?? null })
+  }
+
+  async delete(id: string): Promise<void> {
+    const file = path.join(this.dir, `${safeId(id)}.json`)
+    const stored = await readJson<StoredProject>(file)
+    if (!stored?.isPreset) throw new NotFoundError(`Preset ${id} not found`)
+    await rm(file)
+  }
+}
+
+
 /** Development library: every item placed in any local project, one entry per library id. */
+type StoredLibraryItem = Omit<LibraryItem, 'createdAt'> & { createdAt: string; ownerId?: string }
+
 export class LocalFurnitureLibrary implements FurnitureLibrary {
+  /** Items saved from Add furniture before they are placed in any room. */
+  private readonly dir = path.join(LOCAL_DATA_DIR, 'library')
+
   constructor(private readonly projects: LocalProjectRepository) {}
+
+  async add(item: LibraryItem, ownerId: string): Promise<void> {
+    await writeJson(path.join(this.dir, `${safeId(item.id)}.json`), { ...item, ownerId, createdAt: item.createdAt.toISOString() })
+  }
 
   async list(ownerId: string): Promise<LibraryItem[]> {
     const items = new Map<string, LibraryItem>()
@@ -118,6 +181,8 @@ export class LocalFurnitureLibrary implements FurnitureLibrary {
           modelUrl: f.modelUrl,
           sourceImageUrl: f.sourceImageUrl,
           sellerUrl: f.sellerUrl,
+          category: f.category ?? null,
+          remark: f.remark ?? null,
           priceRM: f.priceRM,
           generationJobId: f.generationJobId,
           usedIn: p.name,
@@ -126,7 +191,10 @@ export class LocalFurnitureLibrary implements FurnitureLibrary {
         })
       }
     }
-    return [...items.values()]
+    for (const stored of await listJson<StoredLibraryItem>(this.dir)) {
+      if (stored.ownerId === ownerId && !items.has(stored.id)) items.set(stored.id, { ...stored, createdAt: new Date(stored.createdAt) })
+    }
+    return [...items.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
   }
 }
 
@@ -219,6 +287,24 @@ export class LocalConceptRepository implements ConceptRepository {
       if (stored && new Date(stored.createdAt) >= since) count++
     }
     return count
+  }
+}
+
+/** Development store for model snapshots: one JSON map of key to image URL. */
+export class LocalModelThumbnailRepository implements ModelThumbnailRepository {
+  private readonly file = path.join(LOCAL_DATA_DIR, 'model-thumbnails.json')
+
+  async find(keys: readonly string[]): Promise<Record<string, string>> {
+    const all = (await readJson<Record<string, string>>(this.file)) ?? {}
+    return Object.fromEntries(keys.filter(k => all[k]).map(k => [k, all[k]]))
+  }
+
+  async saveIfAbsent(key: string, imageUrl: string): Promise<string> {
+    const all = (await readJson<Record<string, string>>(this.file)) ?? {}
+    if (all[key]) return all[key]
+    all[key] = imageUrl
+    await writeJson(this.file, all)
+    return imageUrl
   }
 }
 

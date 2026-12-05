@@ -7,13 +7,15 @@ import type { FileStorage } from '@/application/ports/file-storage'
 import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
 import type { ImageGenerator } from '@/application/ports/image-generator'
+import type { ModelThumbnailRepository } from '@/application/ports/model-thumbnail-repository'
 import type { ListingExtractor } from '@/application/ports/listing-extractor'
+import type { CategoryRepository } from '@/application/ports/category-repository'
 import type { PresetCatalogue } from '@/application/ports/preset-catalogue'
-import type { ProjectRepository } from '@/application/ports/project-repository'
+import type { PresetProjectRepository, ProjectRepository } from '@/application/ports/project-repository'
 import type { UserRepository } from '@/application/ports/user-repository'
 import { GetUser, SignIn, SignUp } from '@/application/use-cases/accounts'
 import { ExtractListingDetails } from '@/application/use-cases/extract-listing-details'
-import { ListFurnitureLibrary } from '@/application/use-cases/furniture-library'
+import { AddLibraryItem, ListFurnitureLibrary } from '@/application/use-cases/furniture-library'
 import { GenerateConcepts } from '@/application/use-cases/generate-concepts'
 import { RequestFurnitureGeneration, SyncGenerationJob } from '@/application/use-cases/generation'
 import { ImportModel } from '@/application/use-cases/import-model'
@@ -26,29 +28,51 @@ import {
   SaveProject,
   ShareProject,
 } from '@/application/use-cases/projects'
+import { AddCategory, ListCategories, RenameCategory } from '@/application/use-cases/categories'
 import { AddPreset, ListPresets, RetirePreset, UpdatePreset } from '@/application/use-cases/preset-catalogue'
 import { PublishRoom } from '@/application/use-cases/publish-room'
 import { GetSharedRoom, ShareToWeb, SignInToWeb } from '@/application/use-cases/share-to-web'
+import {
+  ClonePresetProject,
+  DeletePresetProject,
+  SetPresetPublished,
+  ListAllPresetProjects,
+  ListPresetProjects,
+  SavePresetProject,
+} from '@/application/use-cases/preset-projects'
 import { UploadImage } from '@/application/use-cases/upload-image'
+import { GetModelThumbnails, SaveModelThumbnail } from '@/application/use-cases/model-thumbnails'
 import { ChatWithImagine } from '@/application/use-cases/imagine-chat'
 import type { ChatModel } from '@/application/ports/chat-model'
 import { GeminiConceptBriefWriter } from './gemini/gemini-concept-brief-writer'
 import { GeminiChatModel } from './gemini/gemini-chat-model'
-import { GeminiImageGenerator } from './gemini/gemini-image-generator'
+import { DEFAULT_POLLINATIONS_IMAGE_MODEL, DEFAULT_POLLINATIONS_IMAGE_SIZE, PollinationsImageGenerator } from './pollinations/pollinations-image-generator'
 import { UnavailableChatModel, UnavailableConceptBriefWriter, UnavailableImageGenerator } from './gemini/unavailable'
 import { GltfTransformModelProcessor } from './gltf/gltf-transform-model-processor'
 import { Hi3DAssetGenerator, hi3dQuality, UnavailableAssetGenerator } from './hi3d/hi3d-asset-generator'
 import { UnavailableListingExtractor, VisionListingExtractor } from './llm/vision-listing-extractor'
+import {
+  LocalConceptRepository,
+  LocalFileStorage,
+  LocalFurnitureLibrary,
+  LocalGenerationJobRepository,
+  LocalModelThumbnailRepository,
+  LocalPresetProjectRepository,
+  LocalProjectRepository,
+  LocalUserRepository,
+} from './local/local-store'
 import { ScryptPasswordHasher } from './auth/scrypt-hasher'
 import { SupabaseUserRepository } from './supabase/user-repository'
-import { LocalConceptRepository, LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalProjectRepository, LocalUserRepository } from './local/local-store'
+import { SupabaseModelThumbnailRepository } from './supabase/model-thumbnail-repository'
+import { LocalCategoryRepository } from './local/local-categories'
 import { LocalPresetCatalogue } from './local/local-presets'
 import { createSupabaseServerClient } from './supabase/client'
+import { SupabaseCategoryRepository } from './supabase/category-repository'
 import { SupabaseConceptRepository } from './supabase/concept-repository'
 import { SupabaseFileStorage } from './supabase/file-storage'
 import { SupabaseGenerationJobRepository } from './supabase/generation-job-repository'
 import { SupabasePresetCatalogue } from './supabase/preset-catalogue'
-import { SupabaseFurnitureLibrary, SupabaseProjectRepository } from './supabase/project-repository'
+import { SupabaseFurnitureLibrary, SupabasePresetProjectRepository, SupabaseProjectRepository } from './supabase/project-repository'
 import { HttpWebPublisher } from './web/http-web-publisher'
 import { systemClock, uuidGenerator } from './system/system'
 
@@ -57,7 +81,7 @@ const env = (name: string) => process.env[name]?.trim() || undefined
 /** Most Hi3D generations started in any rolling 24 hours (each costs paid credits). */
 const DEFAULT_HI3D_DAILY_LIMIT = 20
 
-/** Most text-to-image requests (2 images each) in any rolling 24 hours. About US$8/day on Nano Banana Pro. */
+/** Most text-to-image requests (2 images each) in any rolling 24 hours. About US$0.24/day on Pollinations Z-Image Turbo. */
 const DEFAULT_IMAGE_DAILY_LIMIT = 30
 
 /** Most MuatImagine chat messages in any rolling 24 hours, across all users (counted in memory). */
@@ -68,6 +92,13 @@ function dailyLimit(name: string, fallback: number): number {
   if (raw === undefined) return fallback
   const value = Number(raw)
   if (!Number.isInteger(value) || value < 0) throw new Error(`${name} must be a whole number >= 0, got "${raw}"`)
+  return value
+}
+
+function imageSize(raw: string | undefined): number {
+  if (raw === undefined) return DEFAULT_POLLINATIONS_IMAGE_SIZE
+  const value = Number(raw)
+  if (!Number.isInteger(value) || value < 256) throw new Error(`POLLINATIONS_IMAGE_SIZE must be a whole number >= 256, got "${raw}"`)
   return value
 }
 
@@ -88,7 +119,8 @@ export function serviceStatus(): ServiceStatus {
     llm: Boolean(env('LLM_API_KEY')),
     webShare: !env('MUAT_WEB_URL') ? 'off' : env('MUAT_WEB_TOKEN') ? 'ready' : 'needs-signin',
     webUrl: env('MUAT_WEB_URL') ?? null,
-    imageGen: Boolean(env('GEMINI_API_KEY')),
+    // Gemini writes the brief, Pollinations draws it: text to 3D needs both.
+    imageGen: Boolean(env('GEMINI_API_KEY') && env('POLLINATIONS_API_KEY')),
   }
 }
 
@@ -96,31 +128,40 @@ export function serviceStatus(): ServiceStatus {
 function buildContainer() {
   const status = serviceStatus()
   let projects: ProjectRepository
+  let presetProjects: PresetProjectRepository
   let jobs: GenerationJobRepository
   let storage: FileStorage
   let concepts: ConceptRepository
   let library: FurnitureLibrary
   let catalogue: PresetCatalogue
   let users: UserRepository
+  let categories: CategoryRepository
+  let thumbnails: ModelThumbnailRepository
   if (status.storage === 'supabase') {
     const db = createSupabaseServerClient()
     projects = new SupabaseProjectRepository(db)
+    presetProjects = new SupabasePresetProjectRepository(db)
     jobs = new SupabaseGenerationJobRepository(db)
     storage = new SupabaseFileStorage(db)
     concepts = new SupabaseConceptRepository(db)
     library = new SupabaseFurnitureLibrary(db)
     catalogue = new SupabasePresetCatalogue(db)
     users = new SupabaseUserRepository(db)
+    categories = new SupabaseCategoryRepository(db)
+    thumbnails = new SupabaseModelThumbnailRepository(db)
   } else {
     console.warn('[muat] Supabase is not configured: storing projects and files under .data/ (development only)')
     const local = new LocalProjectRepository()
     projects = local
+    presetProjects = new LocalPresetProjectRepository()
     library = new LocalFurnitureLibrary(local)
     catalogue = new LocalPresetCatalogue()
+    categories = new LocalCategoryRepository()
     jobs = new LocalGenerationJobRepository()
     storage = new LocalFileStorage()
     concepts = new LocalConceptRepository()
     users = new LocalUserRepository()
+    thumbnails = new LocalModelThumbnailRepository()
   }
 
   // The Hi3D API takes the image as a file upload, so it reads the stored image back.
@@ -142,11 +183,18 @@ function buildContainer() {
   const webUrl = env('MUAT_WEB_URL')
   const web = webUrl ? new HttpWebPublisher(webUrl, env('MUAT_WEB_TOKEN') ?? null) : null
 
-  // Text to 3D: a Gemini text model reads the description, Nano Banana draws it, Hi3D builds it.
+  // Text to 3D: a Gemini text model reads the description, Pollinations draws it, Hi3D builds it.
   const geminiKey = env('GEMINI_API_KEY')
   const gemini = geminiKey ? new GoogleGenAI({ apiKey: geminiKey }) : null
   const briefWriter: ConceptBriefWriter = gemini ? new GeminiConceptBriefWriter(gemini, env('GEMINI_TEXT_MODEL')) : new UnavailableConceptBriefWriter()
-  const imageGenerator: ImageGenerator = gemini ? new GeminiImageGenerator(gemini, env('GEMINI_IMAGE_MODEL')) : new UnavailableImageGenerator()
+  const pollinationsKey = env('POLLINATIONS_API_KEY')
+  const imageGenerator: ImageGenerator = pollinationsKey
+    ? new PollinationsImageGenerator(
+        pollinationsKey,
+        env('POLLINATIONS_IMAGE_MODEL') ?? DEFAULT_POLLINATIONS_IMAGE_MODEL,
+        imageSize(env('POLLINATIONS_IMAGE_SIZE')),
+      )
+    : new UnavailableImageGenerator()
   // MuatImagine chat: Gemini only (GEMINI_API_KEY from Google AI Studio).
   const chatModel: ChatModel = gemini ? new GeminiChatModel(gemini, env('GEMINI_CHAT_MODEL')) : new UnavailableChatModel()
 
@@ -162,10 +210,20 @@ function buildContainer() {
     getProject: new GetProject(projects),
     deleteProject: new DeleteProject(projects),
     listFurnitureLibrary: new ListFurnitureLibrary(library),
+    addLibraryItem: new AddLibraryItem(library, uuidGenerator, systemClock),
     listPresets: new ListPresets(catalogue),
-    addPreset: new AddPreset(catalogue, uuidGenerator, systemClock),
-    updatePreset: new UpdatePreset(catalogue),
+    addPreset: new AddPreset(catalogue, categories, uuidGenerator, systemClock),
+    updatePreset: new UpdatePreset(catalogue, categories),
+    listCategories: new ListCategories(categories, catalogue),
+    addCategory: new AddCategory(categories, uuidGenerator, systemClock),
+    renameCategory: new RenameCategory(categories, catalogue, systemClock),
     retirePreset: new RetirePreset(catalogue),
+    listPresetProjects: new ListPresetProjects(presetProjects),
+    listAllPresetProjects: new ListAllPresetProjects(presetProjects),
+    savePresetProject: new SavePresetProject(presetProjects, catalogue, uuidGenerator, systemClock),
+    setPresetPublished: new SetPresetPublished(presetProjects, systemClock),
+    deletePresetProject: new DeletePresetProject(presetProjects),
+    clonePresetProject: new ClonePresetProject(presetProjects, projects, uuidGenerator, systemClock),
     saveProject: new SaveProject(projects, systemClock),
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),
     getSharedProject: new GetSharedProject(projects),
@@ -174,6 +232,8 @@ function buildContainer() {
     shareToWeb: web ? new ShareToWeb(projects, storage, web) : null,
     publishRoom: new PublishRoom(storage, projects, uuidGenerator, systemClock),
     uploadImage: new UploadImage(storage, uuidGenerator),
+    getModelThumbnails: new GetModelThumbnails(thumbnails),
+    saveModelThumbnail: new SaveModelThumbnail(thumbnails, storage, uuidGenerator, systemClock),
     extractListingDetails: new ExtractListingDetails(storage, extractor),
     importModel: new ImportModel(processor, storage, uuidGenerator),
     requestFurnitureGeneration: new RequestFurnitureGeneration(projects, generator, jobs, uuidGenerator, systemClock, dailyLimit('HI3D_DAILY_LIMIT', DEFAULT_HI3D_DAILY_LIMIT)),

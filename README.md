@@ -51,7 +51,7 @@ A desktop room lives only on your computer, so **Share** in the desktop app publ
 shows a link and QR code that open in any browser or in the desktop app. Nothing leaves your computer
 until you press the publish button. A room keeps one link: publishing again updates the same shared room, and the link and QR code keep working.
 
-- **Web host setup:** run migration `0008_accounts.sql`, set `AUTH_SECRET` (see Accounts below) and redeploy.
+- **Web host setup:** run migration `0016_accounts.sql` (after 0015), set `AUTH_SECRET` (see Accounts below) and redeploy.
 - **Desktop setup:** create an account on the web version (`/signup`), then under Settings, "Web account", sign in with it.
   The session token is stored encrypted on the computer; the password is not kept. Without it, Share asks you to sign in.
 - **Opening a link in the desktop app:** Settings, "Open a shared room", paste the link.
@@ -67,7 +67,7 @@ someone else's room answers 404. Shared links (`/shared/<token>`) stay public an
 - **`AUTH_SECRET`** (server environment, at least 16 characters, required in production): signs sessions. Changing it signs everyone out.
   `npm run dev` falls back to a development secret. The desktop app creates its own, encrypted on the computer.
 - **`ADMIN_EMAILS`** (comma-separated): these accounts get the furniture catalogue tools.
-- Accounts live in `public.app_users` (Supabase, migration `0008`) or `.data/users/` (local mode, per-computer; the desktop app has its own accounts).
+- Accounts live in `public.app_users` (Supabase, migration `0016`) or `.data/users/` (local mode, per-computer; the desktop app has its own accounts).
 - Rooms made before accounts existed have no owner and are visible to nobody. Hand them over in the SQL editor:
   `update public.projects set owner_id = '<user id>' where owner_id is null;`
 

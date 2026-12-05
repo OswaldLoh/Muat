@@ -7,7 +7,7 @@ import { NotFoundError } from '@/domain/shared/errors'
 
 type JobRow = {
   id: string
-  project_id: string
+  project_id: string | null
   external_job_id: string
   image_urls: string[]
   status: 'pending' | 'ready' | 'failed'

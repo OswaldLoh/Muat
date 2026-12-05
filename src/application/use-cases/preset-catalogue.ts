@@ -1,6 +1,8 @@
 import { newPreset, type NewPresetInput, type Preset } from '@/domain/furniture/preset'
+import type { CategoryRepository } from '../ports/category-repository'
 import type { PresetCatalogue } from '../ports/preset-catalogue'
 import type { Clock, IdGenerator } from '../ports/system'
+import { existingCategory } from './categories'
 
 export class ListPresets {
   constructor(private readonly catalogue: PresetCatalogue) {}
@@ -14,12 +16,14 @@ export class ListPresets {
 export class AddPreset {
   constructor(
     private readonly catalogue: PresetCatalogue,
+    private readonly categories: CategoryRepository,
     private readonly ids: IdGenerator,
     private readonly clock: Clock,
   ) {}
 
   async execute(input: NewPresetInput): Promise<Preset> {
-    const preset = newPreset({ ...input, id: this.ids.next(), now: this.clock.now() })
+    const category = await existingCategory(this.categories, input.category)
+    const preset = newPreset({ ...input, category, id: this.ids.next(), now: this.clock.now() })
     await this.catalogue.add(preset)
     return preset
   }
@@ -27,12 +31,16 @@ export class AddPreset {
 
 /** Administrators only. Rooms already using the preset show the new model and photo on their next load. */
 export class UpdatePreset {
-  constructor(private readonly catalogue: PresetCatalogue) {}
+  constructor(
+    private readonly catalogue: PresetCatalogue,
+    private readonly categories: CategoryRepository,
+  ) {}
 
   async execute(input: NewPresetInput & { id: string }): Promise<Preset> {
     // Same rules as adding; the stored creation date is kept by the catalogue.
-    const { id, name, category, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM } = newPreset({ ...input, now: new Date() })
-    return this.catalogue.update({ id, name, category, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM })
+    const known = await existingCategory(this.categories, input.category)
+    const { id, name, category, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM, remark } = newPreset({ ...input, category: known, now: new Date() })
+    return this.catalogue.update({ id, name, category, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM, remark })
   }
 }
 

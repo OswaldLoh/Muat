@@ -1,4 +1,4 @@
--- Real accounts. Run after 0007. Sign-up, sign-in and ownership are handled by the Muat server with the service-role key,
+-- Real accounts. Run after 0015. Sign-up, sign-in and ownership are handled by the Muat server with the service-role key,
 -- so these tables stay closed to the public anon key (RLS on, no policies).
 
 create table if not exists public.app_users (
@@ -20,3 +20,7 @@ grant select, insert on public.app_users to service_role;
 --   update public.projects set owner_id = '<user id>' where owner_id is null;
 alter table public.projects add column if not exists owner_id uuid references public.app_users(id) on delete cascade;
 create index if not exists projects_owner_idx on public.projects (owner_id, updated_at desc);
+
+-- Furniture saved from Add furniture without a room belongs to whoever saved it.
+alter table public.furniture_items add column if not exists owner_id uuid references public.app_users(id) on delete cascade;
+create index if not exists furniture_items_owner_idx on public.furniture_items (owner_id);

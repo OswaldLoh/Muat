@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { getContainer } from '@/infrastructure/container'
 import { handle } from '@/presentation/http/handle'
 
-/** Two Nano Banana Pro images in parallel plus a short text call: allow well over the usual 30–60 s. */
+/** Two Pollinations images in parallel plus a short text call: allow well over the usual 30–60 s. */
 export const maxDuration = 120
 
 const body = z.object({ prompt: z.string() })

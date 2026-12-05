@@ -11,11 +11,18 @@ export type ProjectDto = {
   kind: ProjectKind
   plan: Plan
   shareToken: string | null
+  /** Preset rooms/houses only (administrators open these in the planner). */
+  isPreset?: boolean
+  description?: string | null
+  /** Null while a preset is a draft. */
+  publishedAt?: string | null
   createdAt: string
   updatedAt: string
 }
 
 export type SharedProjectDto = { name: string; plan: Plan; updatedAt: string }
+
+export type PresetProjectDto = ProjectDto & { isPreset: true; description: string | null }
 
 export type ListingDetailsDto = {
   name: string | null
@@ -36,6 +43,8 @@ export type LibraryItemDto = {
   modelUrl: string | null
   sourceImageUrl: string | null
   sellerUrl: string | null
+  category: string | null
+  remark: string | null
   priceRM: number | null
   generationJobId: string | null
   usedIn: string | null
@@ -153,11 +162,37 @@ export const api = {
   getShared: (token: string) => request<SharedProjectDto>(`/api/shared/${encodeURIComponent(token)}`),
   uploadImage,
   extractListing: (imageUrl: string) => request<ListingDetailsDto>('/api/listings/extract', json('POST', { imageUrl })),
-  requestGeneration: (projectId: string, imageUrls: string[]) =>
+  /** projectId null: an item made outside any room (Add furniture). */
+  requestGeneration: (projectId: string | null, imageUrls: string[]) =>
     request<GenerationJobDto>('/api/generations', json('POST', { projectId, imageUrls })),
   getGeneration: (id: string) => request<GenerationJobDto>(`/api/generations/${encodeURIComponent(id)}`),
   uploadModel,
   generateConcept: (prompt: string) => request<ConceptDto>('/api/concepts', json('POST', { prompt })),
+  addLibraryItem: (item: {
+    name: string
+    dims: Dimensions
+    priceRM: number | null
+    sourceImageUrl: string | null
+    modelUrl: string | null
+    category?: string | null
+    remark?: string | null
+    generationJobId?: string | null
+  }) => request<LibraryItemDto>('/api/furniture', json('POST', item)),
+  listSuggested: () => request<PresetProjectDto[]>('/api/suggested'),
+  listPresetRooms: () => request<PresetProjectDto[]>('/api/catalogue/rooms'),
+  listPresetHouses: () => request<PresetProjectDto[]>('/api/catalogue/houses'),
+  clonePreset: (presetId: string) => request<ProjectDto>(`/api/suggested/${encodeURIComponent(presetId)}/clone`, { method: 'POST' }),
+  savePresetProject: (input: { id?: string; name: string; kind: ProjectKind; description: string | null; plan: Plan; publish?: boolean }) => {
+    const { id, ...body } = input
+    return request<PresetProjectDto>(
+      id ? `/api/admin/preset-projects/${encodeURIComponent(id)}` : '/api/admin/preset-projects',
+      json(id ? 'PATCH' : 'POST', body),
+    )
+  },
+  setPresetPublished: (id: string, published: boolean) =>
+    request<void>(`/api/admin/preset-projects/${encodeURIComponent(id)}/publish`, json('PUT', { published })),
+  deletePresetProject: (id: string) =>
+    request<void>(`/api/admin/preset-projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   login: (email: string, password: string) => request<{ ok: true }>('/api/auth/login', json('POST', { email, password })),
   signup: (name: string, email: string, password: string) => request<{ ok: true }>('/api/auth/signup', json('POST', { name, email, password })),
   logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),

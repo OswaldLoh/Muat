@@ -5,19 +5,35 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { catalogueApi } from "../catalogue/catalogue-api";
 import { resetCurrentUser, useCurrentUser } from "../auth/current-user";
-import { useT } from "../i18n/provider";
 import { api } from "../editor/api";
 import { Icon } from "../ui/icon";
-import { Brand, LanguageSwitch } from "../ui/primitives";
+import { useT } from "../i18n/provider";
+import { Brand } from "../ui/primitives";
 import styles from "./product-sidebar.module.css";
 
-export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses" | "imagine" | "catalogue" | "settings" }) {
+type SidebarKey =
+  | "home"
+  | "rooms"
+  | "houses"
+  | "furniture"
+  | "suggested"
+  | "imagine"
+  | "settings"
+  | "catalogue-furniture"
+  | "catalogue-rooms"
+  | "catalogue-houses"
+  | "categories";
+
+export function ProductSidebar({ active }: { active: SidebarKey }) {
+  const t = useT();
   const router = useRouter();
+  const user = useCurrentUser();
   const [signingOut, setSigningOut] = useState(false);
   // Only the administrator sees the catalogue tools; everyone else gets admin: false.
-  const t = useT();
-  const user = useCurrentUser();
   const [admin, setAdmin] = useState(false);
+  // On the home page, which of the home/rooms/houses/furniture sections the viewport is centred on.
+  // Pages that are not the home page (imagine, catalogue, categories) ignore this.
+  const [scrollActive, setScrollActive] = useState<SidebarKey>(active);
   useEffect(() => {
     let live = true;
     catalogueApi
@@ -28,6 +44,41 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
       live = false;
     };
   }, []);
+
+  const isHomePage =
+    active === "home" || active === "rooms" || active === "houses" || active === "furniture" || active === "suggested";
+  useEffect(() => {
+    if (!isHomePage) return;
+    const ids: Array<{ id: string; key: SidebarKey }> = [
+      { id: "suggested", key: "suggested" },
+      { id: "rooms", key: "rooms" },
+      { id: "houses", key: "houses" },
+      { id: "furniture", key: "furniture" },
+    ];
+    const targets = ids.map(({ id, key }) => ({ el: document.getElementById(id), key })).filter((t): t is { el: HTMLElement; key: SidebarKey } => !!t.el);
+    const update = () => {
+      // The section whose head has crossed a line a quarter down the viewport is the current one.
+      // Nothing above the line yet means we're still in the hero: "home".
+      const line = window.innerHeight * 0.25;
+      let current: SidebarKey = "home";
+      for (const { el, key } of targets) {
+        if (el.getBoundingClientRect().top <= line) current = key;
+      }
+      setScrollActive(current);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [isHomePage]);
+
+  const effective: SidebarKey = isHomePage ? scrollActive : active;
+
+  // Catalogue starts expanded when one of its pages is open, collapsed elsewhere.
+  const [catalogueOpen, setCatalogueOpen] = useState(active.startsWith("catalogue-"));
 
   const signOut = async () => {
     setSigningOut(true);
@@ -41,22 +92,26 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
     <aside className="product-sidebar">
       <Brand href="/app" />
       <nav aria-label={t("app.nav.aria")}>
-        <Link className={active === "home" ? "active" : ""} href="/app">
+        <Link className={effective === "home" ? "active" : ""} href="/app">
           <span>⌂</span>{t("app.nav.home")}
         </Link>
-        <Link className={active === "rooms" ? "active" : ""} href="/app#rooms">
+        <Link className={effective === "suggested" ? "active" : ""} href="/app#suggested">
+          <Icon name="spark" size={18} />
+          {t("app.nav.suggested")}
+        </Link>
+        <Link className={effective === "rooms" ? "active" : ""} href="/app#rooms">
           <Icon name="layers" size={18} />
           {t("app.nav.rooms")}
         </Link>
-        <Link className={active === "houses" ? "active" : ""} href="/app#houses">
+        <Link className={effective === "houses" ? "active" : ""} href="/app#houses">
           <Icon name="scan" size={18} />
           {t("app.nav.houses")}
         </Link>
-        <Link href="/app#furniture">
+        <Link className={effective === "furniture" ? "active" : ""} href="/app#furniture">
           <Icon name="move" size={18} />
           {t("app.nav.furniture")}
         </Link>
-        <Link className={active === "imagine" ? "active" : ""} href="/app/imagine">
+        <Link className={effective === "imagine" ? "active" : ""} href="/app/imagine">
           <Icon name="chat" size={18} />
           MuatImagine
         </Link>
@@ -69,14 +124,39 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
       {admin && (
         <nav className={styles.adminNav} aria-label={t("app.nav.admin")}>
           <span className={styles.adminLabel}>{t("app.nav.admin")}</span>
-          <Link className={active === "catalogue" ? "active" : ""} href="/app/catalogue">
-            <Icon name="spark" size={18} />
-            {t("app.nav.catalogue")}
+          <div className={styles.subNavGroup}>
+            <button
+              type="button"
+              className={styles.subNavHeader}
+              aria-expanded={catalogueOpen}
+              aria-controls="catalogue-subnav"
+              onClick={() => setCatalogueOpen((open) => !open)}
+            >
+              <Icon name="spark" size={18} />
+              {t("app.nav.catalogueMenu")}
+              <span className={`${styles.chevron} ${catalogueOpen ? styles.chevronOpen : ""}`} aria-hidden="true">
+                <Icon name="chevron" size={14} />
+              </span>
+            </button>
+            <div className={styles.subNavChildren} id="catalogue-subnav" hidden={!catalogueOpen}>
+              <Link className={active === "catalogue-furniture" ? "active" : ""} href="/app/catalogue/furniture">
+                {t("app.nav.catalogue")}
+              </Link>
+              <Link className={active === "catalogue-rooms" ? "active" : ""} href="/app/catalogue/rooms">
+                {t("app.nav.rooms")}
+              </Link>
+              <Link className={active === "catalogue-houses" ? "active" : ""} href="/app/catalogue/houses">
+                {t("app.nav.houses")}
+              </Link>
+            </div>
+          </div>
+          <Link className={active === "categories" ? "active" : ""} href="/app/categories">
+            <Icon name="layers" size={18} />
+            {t("app.nav.categories")}
           </Link>
         </nav>
       )}
       <div className="product-sidebar__bottom">
-        <LanguageSwitch />
         <Link href="/">
           <Icon name="chevron" size={18} />
           {t("app.nav.back")}

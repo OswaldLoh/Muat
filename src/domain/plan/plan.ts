@@ -30,6 +30,12 @@ export type Opening = Readonly<{
   sill: number
   /** Required for doors, absent otherwise. */
   swing?: DoorSwing
+  /**
+   * 3D model shown in the opening (doors and windows only), picked from the catalogue's Door or
+   * Window category. Stretched to the opening's width × height × the wall's thickness. Absent =
+   * the plain opening (door swing lines, window glass).
+   */
+  model?: OpeningModel | null
 }>
 
 /** Where an item stands: on the floor, or hung on a wall (clock, picture, wall shelf). Plans saved before this existed mean 'floor'. */
@@ -37,6 +43,8 @@ export type Placement = 'floor' | 'wall'
 
 /** What a wall item is, which sets its default mounting height. */
 export type MountKind = 'clock' | 'picture' | 'mirror' | 'shelf' | 'tv' | 'light' | 'other'
+/** A catalogue preset applied to a door or window. The URL is kept so the room needs no lookup to draw it. */
+export type OpeningModel = Readonly<{ presetId: string; name: string; modelUrl: string }>
 
 export type Furniture = Readonly<{
   id: string
@@ -60,6 +68,10 @@ export type Furniture = Readonly<{
   placement?: Placement
   /** Only meaningful for wall items. */
   mountKind?: MountKind | null
+  /** Category name from the categories list (optional: items saved before categories have none). */
+  category?: string | null
+  /** What an "Other" item is; null for every other category. */
+  remark?: string | null
   /**
    * The furniture library entry (3D model, photo, seller) this item uses. Absent for an item not yet
    * saved, or one saved before the library existed: it then becomes its own library entry on save.

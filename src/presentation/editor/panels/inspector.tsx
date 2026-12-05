@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useI18n, useT } from "../../i18n/provider";
 import type { Furniture, Opening, Plan, Room, Wall } from "@/domain/plan/plan";
 import { moveFurniture, resizeFurniture, rotateFurniture, setFurnitureElevation, updateWall } from "@/domain/plan/plan-operations";
 import { moveRoom, resizeRoom, roomInterior, roomSize } from "@/domain/plan/rooms";
@@ -9,12 +10,14 @@ import { planBounds } from "@/domain/plan/snapping";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { add, scale } from "@/domain/shared/vec2";
 import { CollapsibleSection } from "../../ui/collapsible";
-import { useI18n, useT } from "../../i18n/provider";
-import { LOCALE_LABELS } from "../../i18n/locales";
-import { Icon } from "../../ui/icon";
+import { FurnitureThumb } from "../../ui/furniture-thumb";
+import { OpeningModelPicker } from "./opening-model-picker";
 import { PlacementPicker } from "./placement-picker";
-import { Status } from "../../ui/primitives";
-import { api, ApiError, type ServiceStatusDto } from "../api";
+import { Icon } from "../../ui/icon";
+import { PoweredByHi3D, Status } from "../../ui/primitives";
+import { BusyLabel, Spinner } from "../../ui/spinner";
+import { catalogueApi } from "../../catalogue/catalogue-api";
+import { api, ApiError, type ProjectDto, type ServiceStatusDto } from "../api";
 import { innerLength } from "../scene/labels";
 import { editorStore, useEditor, useFit, usePlan } from "../store";
 
@@ -100,7 +103,10 @@ export function Inspector({ status }: { status: ServiceStatusDto | null }) {
   }
   if (selection?.kind === "opening") {
     const opening = plan.openings.find((o) => o.id === selection.id);
-    if (opening) return <OpeningInspector key={opening.id} opening={opening} readOnly={readOnly} />;
+    if (opening) {
+      const thickness = plan.walls.find((w) => w.id === opening.wallId)?.thickness ?? 10;
+      return <OpeningInspector key={opening.id} opening={opening} wallThickness={thickness} readOnly={readOnly} />;
+    }
   }
   if (selection?.kind === "room") {
     const room = (plan.rooms ?? []).find((r) => r.id === selection.id);
@@ -141,9 +147,16 @@ export function FurnitureInspector({
   const fit = useFit();
   const issues = fit.issues.filter((i) => i.furnitureIds.includes(item.id));
   const fileRef = useRef<HTMLInputElement>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [categories, setCategories] = useState<string[]>([]);
   const locked = item.locked || readOnly;
   const wallItem = item.placement === "wall";
+
+  useEffect(() => {
+    if (!focused || readOnly) return;
+    catalogueApi.categories().then((cats) => setCategories(cats.map((c) => c.name))).catch(() => {});
+  }, [focused, readOnly]);
 
   const attachGlb = async (file: File | undefined) => {
     if (!file) return;
@@ -160,12 +173,12 @@ export function FurnitureInspector({
     }
   };
 
-  const retryHi3d = async () => {
-    if (!projectId || !item.sourceImageUrl) return;
+  /** Starts Hi3D image-to-3D for this item. Works outside a room too (Add furniture: projectId null). */
+  const startHi3d = async (imageUrl: string) => {
     const store = editorStore.getState();
     store.setItemGen(item.id, { status: "starting" });
     try {
-      const started = await api.requestGeneration(projectId, [item.sourceImageUrl]);
+      const started = await api.requestGeneration(projectId, [imageUrl]);
       store.setItemGen(item.id, null);
       store.setItemJob(item.id, started.id);
       store.setJob(started.id, { status: "pending", step: null });
@@ -173,6 +186,30 @@ export function FurnitureInspector({
       store.setItemGen(item.id, { status: "error", reason: error instanceof ApiError ? error.message : t("insp.hi3dStartFailed") });
     }
   };
+
+  const retryHi3d = () => item.sourceImageUrl && startHi3d(item.sourceImageUrl);
+
+  /** "Generate 3D from a photo": upload the photo, keep it as the item's photo, then start Hi3D. */
+  const generateFromPhoto = async (file: File | undefined) => {
+    if (photoRef.current) photoRef.current.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      editorStore.getState().notify("error", "Use a JPEG, PNG or WebP photo (iPhone HEIC photos: share them as JPEG)");
+      return;
+    }
+    setBusy("Uploading photo…");
+    try {
+      const { url } = await api.uploadImage(file);
+      editorStore.getState().renameItem(item.id, { sourceImageUrl: url });
+      setBusy(null);
+      await startHi3d(url);
+    } catch (error) {
+      editorStore.getState().notify("error", error instanceof ApiError ? error.message : "Uploading the photo failed");
+      setBusy(null);
+    }
+  };
+
+  const generating = gen?.status === "starting" || job?.status === "pending";
 
   const modelState = item.modelUrl
     ? { type: "fits" as const, label: t("insp.model.has"), note: t("insp.model.scaled", { dims: formatDimensions(item.dims) }) }
@@ -190,23 +227,24 @@ export function FurnitureInspector({
     <div className="properties-panel">
       <div className="selection-title">
         <div className="selection-thumb">
-          {item.sourceImageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={item.sourceImageUrl} alt="" />
-          ) : (
-            <span />
-          )}
+          <FurnitureThumb modelUrl={item.modelUrl} sourceImageUrl={item.sourceImageUrl} fallback={<span className="selection-thumb__box" />} />
         </div>
         <div>
-          <span className="eyebrow">{t("insp.selItem")}</span>
-          <h2>{item.name}</h2>
-          <p>{item.priceRM !== null ? `RM ${item.priceRM.toLocaleString(LOCALE_LABELS[locale].dateLocale)}` : t("insp.noPrice")}</p>
+          <span className="eyebrow">Selected item</span>
+          <h2>{item.name || "Unnamed item"}</h2>
+          <p>{item.priceRM !== null ? `RM ${item.priceRM.toLocaleString("en-MY")}` : "No price"}</p>
         </div>
       </div>
 
       <div className="property-section">
         <div className="model-state">
-          <Status type={modelState.type}>{modelState.label}</Status>
+          {generating ? (
+            <span className="model-state__busy">
+              <Spinner size={16} /> {modelState.label}
+            </span>
+          ) : (
+            <Status type={modelState.type}>{modelState.label}</Status>
+          )}
           <small>{modelState.note}</small>
         </div>
         {issues.length > 0 && !focused && (
@@ -218,17 +256,32 @@ export function FurnitureInspector({
             ))}
           </ul>
         )}
-        {!readOnly && !item.modelUrl && (
+        {!readOnly && !item.modelUrl && !generating && (
           <div className="inspector-model-actions">
             <input ref={fileRef} type="file" accept=".glb,model/gltf-binary" hidden onChange={(e) => attachGlb(e.target.files?.[0])} />
+            <input ref={photoRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => generateFromPhoto(e.target.files?.[0])} />
+            {status?.hi3d &&
+              (item.sourceImageUrl ? (
+                // The item already has a photo: build from it, or pick a different one.
+                <>
+                  <button className="app-button app-button--primary" type="button" disabled={Boolean(busy)} onClick={retryHi3d}>
+                    <Icon name="spark" size={16} /> {job?.status === "failed" || gen?.status === "error" ? "Retry 3D model from this photo" : "Generate 3D from this photo"}
+                  </button>
+                  <button className="app-button app-button--ghost" type="button" disabled={Boolean(busy)} onClick={() => photoRef.current?.click()}>
+                    <BusyLabel busy={busy === "Uploading photo…" && busy}>Use a different photo</BusyLabel>
+                  </button>
+                </>
+              ) : (
+                <button className="app-button app-button--primary" type="button" disabled={Boolean(busy)} onClick={() => photoRef.current?.click()}>
+                  <BusyLabel busy={busy === "Uploading photo…" && busy}>
+                    <Icon name="spark" size={16} /> Generate 3D from a photo
+                  </BusyLabel>
+                </button>
+              ))}
             <button className="app-button app-button--secondary" type="button" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
-              {busy ?? t("insp.attach")}
+              <BusyLabel busy={busy === "Uploading model…" && busy}>Upload 3D model (.glb)</BusyLabel>
             </button>
-            {(job?.status === "failed" || gen?.status === "error") && item.sourceImageUrl && status?.hi3d && projectId && (
-              <button className="app-button app-button--ghost" type="button" disabled={Boolean(busy)} onClick={retryHi3d}>
-                {t("insp.retry")}
-              </button>
-            )}
+            {status?.hi3d && <PoweredByHi3D className="flow-powered" size={14} />}
           </div>
         )}
       </div>
@@ -250,6 +303,36 @@ export function FurnitureInspector({
               min={0}
               onCommit={(v) => store.renameItem(item.id, { priceRM: v > 0 ? v : null })}
             />
+            {focused && (
+              <>
+                <label>
+                  <span>Category</span>
+                  <select
+                    value={item.category ?? ""}
+                    onChange={(e) => store.renameItem(item.id, { category: e.target.value || null, remark: e.target.value !== "Other" ? null : item.remark ?? null })}
+                  >
+                    <option value="">No category</option>
+                    {item.category && !categories.includes(item.category) && (
+                      <option value={item.category}>{item.category}</option>
+                    )}
+                    {categories.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+                {item.category?.toLowerCase() === "other" && (
+                  <label>
+                    <span>Describe this item</span>
+                    <input
+                      defaultValue={item.remark ?? ""}
+                      placeholder="e.g. Piano, fish tank, art piece"
+                      onBlur={(e) => store.renameItem(item.id, { remark: e.target.value.trim() || null })}
+                      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                    />
+                  </label>
+                )}
+              </>
+            )}
           </div>
         </CollapsibleSection>
       )}
@@ -377,10 +460,10 @@ function WallInspector({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readO
                 <Icon name="door" size={18} /> {t("insp.door")}
               </button>
               <button type="button" onClick={() => store.setTool("window")}>
-                <span aria-hidden="true">▭</span> {t("insp.window")}
+                <Icon name="window" size={18} /> Window
               </button>
               <button type="button" onClick={() => store.setTool("opening")}>
-                <span aria-hidden="true">┊</span> {t("insp.opening")}
+                <Icon name="opening" size={18} /> Opening
               </button>
             </div>
             <p className="inspector-hint">{t("insp.wall.then")}</p>
@@ -476,7 +559,9 @@ function WallColour({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readOnly
   );
 }
 
-function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: boolean }) {
+const openingName: Record<Opening["kind"], string> = { door: "Door", window: "Window", opening: "Open passage" };
+
+function OpeningInspector({ opening, wallThickness, readOnly }: { opening: Opening; wallThickness: number; readOnly: boolean }) {
   const t = useT();
   const store = editorStore.getState();
   const change = (patch: Partial<Opening>) => store.changeOpening({ ...opening, ...patch });
@@ -501,6 +586,11 @@ function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: b
           </div>
         )}
       </CollapsibleSection>
+      {opening.kind !== "opening" && (
+        <CollapsibleSection title={opening.kind === "door" ? "Door model" : "Window model"} className="property-section">
+          <OpeningModelPicker opening={opening} wallThickness={wallThickness} readOnly={readOnly} />
+        </CollapsibleSection>
+      )}
       {opening.kind === "door" && opening.swing && !readOnly && (
         <CollapsibleSection title={t("insp.swing")} className="property-section">
           <div className="segmented">
@@ -532,11 +622,18 @@ function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: b
 
 /**
  * The panel's creation form when nothing is selected: the room shell for a single room, or
- * "add a room" for a house (placed beside the existing rooms).
+ * "add a room" for a house (placed beside the existing rooms) — built fresh, or copied whole from
+ * one of the user's own pre-built rooms.
  */
 function QuickRoom({ house = false, roomCount = 0 }: { house?: boolean; roomCount?: number }) {
+  const [mode, setMode] = useState<"new" | "existing">("new");
+  if (house && mode === "existing") return <ExistingRoomPicker onBuildNew={() => setMode("new")} />;
+  return <NewRoomForm house={house} roomCount={roomCount} onUseExisting={house ? () => setMode("existing") : undefined} />;
+}
+
+function NewRoomForm({ house, roomCount, onUseExisting }: { house: boolean; roomCount: number; onUseExisting?: () => void }) {
   const t = useT();
-  const [name, setName] = useState(house ? (roomCount === 0 ? t("sb.type.Living room") : t("sb.type.Bedroom")) : "");
+  const [name, setName] = useState(house ? (roomCount === 0 ? "Living room" : "Bedroom") : "");
   const [width, setWidth] = useState(house && roomCount > 0 ? 360 : 420);
   const [depth, setDepth] = useState(house && roomCount > 0 ? 300 : 340);
   const [height, setHeight] = useState(270);
@@ -555,6 +652,16 @@ function QuickRoom({ house = false, roomCount = 0 }: { house?: boolean; roomCoun
         <h2>{house ? t("insp.quick.addRoom") : t("insp.quick.addShell")}</h2>
         <p>{house ? t("insp.quick.houseBody") : t("insp.quick.roomBody")}</p>
       </div>
+      {onUseExisting && (
+        <div className="segmented">
+          <button type="button" aria-pressed>
+            Build new
+          </button>
+          <button type="button" aria-pressed={false} onClick={onUseExisting}>
+            Use an existing room
+          </button>
+        </div>
+      )}
       <div className="quick-room-form__fields">
         {house && (
           <label>
@@ -600,6 +707,77 @@ function QuickRoom({ house = false, roomCount = 0 }: { house?: boolean; roomCoun
         {house ? t("insp.quick.addHouse") : t("insp.quick.add")} <Icon name="arrow" size={16} />
       </button>
     </form>
+  );
+}
+
+/**
+ * Picks one of the user's own pre-built rooms (a standalone room project with walls) and copies it
+ * whole — walls, doors, windows and furniture — in beside the house's other rooms.
+ */
+function ExistingRoomPicker({ onBuildNew }: { onBuildNew: () => void }) {
+  const projectId = useEditor((s) => s.projectId);
+  const [rooms, setRooms] = useState<ProjectDto[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    api
+      .listProjects()
+      .then((projects) => live && setRooms(projects.filter((p) => (p.kind ?? "room") === "room" && p.id !== projectId && p.plan.walls.length > 0)))
+      .catch((e) => live && setError(e instanceof ApiError ? e.message : "Couldn't load your rooms"));
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+
+  const add = async (room: ProjectDto) => {
+    setAdding(room.id);
+    try {
+      // Read it fresh: it may have changed since this list was loaded.
+      const fresh = await api.getProject(room.id);
+      editorStore.getState().addExistingRoom(fresh.plan, fresh.name);
+    } catch (e) {
+      editorStore.getState().notify("error", e instanceof ApiError ? e.message : "Couldn't add that room");
+    } finally {
+      setAdding(null);
+    }
+  };
+
+  return (
+    <div className="quick-room-form">
+      <div className="quick-room-form__head">
+        <div className="quick-room-form__icon">+</div>
+        <span className="eyebrow">From your rooms</span>
+        <h2>Use an existing room</h2>
+        <p>Copies its walls, doors, windows and furniture in beside the house&apos;s other rooms, exactly as built.</p>
+      </div>
+      <div className="segmented">
+        <button type="button" aria-pressed={false} onClick={onBuildNew}>
+          Build new
+        </button>
+        <button type="button" aria-pressed>
+          Use an existing room
+        </button>
+      </div>
+      {error && <p className="form-error">{error}</p>}
+      {!rooms && !error && <p className="layer-empty">Loading your rooms…</p>}
+      {rooms && rooms.length === 0 && <p className="layer-empty">No pre-built rooms yet: rooms you plan on their own (not inside a house) will show up here.</p>}
+      <div className="library-grid">
+        {rooms?.map((room) => (
+          <button type="button" key={room.id} disabled={adding !== null} onClick={() => add(room)}>
+            <div className="library-thumb">
+              <Icon name="layers" size={22} />
+            </div>
+            <b>{room.name}</b>
+            <small>
+              {room.plan.furniture.length} {room.plan.furniture.length === 1 ? "item" : "items"}
+            </small>
+            {adding === room.id && <Status type="tight">Adding…</Status>}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -656,10 +834,10 @@ function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readO
                 <Icon name="door" size={18} /> {t("insp.door")}
               </button>
               <button type="button" onClick={() => store.setTool("window")}>
-                <span aria-hidden="true">▭</span> {t("insp.window")}
+                <Icon name="window" size={18} /> Window
               </button>
               <button type="button" onClick={() => store.setTool("opening")}>
-                <span aria-hidden="true">┊</span> {t("insp.opening")}
+                <Icon name="opening" size={18} /> Opening
               </button>
             </div>
             <p className="inspector-hint">{t("insp.room.then")}</p>

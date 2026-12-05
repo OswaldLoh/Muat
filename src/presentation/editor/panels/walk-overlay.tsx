@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useT } from "../../i18n/provider";
 import { usePlan } from "../store";
-import { useViewEvents, walkInput } from "../scene/view-events";
+import { toggleDoorInReach, useViewEvents, walkInput } from "../scene/view-events";
 import { PlanSvg } from "./plan-svg";
 
 const isTouch = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
@@ -13,6 +13,7 @@ export function WalkOverlay() {
   const t = useT();
   const plan = usePlan();
   const pose = useViewEvents((s) => s.walkPose);
+  const door = useViewEvents((s) => s.doorPrompt);
   const [locked, setLocked] = useState(false);
   const [touch] = useState(isTouch);
   const joystickZone = useRef<HTMLDivElement>(null);
@@ -79,6 +80,22 @@ export function WalkOverlay() {
         <PlanSvg plan={plan} pose={pose} />
       </div>
       <div className="walk-crosshair" aria-hidden="true" />
+      {door &&
+        (touch ? (
+          <button type="button" className="walk-door-prompt" disabled={door.blocked} onClick={toggleDoorInReach}>
+            {door.blocked ? "Step out of the doorway to close" : door.open ? "Close door" : "Open door"}
+          </button>
+        ) : (
+          <div className="walk-door-prompt" role="status">
+            {door.blocked ? (
+              "Step out of the doorway to close the door"
+            ) : (
+              <>
+                Press <kbd>E</kbd> to {door.open ? "close" : "open"} the door
+              </>
+            )}
+          </div>
+        ))}
     </div>
   );
 }

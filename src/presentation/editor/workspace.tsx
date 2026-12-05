@@ -1,20 +1,21 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { Translate } from "../i18n/translate";
+import { useI18n, useT } from "../i18n/provider";
+import { LOCALE_LABELS } from "../i18n/locales";
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { Plan } from "@/domain/plan/plan";
 import { roomInterior } from "@/domain/plan/rooms";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { useCurrentUser } from "../auth/current-user";
-import { useI18n, useT } from "../i18n/provider";
-import type { Translate } from "../i18n/translate";
-import { LOCALE_LABELS } from "../i18n/locales";
 import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
 import { AppLogo, Status } from "../ui/primitives";
 import { api, ApiError, type ServiceStatusDto } from "./api";
 import { useAutosave, useEditorShortcuts, useGenerationPoller, useServiceStatus } from "./hooks";
+import { FurnitureThumb } from "../ui/furniture-thumb";
 import { AddFurnitureFlow } from "./panels/add-furniture-flow";
 import { FitPanel } from "./panels/fit-panel";
 import { floorArea, Inspector } from "./panels/inspector";
@@ -54,7 +55,14 @@ export function EditorWorkspace({ projectId, openAdd = false }: { projectId: str
       .getProject(projectId)
       .then((p) => {
         if (!live) return;
-        editorStore.getState().load({ projectId: p.id, kind: p.kind ?? "room", name: p.name, plan: p.plan, readOnly: false });
+        editorStore.getState().load({
+          projectId: p.id,
+          kind: p.kind ?? "room",
+          name: p.name,
+          plan: p.plan,
+          readOnly: false,
+          preset: p.isPreset ? { description: p.description ?? null, published: Boolean(p.publishedAt) } : null,
+        });
         setState("ready");
       })
       .catch((e) => live && setState({ error: e instanceof ApiError ? e.message : t("ed.openFailed"), notFound: e instanceof ApiError && e.status === 404 }));
@@ -136,6 +144,7 @@ function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updated
   useGenerationPoller();
   useAutosave();
   useEditorShortcuts();
+  usePresetLeaveGuard();
 
   // Selecting something brings its properties forward (subscription, not a render-time effect).
   useEffect(
@@ -184,12 +193,50 @@ function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updated
 
 const saveKey = { saved: "ed.save.saved", dirty: "ed.save.dirty", saving: "ed.save.saving", error: "ed.save.error" } as const;
 
+/** Presets never autosave, so warn before the tab closes with work the administrator hasn't saved. */
+function usePresetLeaveGuard() {
+  useEffect(() => {
+    const onLeave = (e: BeforeUnloadEvent) => {
+      const { preset, saveState } = editorStore.getState();
+      if (preset && saveState !== "saved") e.preventDefault();
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, []);
+}
+
+function presetLabel(published: boolean, saveState: keyof typeof saveKey, t: Translate) {
+  if (saveState === "saving") return t("ed.save.saving");
+  if (!published) return t("ed.preset.draft");
+  return saveState === "saved" ? t("ed.preset.published") : t("ed.preset.unsaved");
+}
+
+/** Administrator's Save for a preset: writes it and publishes a draft to users' Suggested. */
+async function savePreset() {
+  const store = editorStore.getState();
+  const { projectId, kind, name, plan, preset } = store;
+  if (!projectId || !preset) return;
+  store.setSaveState("saving");
+  try {
+    await api.savePresetProject({ id: projectId, name: name.trim() || "Untitled template", kind, description: preset.description, plan, publish: true });
+    const current = editorStore.getState();
+    current.setPreset({ ...preset, published: true });
+    current.setSaveState(current.plan === plan && current.name === name ? "saved" : "dirty");
+    current.notify("info", preset.published ? "Preset saved. Suggested shows the latest version." : "Preset published. Every user now sees it in Suggested.");
+  } catch (error) {
+    editorStore.getState().setSaveState("error");
+    editorStore.getState().notify("error", error instanceof ApiError ? `Couldn't save: ${error.message}` : "Couldn't save this preset");
+  }
+}
+
 function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updatedAt?: string | null; issues: number; onFit: () => void; onShare: () => void }) {
   const { t, locale } = useI18n();
   const user = useCurrentUser();
   const name = useEditor((s) => s.name);
   const saveState = useEditor((s) => s.saveState);
   const viewMode = useEditor((s) => s.viewMode);
+  const preset = useEditor((s) => s.preset);
+  const kind = useEditor((s) => s.kind);
   const modes: { id: ViewMode; label: string }[] =
     mode === "edit"
       ? [
@@ -210,9 +257,15 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
       <div className="workspace-room-title">
         {mode === "edit" ? (
           <>
-            <Link href="/app">
-              <Icon name="chevron" size={16} /> {t("ed.dashboard")}
-            </Link>
+            {preset ? (
+              <Link href={`/app/catalogue/${kind === "house" ? "houses" : "rooms"}`}>
+                <Icon name="chevron" size={16} /> Catalogue
+              </Link>
+            ) : (
+              <Link href="/app">
+                <Icon name="chevron" size={16} /> {t("ed.dashboard")}
+              </Link>
+            )}
             <span />
             <div>
               <input
@@ -222,8 +275,8 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
                 maxLength={120}
                 onChange={(e) => editorStore.getState().setName(e.target.value)}
               />
-              <small className={`save-state save-state--${saveState}`} aria-live="polite">
-                {t(saveKey[saveState])}
+              <small className={`save-state save-state--${preset && !preset.published ? "dirty" : saveState}`} aria-live="polite">
+                {preset ? presetLabel(preset.published, saveState, t) : t(saveKey[saveState])}
               </small>
             </div>
           </>
@@ -258,9 +311,20 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
         </button>
         {mode === "edit" ? (
           <>
-            <button className="workspace-share" type="button" onClick={onShare}>
-              {t("ed.share")}
-            </button>
+            {preset ? (
+              <button
+                className="workspace-share"
+                type="button"
+                onClick={() => void savePreset()}
+                disabled={saveState === "saving" || (preset.published && saveState === "saved")}
+              >
+                {saveState === "saving" ? "Saving…" : "Save"}
+              </button>
+            ) : (
+              <button className="workspace-share" type="button" onClick={onShare}>
+                {t("ed.share")}
+              </button>
+            )}
             <span className="app-avatar" title={user?.name}>
               {user?.initials}
             </span>
@@ -277,6 +341,8 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
 
 const toolHints = {
   select: "ed.hint.select",
+  move: "ed.hint.move",
+  resize: "ed.hint.resize",
   wall: "ed.hint.wall",
   door: "ed.hint.door",
   window: "ed.hint.window",
@@ -358,6 +424,20 @@ export function ResetViewButton() {
   );
 }
 
+/** Three dots at the X / Y / Z handle positions of the resize gizmo, in its red / green / blue axis colours. */
+export function ResizeDotsIcon() {
+  return (
+    <svg width={18} height={18} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <line x1="8" y1="8" x2="13.5" y2="8" stroke="#d64545" strokeWidth="1" />
+      <line x1="8" y1="8" x2="12" y2="12" stroke="#3a9a4a" strokeWidth="1" />
+      <line x1="8" y1="8" x2="8" y2="2.5" stroke="#3b6fd6" strokeWidth="1" />
+      <circle cx="13.5" cy="8" r="2" fill="#d64545" />
+      <circle cx="12" cy="12" r="2" fill="#3a9a4a" />
+      <circle cx="8" cy="2.5" r="2" fill="#3b6fd6" />
+    </svg>
+  );
+}
+
 function CanvasToolbar({ editable }: { editable: boolean }) {
   const t = useT();
   const tool = useEditor((s) => s.tool);
@@ -368,11 +448,11 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
   const store = editorStore.getState();
   const drawing = viewMode === "2d" || viewMode === "split";
   const tools: { id: Tool; label: string; key: string; icon: React.ReactNode }[] = [
-    { id: "select", label: t("ed.tool.select"), key: "V", icon: <Icon name="move" size={16} /> },
-    { id: "wall", label: t("ed.tool.wall"), key: "L", icon: <span aria-hidden="true">▬</span> },
-    { id: "door", label: t("ed.tool.door"), key: "E", icon: <Icon name="door" size={16} /> },
-    { id: "window", label: t("ed.tool.window"), key: "N", icon: <span aria-hidden="true">▭</span> },
-    { id: "opening", label: t("ed.tool.opening"), key: "O", icon: <span aria-hidden="true">┊</span> },
+    { id: "select", label: "Select", key: "V", icon: <Icon name="cursor" /> },
+    { id: "wall", label: t("ed.tool.wall"), key: "L", icon: <Icon name="wall" /> },
+    { id: "door", label: t("ed.tool.door"), key: "E", icon: <Icon name="door" /> },
+    { id: "window", label: t("ed.tool.window"), key: "N", icon: <Icon name="window" /> },
+    { id: "opening", label: t("ed.tool.opening"), key: "O", icon: <Icon name="opening" /> },
   ];
 
   return (
@@ -394,11 +474,32 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
       {editable && drawing && <span />}
       {editable && (
         <>
+          <button
+            type="button"
+            className={tool === "move" ? "active" : ""}
+            aria-pressed={tool === "move"}
+            aria-label="Move selected item (X / Y / Z gizmo)"
+            title="Move selected item — X / Y / Z gizmo (M)"
+            onClick={() => store.setTool(tool === "move" ? "select" : "move")}
+          >
+            <Icon name="move" />
+          </button>
+          <button
+            type="button"
+            className={tool === "resize" ? "active" : ""}
+            aria-pressed={tool === "resize"}
+            aria-label="Stretch selected item along X / Y / Z"
+            title="Stretch selected item — X / Y / Z dots (S)"
+            onClick={() => store.setTool(tool === "resize" ? "select" : "resize")}
+          >
+            <ResizeDotsIcon />
+          </button>
+          <span />
           <button type="button" aria-label={t("ed.undo")} title={t("ed.undo.title")} disabled={!history.canUndo} onClick={history.undo}>
-            ↶
+            <Icon name="undo" />
           </button>
           <button type="button" aria-label={t("ed.redo")} title={t("ed.redo.title")} disabled={!history.canRedo} onClick={history.redo}>
-            ↷
+            <Icon name="redo" />
           </button>
           <button
             type="button"
@@ -407,16 +508,16 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
             disabled={selection?.kind !== "furniture"}
             onClick={() => selection && store.rotateBy(selection.id, 15)}
           >
-            ⟲
+            <Icon name="rotate" />
           </button>
           <button type="button" aria-label={t("ed.delete")} title={t("ed.delete.title")} disabled={!selection} onClick={() => store.removeSelected()}>
-            <Icon name="x" size={15} />
+            <Icon name="trash" />
           </button>
           <span />
         </>
       )}
       <button type="button" aria-label={t("ed.fitView")} title={t("ed.fitView")} onClick={() => viewEvents.getState().requestFit()}>
-        <Icon name="scan" size={16} />
+        <Icon name="scan" />
       </button>
       {editable && (
         <button type="button" className={`editor-toolbar__snap ${snap ? "active" : ""}`} aria-pressed={snap} onClick={() => store.setSnap(!snap)}>
@@ -518,10 +619,7 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
               }}
             >
               <span className={`layer-thumb ${f.modelUrl ? "layer-thumb--model" : ""}`} aria-hidden="true">
-                {f.sourceImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.sourceImageUrl} alt="" />
-                ) : null}
+                <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} />
               </span>
               <div>
                 <b>{f.name}</b>
@@ -592,11 +690,8 @@ function SharedItemsPanel() {
           const flagged = fit.issues.some((i) => i.furnitureIds.includes(f.id));
           return (
             <button type="button" key={f.id} className="workspace-item" onClick={() => store.select({ kind: "furniture", id: f.id })}>
-              <span className="layer-thumb" aria-hidden="true">
-                {f.sourceImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.sourceImageUrl} alt="" />
-                ) : null}
+              <span className={`layer-thumb ${f.modelUrl ? "layer-thumb--model" : ""}`} aria-hidden="true">
+                <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} />
               </span>
               <div>
                 <b>{f.name}</b>

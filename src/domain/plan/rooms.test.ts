@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { item } from '@/test/fixtures'
 import { checkFit } from '../fit-check/fit-check'
 import { addFurniture, assertValidPlan, emptyPlan, removeWall } from './plan-operations'
-import { addRoomToHouse, moveRoom, removeRoom, renameRoom, resizeRoom, roomInterior, roomOuterBounds, roomSize, snapRoomDelta } from './rooms'
+import { addRoomToHouse, mergeRoomInto, moveRoom, removeRoom, renameRoom, resizeRoom, roomInterior, roomOuterBounds, roomSize, snapRoomDelta } from './rooms'
+import { rectangularRoom } from './room-templates'
+import { planBounds } from './snapping'
 
 let n = 0
 const ids = () => `id-${++n}`
@@ -55,6 +57,48 @@ describe('house rooms', () => {
     const room = plan.rooms!.find(r => r.id === bedroom)!
     const left = room.wallIds.reduce((p, id) => removeWall(p, id), plan)
     expect(left.rooms!.some(r => r.id === bedroom)).toBe(false)
+  })
+})
+
+describe('merging a pre-built room into a house', () => {
+  const prebuiltRoom = () => {
+    let plan = rectangularRoom({ name: 'My bedroom', width: 300, depth: 250, height: 270, withDoor: true }, ids)
+    plan = addFurniture(plan, item('sofa', { at: { x: 100, y: 100 } }))
+    return plan
+  }
+
+  it('copies the room\'s walls, door and furniture to the right of the house, under fresh ids', () => {
+    const { plan: house } = twoRooms()
+    const room = prebuiltRoom()
+    const { plan, roomId } = mergeRoomInto(house, room, 'Guest bedroom', ids)
+
+    const houseBounds = planBounds(house)!
+    const added = plan.rooms!.find(r => r.id === roomId)!
+    const b = roomOuterBounds(plan, added)
+    expect(added.name).toBe('Guest bedroom')
+    expect(b.min.x).toBeGreaterThan(houseBounds.max.x)
+    expect(b.min.x - houseBounds.max.x).toBeLessThan(50)
+    expect(Math.abs(b.min.y - houseBounds.min.y)).toBeLessThan(10)
+    expect(plan.walls).toHaveLength(house.walls.length + room.walls.length)
+    expect(plan.openings).toHaveLength(house.openings.length + room.openings.length)
+    expect(plan.furniture).toHaveLength(house.furniture.length + room.furniture.length)
+    // Every copied id is new: nothing from the source plan survives into the house.
+    const sourceIds = new Set([...room.walls, ...room.openings, ...room.furniture].map(e => e.id))
+    const copiedIds = [...plan.walls, ...plan.openings, ...plan.furniture].map(e => e.id)
+    expect(copiedIds.some(id => sourceIds.has(id))).toBe(false)
+    expect(assertValidPlan(plan).rooms).toHaveLength(3)
+  })
+
+  it('can add the same room twice without clashing', () => {
+    const room = prebuiltRoom()
+    const first = mergeRoomInto(emptyPlan(), room, 'Bedroom A', ids)
+    const second = mergeRoomInto(first.plan, room, 'Bedroom B', ids)
+    expect(second.plan.rooms).toHaveLength(2)
+    expect(assertValidPlan(second.plan).walls).toHaveLength(8)
+  })
+
+  it('refuses a room with no walls', () => {
+    expect(() => mergeRoomInto(emptyPlan(), emptyPlan(), 'Empty', ids)).toThrow('no walls yet')
   })
 })
 

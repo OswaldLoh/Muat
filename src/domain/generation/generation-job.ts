@@ -5,7 +5,8 @@ import { InvalidStateError, ValidationError } from '../shared/errors'
 export type GenerationJob = Readonly<
   {
     id: string
-    projectId: string
+    /** The room the item was generated for; null for an item made outside any room (Add furniture). */
+    projectId: string | null
     externalJobId: string
     imageUrls: readonly string[]
     createdAt: Date
@@ -19,7 +20,7 @@ export type GenerationJob = Readonly<
 
 export function newGenerationJob(input: {
   id: string
-  projectId: string
+  projectId: string | null
   externalJobId: string
   imageUrls: readonly string[]
   now: Date

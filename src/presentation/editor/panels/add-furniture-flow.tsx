@@ -7,13 +7,28 @@ import { formatDimensions } from "@/domain/shared/dimensions";
 import { useI18n, useT } from "../../i18n/provider";
 import { LOCALE_LABELS } from "../../i18n/locales";
 import { Icon } from "../../ui/icon";
+import { BusyLabel, Spinner } from "../../ui/spinner";
 import { PoweredByHi3D, Status } from "../../ui/primitives";
-import { api, ApiError, type ConceptDto, type LibraryItemDto, type ServiceStatusDto } from "../api";
+import { api, ApiError, type ConceptDto, type ServiceStatusDto } from "../api";
 import { ModelPreview } from "../scene/model-preview";
-import { CatalogueStep } from "./catalogue-step";
+import { FurnitureBrowser } from "./furniture-browser";
+import { catalogueApi } from "../../catalogue/catalogue-api";
+import adminStyles from "../../catalogue/catalogue-admin.module.css";
+import { emptyFurnitureForm, FurnitureFormFields, readFurnitureForm, type FurnitureForm } from "../../catalogue/furniture-form";
+import { FileDrop } from "../../ui/file-drop";
 import { editorStore, useEditor, type ItemGen } from "../store";
 
-type Step = "methods" | "upload" | "describe" | "details" | "glb" | "library" | "catalogue" | "generating" | "review";
+type Step = "methods" | "upload" | "describe" | "details" | "glb" | "generating" | "review";
+
+const titles: Record<Step, string> = {
+  methods: "Add furniture",
+  upload: "Upload a photo or screenshot",
+  describe: "Describe your furniture",
+  details: "Check the item details",
+  glb: "Upload a 3D model",
+  generating: "Building your 3D model",
+  review: "Your model is ready",
+};
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -194,8 +209,8 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
   };
 
   return (
-    <div className="flow-overlay" role="dialog" aria-modal="true" aria-label={t(`add.title.${step}`)}>
-      <div className="flow-panel">
+    <div className="flow-overlay" role="dialog" aria-modal="true" aria-label={titles[step]}>
+      <div className={`flow-panel${step === "methods" ? " flow-panel--browse" : ""}`}>
         <header className="flow-panel__header">
           <div>
             <span className="eyebrow">{t("add.eyebrow")}</span>
@@ -207,62 +222,36 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
         </header>
 
         {step === "methods" && (
-          <div className={`method-grid method-grid--tiles${status?.imageGen ? " method-grid--five" : ""}`}>
-            <button type="button" onClick={() => setStep("upload")}>
-              <span>
-                <Icon name="scan" size={25} />
-              </span>
-              <b>{t("add.m.photo")}</b>
-              <small>{t("add.m.photo.sub")}</small>
-            </button>
-            {status?.imageGen && (
-              <button type="button" onClick={() => setStep("describe")}>
-                <span>
-                  <Icon name="spark" size={25} />
-                </span>
-                <b>{t("add.m.describe")}</b>
-                <small>{t("add.m.describe.sub")}</small>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setForm(emptyForm);
-                setNote(null);
-                setImageUrl(null);
-                setPreview(null);
-                setSource(null);
-                setStep("details");
-              }}
-            >
-              <span>
-                <Icon name="measure" size={25} />
-              </span>
-              <b>{t("add.m.size")}</b>
-              <small>{t("add.m.size.sub")}</small>
-            </button>
-            <button type="button" onClick={() => setStep("glb")}>
-              <span>
-                <Icon name="spark" size={25} />
-              </span>
-              <b>{t("add.m.glb")}</b>
-              <small>{t("add.m.glb.sub")}</small>
-            </button>
-            <button type="button" onClick={() => setStep("library")}>
-              <span>
-                <Icon name="layers" size={25} />
-              </span>
-              <b>{t("add.m.library")}</b>
-              <small>{t("add.m.library.sub")}</small>
-            </button>
-            <button type="button" onClick={() => setStep("catalogue")}>
-              <span>
-                <Icon name="move" size={25} />
-              </span>
-              <b>{t("add.m.catalogue")}</b>
-              <small>{t("add.m.catalogue.sub")}</small>
-            </button>
-          </div>
+          <FurnitureBrowser
+            onDone={onClose}
+            actions={[
+              { key: "photo", icon: "scan", title: "Photo to 3D", text: "AI reads the size; Hi3D builds the model", onClick: () => setStep("upload") },
+              {
+                key: "describe",
+                icon: "spark",
+                title: "Text to 3D",
+                text: "Describe it; AI draws it for Hi3D",
+                onClick: () => setStep("describe"),
+                disabled: !status?.imageGen,
+                disabledText: "Image generation isn't set up on this server",
+              },
+              {
+                key: "size",
+                icon: "measure",
+                title: "Box with a size",
+                text: "Type W × D × H for a true-size box",
+                onClick: () => {
+                  setForm(emptyForm);
+                  setNote(null);
+                  setImageUrl(null);
+                  setPreview(null);
+                  setSource(null);
+                  setStep("details");
+                },
+              },
+              { key: "glb", icon: "layers", title: "Upload a .glb", text: "Your own 3D model, scaled to your size", onClick: () => setStep("glb") },
+            ]}
+          />
         )}
 
         {step === "upload" && (
@@ -314,7 +303,7 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
             <div className="details-form">
               {note && (
                 <div className={`ai-note ai-note--${note.kind}`} aria-live="polite">
-                  {note.kind === "pending" ? <span className="spinner spinner--small" aria-hidden="true" /> : <Icon name={note.kind === "ai" ? "spark" : note.kind === "error" ? "x" : "measure"} size={17} />}
+                  {note.kind === "pending" ? <Spinner size={17} /> : <Icon name={note.kind === "ai" ? "spark" : note.kind === "error" ? "x" : "measure"} size={17} />}
                   <div>
                     <b>
                       {note.kind === "ai"
@@ -364,8 +353,9 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
               <PlacementPicker placement={form.placement} kind={form.mountKind} onChange={(placement, mountKind) => setForm((f) => ({ ...f, placement, mountKind }))} />
               {error && <p className="form-error">{error}</p>}
               <button className="flow-primary" type="submit" disabled={busy}>
-                {busy ? t("add.f.finishing") : preview && note?.kind !== "error" && status?.hi3d ? t("add.f.placeBuild") : t("add.f.placeBox")}{" "}
-                <Icon name="arrow" />
+                <BusyLabel busy={busy && "Finishing upload…"}>
+                  {preview && note?.kind !== "error" && status?.hi3d ? "Place it and build the 3D model" : "Place true-size box"} <Icon name="arrow" />
+                </BusyLabel>
               </button>
               {preview && !status?.hi3d && (
                 <p className="flow-hint">{t("add.f.noHi3d")}</p>
@@ -426,10 +416,8 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
           </div>
         )}
 
-        {step === "glb" && <GlbStep attachTo={placed ?? null} initial={form} onDone={onClose} />}
+        {step === "glb" && <GlbStep attachTo={placed ?? null} initial={form} onBack={() => setStep("methods")} onDone={onClose} />}
 
-        {step === "library" && <LibraryStep onDone={onClose} />}
-        {step === "catalogue" && <CatalogueStep onDone={onClose} />}
       </div>
     </div>
   );
@@ -535,7 +523,7 @@ function GeneratingStep({
 }
 
 /**
- * Text to image: the shopper describes the item, the server draws 2 product shots (Nano Banana),
+ * Text to image: the shopper describes the item, the server draws 2 product shots (Pollinations),
  * and the chosen one continues like an uploaded photo. Nothing goes to Hi3D until one is picked.
  */
 function DescribeStep({ hi3d, onUse }: { hi3d: boolean; onUse: (concept: ConceptDto, imageUrl: string) => void }) {
@@ -596,7 +584,9 @@ function DescribeStep({ hi3d, onUse }: { hi3d: boolean; onUse: (concept: Concept
         </div>
         {error && <p className="form-error">{error}</p>}
         <button className="flow-primary" type="submit" disabled={busy || prompt.trim().length < 3}>
-          {busy ? t("add.d.drawing") : concept ? t("add.d.again") : t("add.d.draw")} <Icon name="spark" />
+          <BusyLabel busy={busy && "Drawing 2 options…"}>
+            {concept ? "Draw 2 new options" : "Draw 2 options"} <Icon name="spark" />
+          </BusyLabel>
         </button>
         <p className="flow-hint">{t("add.d.hint")}</p>
       </form>
@@ -604,9 +594,9 @@ function DescribeStep({ hi3d, onUse }: { hi3d: boolean; onUse: (concept: Concept
       <div className="concept-panel" aria-live="polite">
         {busy ? (
           <div className="concept-empty">
-            <span className="spinner" aria-hidden="true" />
-            <b>{t(concept ? "add.d.busyNew" : "add.d.busy", { n: seconds })}</b>
-            <p>{t("add.d.usually")}</p>
+            <Spinner size={32} />
+            <b>Drawing your {concept ? "new " : ""}options · {seconds}s</b>
+            <p>Usually 20–60 seconds.</p>
           </div>
         ) : concept && concept.imageUrls.length > 0 ? (
           <>
@@ -644,162 +634,126 @@ function DescribeStep({ hi3d, onUse }: { hi3d: boolean; onUse: (concept: Concept
   );
 }
 
-/** Manual path for Hi3D Agent exports (or a seller's model): upload a .glb, scaled to the size given. */
-function GlbStep({ attachTo, initial, onDone }: { attachTo: Furniture | null; initial: Form; onDone: () => void }) {
-  const t = useT();
-  const [form, setForm] = useState<Form>(initial);
+/**
+ * "Upload a .glb": the same details as the administrator's Add furniture (name, category, remark
+ * for "Other", price, real size, seller link, photo, model), placed in this room and kept in the
+ * user's furniture. With `attachTo` it only swaps the model onto an item already placed.
+ */
+function GlbStep({ attachTo, initial, onBack, onDone }: { attachTo: Furniture | null; initial: Form; onBack: () => void; onDone: () => void }) {
+  const [form, setForm] = useState<FurnitureForm>({ ...emptyFurnitureForm, name: initial.name, price: initial.price, w: initial.w, d: initial.d, h: initial.h });
+  const [categories, setCategories] = useState<string[]>([]);
+  const [photo, setPhoto] = useState<File | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const set = (key: keyof Form) => (e: ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const dims = { w: num(form.w), d: num(form.d), h: num(form.h) };
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (attachTo) return;
+    let live = true;
+    catalogueApi
+      .categories()
+      .then((list) => {
+        if (!live) return;
+        const names = list.map((c) => c.name);
+        setCategories(names);
+        setForm((f) => (f.category ? f : { ...f, category: names[0] ?? "" }));
+      })
+      .catch((e) => live && setError(message(e, "Couldn't load the categories")));
+    return () => {
+      live = false;
+    };
+  }, [attachTo]);
+
+  // A model's file name is a fair first guess at its name.
+  const chooseModel = (f: File | null) => {
+    setFile(f);
+    if (f) setForm((prev) => (prev.name.trim() ? prev : { ...prev, name: f.name.replace(/\.glb$/i, "").replace(/[_-]+/g, " ").trim() }));
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!file) return setError(t("add.g.choose"));
-    if (!attachTo && ![dims.w, dims.d, dims.h].every((v) => Number.isFinite(v) && v > 0)) {
-      return setError(t("add.g.needDims"));
-    }
-    setBusy(true);
     setError(null);
-    try {
-      const { modelUrl } = await api.uploadModel(file);
-      const store = editorStore.getState();
-      if (attachTo) store.attachItemModel(attachTo.id, modelUrl);
-      else {
-        const price = num(form.price);
-        store.addItem({
-          name: form.name || file.name.replace(/\.glb$/i, ""),
-          dims,
-          modelUrl,
-          priceRM: Number.isFinite(price) ? price : null,
-          placement: form.placement,
-          mountKind: form.placement === "wall" ? form.mountKind : null,
-            });
+    if (!file) return setError("Choose a .glb file.");
+    const store = editorStore.getState();
+    if (attachTo) {
+      setBusy("Uploading and preparing the 3D model…");
+      try {
+        store.attachItemModel(attachTo.id, (await api.uploadModel(file)).modelUrl);
+        store.notify("info", "3D model placed at its real size");
+        onDone();
+      } catch (err) {
+        setError(message(err, "Uploading the model failed"));
+      } finally {
+        setBusy(null);
       }
-      store.notify("info", t("add.g.placed"));
+      return;
+    }
+    const read = readFurnitureForm(form);
+    if (!read.ok) return setError(read.error);
+    try {
+      let sourceImageUrl: string | null = null;
+      if (photo) {
+        setBusy("Uploading photo…");
+        sourceImageUrl = (await api.uploadImage(photo)).url;
+      }
+      setBusy("Uploading and preparing the 3D model…");
+      const { modelUrl } = await api.uploadModel(file);
+      store.addItem({ ...read.value, modelUrl, sourceImageUrl });
+      store.notify("info", `${read.value.name} placed at its real size`);
       onDone();
     } catch (err) {
-      setError(message(err, t("insp.uploadFailed")));
+      setError(message(err, "Uploading failed"));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
-  return (
-    <form className="glb-step" onSubmit={submit}>
-      <label className="upload-drop upload-drop--compact">
-        <input type="file" accept=".glb,model/gltf-binary" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        <span>
-          <Icon name="spark" size={26} />
-        </span>
-        <b>{file ? file.name : t("add.g.chooseLabel")}</b>
-        <p>{t("add.g.export")}</p>
-      </label>
-      <div className="details-form">
-        {attachTo ? (
-          <p className="flow-hint">
-            {t("add.g.replaces", { name: attachTo.name, dims: formatDimensions(attachTo.dims) })}
+  if (attachTo) {
+    return (
+      <form className="glb-form" onSubmit={submit}>
+        <div className={adminStyles.form}>
+          <FileDrop label="3D model" hint=".glb from Hi3D Agent or the seller, up to 100 MB" accept=".glb,model/gltf-binary" icon="spark" file={file} onFile={setFile} disabled={Boolean(busy)} />
+          <p className={`flow-hint ${adminStyles.wide}`}>
+            Replaces the box for <b>{attachTo.name}</b>. The model will be stretched to {formatDimensions(attachTo.dims)}.
           </p>
-        ) : (
-          <>
-            <label>
-              <span>{t("add.f.name")}</span>
-              <input value={form.name} onChange={set("name")} placeholder={t("add.g.namePh")} />
-            </label>
-            <label>
-              <span>{t("add.f.price")}</span>
-              <input value={form.price} onChange={set("price")} inputMode="decimal" />
-            </label>
-            <div className="dimensions">
-              <span>{t("add.g.realSize")}</span>
-              <div>
-                <label>
-                  <small>W</small>
-                  <input value={form.w} onChange={set("w")} inputMode="decimal" aria-label={t("add.f.w")} required />
-                </label>
-                <b>×</b>
-                <label>
-                  <small>D</small>
-                  <input value={form.d} onChange={set("d")} inputMode="decimal" aria-label={t("add.f.d")} required />
-                </label>
-                <b>×</b>
-                <label>
-                  <small>H</small>
-                  <input value={form.h} onChange={set("h")} inputMode="decimal" aria-label={t("add.f.h")} required />
-                </label>
-              </div>
-            </div>
-            <PlacementPicker placement={form.placement} kind={form.mountKind} onChange={(placement, mountKind) => setForm((f) => ({ ...f, placement, mountKind }))} />
-          </>
-        )}
-        {error && <p className="form-error">{error}</p>}
-        <button className="flow-primary" type="submit" disabled={busy}>
-          {busy ? t("add.g.uploading") : attachTo ? t("add.g.attach") : t("add.g.place")} <Icon name="arrow" />
-        </button>
-      </div>
-    </form>
-  );
-}
-
-
-/** The furniture library (items from all of the user's rooms), de-duplicated, ready to reuse. */
-function LibraryStep({ onDone }: { onDone: () => void }) {
-  const t = useT();
-  const [items, setItems] = useState<LibraryItemDto[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const loaded = useRef(false);
-
-  useEffect(() => {
-    if (loaded.current) return;
-    loaded.current = true;
-    api
-      .listFurniture()
-      .then((library) => {
-        // Older copies of one product (same model, or same name and size) show once.
-        const seen = new Map<string, LibraryItemDto>();
-        for (const item of library) {
-          const key = item.modelUrl ?? `${item.name}|${item.dims.w}|${item.dims.d}|${item.dims.h}`;
-          if (!seen.has(key)) seen.set(key, item);
-        }
-        setItems([...seen.values()].sort((a, b) => Number(Boolean(b.modelUrl)) - Number(Boolean(a.modelUrl))));
-      })
-      .catch((e) => setError(message(e, t("add.l.failed"))));
-  }, [t]);
+          {error && <p className={`form-error ${adminStyles.wide}`}>{error}</p>}
+        </div>
+        <footer className={adminStyles.actions}>
+          <button className="app-button app-button--primary" type="submit" disabled={Boolean(busy)}>
+            <BusyLabel busy={busy}>Attach model</BusyLabel>
+          </button>
+        </footer>
+      </form>
+    );
+  }
 
   return (
-    <div className="library-step">
-      {error && <p className="form-error">{error}</p>}
-      {!items && !error && <p className="flow-hint">{t("add.l.loading")}</p>}
-      {items && items.length === 0 && <p className="flow-hint">{t("add.l.empty")}</p>}
-      <div className="library-grid">
-        {(items ?? []).map((item) => (
-          <button
-            type="button"
-            key={item.id}
-            onClick={() => {
-              const { name, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM } = item;
-              // itemId links the new placement to this library entry, so the 3D model is shared, not copied.
-              // The Hi3D job id is left out on purpose: without a model it would show as "generating".
-              editorStore.getState().addItem({ name, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM, itemId: item.id });
-              onDone();
-            }}
-          >
-            <div className="library-thumb">
-              {item.sourceImageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.sourceImageUrl} alt="" />
-              ) : (
-                <Icon name="layers" size={22} />
-              )}
-            </div>
-            <b>{item.name}</b>
-            <small>{formatDimensions(item.dims)}</small>
-            <Status type={item.modelUrl ? "fits" : "tight"}>{item.modelUrl ? t("add.l.model") : t("add.l.box")}</Status>
-            {item.usedIn && <small className="library-room">{t("add.l.from", { room: item.usedIn })}</small>}
-          </button>
-        ))}
+    <form className="glb-form" onSubmit={submit}>
+      <div className={adminStyles.form}>
+        <FurnitureFormFields
+          form={form}
+          onChange={setForm}
+          categories={categories}
+          modelRequired
+          autoFocus
+          disabled={Boolean(busy)}
+          photo={{ file: photo, onFile: setPhoto }}
+          model={{ file, onFile: chooseModel }}
+        />
+        {error && (
+          <p className={`form-error ${adminStyles.wide}`} role="alert">
+            {error}
+          </p>
+        )}
       </div>
-    </div>
+      <footer className={adminStyles.actions}>
+        <button className="app-button app-button--secondary" type="button" onClick={onBack} disabled={Boolean(busy)}>
+          Back
+        </button>
+        <button className="app-button app-button--primary" type="submit" disabled={Boolean(busy)}>
+          <BusyLabel busy={busy}>Place in room</BusyLabel>
+        </button>
+      </footer>
+    </form>
   );
 }

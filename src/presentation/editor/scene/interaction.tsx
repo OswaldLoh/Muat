@@ -196,6 +196,7 @@ export function InteractionLayer({ plan, flat, interactive }: { plan: Plan; flat
       }
       return;
     }
+    if (tool !== "door" && tool !== "window" && tool !== "opening") return;
     const wall = nearestWall(plan, p);
     if (!wall) {
       store.notify("info", "Click on a wall to place it");

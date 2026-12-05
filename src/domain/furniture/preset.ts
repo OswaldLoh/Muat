@@ -1,9 +1,8 @@
 import type { Dimensions } from '../shared/dimensions'
 import { ValidationError } from '../shared/errors'
 
-/** Groups shown as filters in the catalogue. */
-export const PRESET_CATEGORIES = ['Sofas & chairs', 'Tables', 'Beds', 'Storage', 'Lighting', 'Decor', 'Other'] as const
-export type PresetCategory = (typeof PRESET_CATEGORIES)[number]
+/** The name of a category from the categories table (see category.ts); checked by the use cases. */
+export type PresetCategory = string
 
 /**
  * A catalogue item added by an administrator. Every user can place it; placements reuse it (its
@@ -18,18 +17,26 @@ export type Preset = Readonly<{
   sourceImageUrl: string | null
   sellerUrl: string | null
   priceRM: number | null
+  /** Required when the category is "Other" (what the item is); null for every other category. */
+  remark: string | null
   createdAt: Date
 }>
+
+/** "Other" (any case) asks the administrator for a remark. */
+export const needsRemark = (category: string) => category.trim().toLowerCase() === 'other'
 
 export type NewPresetInput = Omit<Preset, 'id' | 'createdAt'>
 
 export function newPreset(input: NewPresetInput & { id: string; now: Date }): Preset {
   const name = input.name.trim()
   if (name.length === 0 || name.length > 200) throw new ValidationError('Name must be 1–200 characters')
-  if (!PRESET_CATEGORIES.includes(input.category)) throw new ValidationError(`Unknown category ${input.category}`)
+  if (input.category.trim().length === 0) throw new ValidationError('Choose a category')
   const { w, d, h } = input.dims
   if (![w, d, h].every(v => Number.isFinite(v) && v > 0 && v <= 2000)) throw new ValidationError('Width, depth and height must be between 0 and 2000 cm')
   if (input.priceRM !== null && !(input.priceRM >= 0)) throw new ValidationError('Price cannot be negative')
+  const remark = needsRemark(input.category) ? (input.remark ?? '').trim() : ''
+  if (needsRemark(input.category) && remark.length === 0) throw new ValidationError('Add a remark: say what this "Other" item is')
+  if (remark.length > 300) throw new ValidationError('Remark must be at most 300 characters')
   return {
     id: input.id,
     name,
@@ -39,6 +46,7 @@ export function newPreset(input: NewPresetInput & { id: string; now: Date }): Pr
     sourceImageUrl: input.sourceImageUrl,
     sellerUrl: input.sellerUrl,
     priceRM: input.priceRM,
+    remark: remark || null,
     createdAt: input.now,
   }
 }

@@ -15,8 +15,9 @@ export function useAutosave() {
     let again = false;
 
     const save = async () => {
-      const { projectId, name, plan, readOnly, preview } = editorStore.getState();
-      if (!projectId || readOnly || preview) return;
+      const { projectId, name, plan, readOnly, preview, preset } = editorStore.getState();
+      // Presets are saved only by the administrator's explicit Save (workspace.tsx).
+      if (!projectId || readOnly || preview || preset) return;
       if (inFlight) {
         again = true;
         return;
@@ -43,7 +44,7 @@ export function useAutosave() {
     };
 
     const unsubscribe = editorStore.subscribe((state, prev) => {
-      if (state.readOnly || !state.projectId) return;
+      if (state.readOnly || !state.projectId || state.preset) return;
       if (state.plan !== prev.plan || state.name !== prev.name) {
         window.clearTimeout(timer);
         timer = window.setTimeout(save, AUTOSAVE_MS);
@@ -51,8 +52,8 @@ export function useAutosave() {
     });
 
     const flush = () => {
-      const { projectId, name, plan, saveState, readOnly } = editorStore.getState();
-      if (projectId && !readOnly && saveState !== "saved") void api.saveProject(projectId, name.trim() || "Untitled room", plan, true).catch(() => {});
+      const { projectId, name, plan, saveState, readOnly, preset } = editorStore.getState();
+      if (projectId && !readOnly && !preset && saveState !== "saved") void api.saveProject(projectId, name.trim() || "Untitled room", plan, true).catch(() => {});
     };
     window.addEventListener("pagehide", flush);
     return () => {
@@ -154,6 +155,12 @@ export function useEditorShortcuts() {
       } else if (key === "escape") {
         if (store.tool !== "select") store.setTool("select");
         else store.select(null);
+      } else if (key === "m") {
+        e.preventDefault();
+        store.setTool(store.tool === "move" ? "select" : "move");
+      } else if (key === "s") {
+        e.preventDefault();
+        store.setTool(store.tool === "resize" ? "select" : "resize");
       } else if (store.viewMode === "2d" || store.viewMode === "split") {
         // W A S D pan the 2D view (cameras.tsx), so walls are L (line) and doors E (entrance).
         const tools = { l: "wall", e: "door", n: "window", o: "opening", v: "select" } as const;

@@ -11,6 +11,7 @@ import { snapToWalls } from "@/domain/plan/snapping";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { editorStore, useEditor } from "../store";
 import { MoveGizmo } from "./move-gizmo";
+import { ResizeGizmo } from "./resize-gizmo";
 import { isClick } from "./walls";
 import { COLORS, fromWorld, m, toWorld, yawOf } from "./units";
 
@@ -24,11 +25,14 @@ export function FurnitureLayer({
   issues,
   interactive,
   flat,
+  onlyResize = false,
 }: {
   plan: Plan;
   issues: readonly FitIssue[];
   interactive: boolean;
   flat: boolean;
+  /** Single-item editor: never show the move gizmo (position has no meaning there); only the resize gizmo. */
+  onlyResize?: boolean;
 }) {
   const selection = useEditor((s) => s.selection);
   const tool = useEditor((s) => s.tool);
@@ -52,7 +56,10 @@ export function FurnitureLayer({
           <Fragment key={item.id}>
             <FurnitureItem item={item} severity={severityOf(item.id)} selected={selected} interactive={interactive} flat={flat} />
             {/* Items move only by their arrows (3D view only); dragging the item itself caught stray clicks and pushed items into each other. */}
-            {selected && !flat && interactive && tool === "select" && !readOnly && !item.locked && <MoveGizmo item={item} />}
+            {!onlyResize && selected && !flat && interactive && (tool === "select" || tool === "move") && !readOnly && !item.locked && (
+              <MoveGizmo item={item} />
+            )}
+            {selected && !flat && interactive && tool === "resize" && !readOnly && !item.locked && <ResizeGizmo item={item} />}
           </Fragment>
         );
       })}
@@ -87,7 +94,7 @@ const FurnitureItem = memo(function FurnitureItem({
   const d = m(item.dims.d);
   const h = m(item.dims.h);
   const edgeColor = severity === "doesnt-fit" ? COLORS.fail : severity === "tight" ? COLORS.tight : selected ? COLORS.teal : "#5b6b66";
-  const canEdit = interactive && tool === "select";
+  const canEdit = interactive && (tool === "select" || tool === "move" || tool === "resize");
 
   // Clicking selects. In 2D the item is dragged across the floor; in 3D it moves only by the arrows of MoveGizmo.
   const onPointerDown = (e: ThreeEvent<PointerEvent>) => {

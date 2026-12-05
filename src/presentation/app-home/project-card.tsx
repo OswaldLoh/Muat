@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { checkFit } from "@/domain/fit-check/fit-check";
 import { roomInterior } from "@/domain/plan/rooms";
 import { planBounds } from "@/domain/plan/snapping";
@@ -22,7 +22,7 @@ export function edited(iso: string, t: Translate) {
   return days === 1 ? t("card.edited.yesterday") : t("card.edited.days", { n: days });
 }
 
-function sizeLabel(p: ProjectDto, t: Translate) {
+export function sizeLabel(p: ProjectDto, t: Translate) {
   const rooms = p.plan.rooms ?? [];
   if (p.kind === "house") {
     const area = rooms.reduce((sum, r) => {
@@ -46,17 +46,30 @@ function FitChip({ project }: { project: ProjectDto }) {
   return <Status type={report.status === "tight" ? "tight" : "fail"}>{t(n === 1 ? "card.issue.one" : "card.issue.many", { n })}</Status>;
 }
 
-/** Project card with a ⋯ menu: open, rename, duplicate, delete. */
+/**
+ * Project card with a ⋯ menu: open, rename, duplicate, delete. Preset admin pages pass `extraActions`
+ * (publish / unpublish), their own `chip` and `detail` line, and a `noun` such as "preset room".
+ */
 export function ProjectCard({
   project,
   onRename,
   onDuplicate,
   onDelete,
+  extraActions = [],
+  chip,
+  detail,
+  noun: nounOverride,
+  deleteWarning,
 }: {
   project: ProjectDto;
   onRename: (name: string) => Promise<void>;
   onDuplicate: () => Promise<void>;
   onDelete: () => Promise<void>;
+  extraActions?: { label: string; onSelect: () => Promise<void> }[];
+  chip?: ReactNode;
+  detail?: string;
+  noun?: string;
+  deleteWarning?: string;
 }) {
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -93,7 +106,7 @@ export function ProjectCard({
   };
 
   const href = `/planner/${project.id}`;
-  const noun = project.kind === "house" ? t("card.noun.house") : t("card.noun.room");
+  const noun = nounOverride ?? (project.kind === "house" ? t("card.noun.house") : t("card.noun.room"));
 
   return (
     <div className="project-card">
@@ -105,11 +118,9 @@ export function ProjectCard({
         <div className="room-card__copy">
           <div>
             <h3>{project.name}</h3>
-            <p>
-              {t("card.items", { n: project.plan.furniture.length })} · {edited(project.updatedAt, t)}
-            </p>
+            <p>{detail ?? `${t("card.items", { n: project.plan.furniture.length })} · ${edited(project.updatedAt, t)}`}</p>
           </div>
-          <FitChip project={project} />
+          {chip ?? <FitChip project={project} />}
         </div>
       </Link>
 
@@ -143,6 +154,20 @@ export function ProjectCard({
             >
               {t("card.duplicate")}
             </button>
+            {extraActions.map((action) => (
+              <button
+                key={action.label}
+                role="menuitem"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setMenuOpen(false);
+                  void run(action.onSelect);
+                }}
+              >
+                {action.label}
+              </button>
+            ))}
             <button role="menuitem" type="button" className="card-menu__danger" onClick={() => (setMenuOpen(false), setDialog("delete"))}>
               {t("card.delete", { noun })}
             </button>
@@ -165,7 +190,7 @@ export function ProjectCard({
           <div className="confirm-panel">
             <span className="eyebrow">{t("card.delete", { noun })}</span>
             <h2>{t("card.delete.title", { name: project.name })}</h2>
-            <p>{t("card.delete.body", { noun })}</p>
+            <p>{deleteWarning ?? t("card.delete.body", { noun })}</p>
             {error && <p className="form-error">{error}</p>}
             <div className="confirm-panel__actions">
               <button className="app-button app-button--secondary" type="button" onClick={() => setDialog(null)} autoFocus>

@@ -14,6 +14,12 @@ export type Project = Readonly<{
   ownerId: string | null
   /** Present once the owner has created a read-only share link. */
   shareToken: string | null
+  /** Admin-curated starter template shown in the Suggested catalogue, not in "My rooms/houses". */
+  isPreset?: boolean
+  /** Short blurb shown under a preset's title in the catalogue; null on user projects. */
+  description?: string | null
+  /** When an administrator pressed Save on a preset. Null = draft: hidden from users' Suggested. */
+  publishedAt?: Date | null
   createdAt: Date
   updatedAt: Date
 }>

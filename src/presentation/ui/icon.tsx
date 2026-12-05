@@ -5,15 +5,23 @@ export type IconName =
   | "chat"
   | "check"
   | "chevron"
+  | "cursor"
   | "door"
   | "gear"
   | "layers"
   | "measure"
   | "menu"
   | "move"
+  | "opening"
+  | "redo"
   | "reset"
+  | "rotate"
   | "scan"
   | "spark"
+  | "trash"
+  | "undo"
+  | "wall"
+  | "window"
   | "x";
 
 const paths: Record<IconName, ReactNode> = {
@@ -26,6 +34,50 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   chevron: <path d="m7 10 5 5 5-5" />,
+  // Editor toolbar set: same 24px grid and stroke as the rest, so the toolbar reads as one family.
+  cursor: <path d="M6 3.5 18.5 12l-5.6 1.3 3.2 6.2-2.4 1.2-3.2-6.2L6 18.5V3.5Z" />,
+  wall: (
+    <>
+      <path d="M3 9h18v6H3z" />
+      <path d="M9 9v6M15 9v6" />
+    </>
+  ),
+  window: (
+    <>
+      <path d="M4 6h16v12H4z" />
+      <path d="M12 6v12M4 12h16" />
+    </>
+  ),
+  opening: (
+    <>
+      <path d="M3 12h5M16 12h5" />
+      <path d="M8 7v10M16 7v10" />
+    </>
+  ),
+  undo: (
+    <>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+    </>
+  ),
+  redo: (
+    <>
+      <path d="m15 14 5-5-5-5" />
+      <path d="M20 9H10a6 6 0 0 0 0 12h3" />
+    </>
+  ),
+  rotate: (
+    <>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+      <path d="M19.5 3.5v4h-4" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16M9 7V4h6v3" />
+      <path d="M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+    </>
+  ),
   reset: (
     <>
       <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />

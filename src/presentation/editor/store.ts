@@ -23,7 +23,7 @@ import {
   updateWall,
 } from '@/domain/plan/plan-operations'
 import { rectangularRoom, type RectangularRoomInput } from '@/domain/plan/room-templates'
-import { addRoomToHouse, moveRoom, removeRoom, renameRoom } from '@/domain/plan/rooms'
+import { addRoomToHouse, mergeRoomInto, moveRoom, removeRoom, renameRoom } from '@/domain/plan/rooms'
 import type { ProjectKind } from '@/domain/project/project'
 import { findFreeSpot, snapAngle } from '@/domain/plan/snapping'
 import type { Dimensions } from '@/domain/shared/dimensions'
@@ -38,7 +38,7 @@ import { newId } from './ids'
  */
 
 export type Selection = { kind: 'wall' | 'opening' | 'furniture' | 'room'; id: string } | null
-export type Tool = 'select' | 'wall' | 'door' | 'window' | 'opening'
+export type Tool = 'select' | 'move' | 'resize' | 'wall' | 'door' | 'window' | 'opening'
 export type ViewMode = '2d' | '3d' | 'split' | 'walk'
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error'
 export type JobState = { status: 'pending'; step: string | null } | { status: 'ready' } | { status: 'failed'; reason: string }
@@ -53,6 +53,11 @@ export type EditorState = {
   plan: Plan
   /** Shared links open the editor read-only. */
   readOnly: boolean
+  /**
+   * Set when an administrator opens a preset room/house. Presets never autosave: they are written
+   * only when the administrator presses Save, which also publishes a draft to users' Suggested.
+   */
+  preset: { description: string | null; published: boolean } | null
   /** Transient plan while dragging; committed as one undo step on release. */
   preview: Plan | null
   selection: Selection
@@ -67,13 +72,23 @@ export type EditorState = {
   /** True while a furniture drag is in progress (cameras pause their own controls). */
   dragging: boolean
 
-  load: (input: { projectId: string | null; kind?: ProjectKind; name: string; plan: Plan; readOnly: boolean }) => void
+  load: (input: {
+    projectId: string | null
+    kind?: ProjectKind
+    name: string
+    plan: Plan
+    readOnly: boolean
+    preset?: { description: string | null; published: boolean } | null
+  }) => void
+  setPreset: (preset: { description: string | null; published: boolean } | null) => void
   setName: (name: string) => void
   /** Runs a domain operation; domain errors become a notice instead of crashing the editor. */
   apply: (op: (plan: Plan) => Plan) => boolean
   addRoom: (input: RectangularRoomInput) => void
   /** House editor: adds a room beside the existing ones and selects it. */
   addHouseRoom: (input: RectangularRoomInput) => void
+  /** House editor: copies a whole pre-built room (another project's plan) in beside the existing ones. */
+  addExistingRoom: (plan: Plan, name: string) => boolean
   renameRoomTo: (roomId: string, name: string) => void
   /**
    * Live edit: shows the result immediately (as a preview) while typing or dragging. commitPreview
@@ -98,7 +113,7 @@ export type EditorState = {
   setElevation: (id: string, elevation: number) => void
   setPlacement: (id: string, placement: Placement, kind?: MountKind) => void
   toggleLock: (id: string) => void
-  renameItem: (id: string, patch: Partial<Pick<Furniture, 'name' | 'priceRM'>>) => void
+  renameItem: (id: string, patch: Partial<Pick<Furniture, 'name' | 'priceRM' | 'category' | 'remark' | 'sourceImageUrl'>>) => void
   attachItemModel: (id: string, modelUrl: string) => void
   setItemJob: (id: string, generationJobId: string | null) => void
   removeSelected: () => void
@@ -124,6 +139,8 @@ export type NewFurniture = {
   sourceImageUrl?: string | null
   priceRM?: number | null
   sellerUrl?: string | null
+  category?: string | null
+  remark?: string | null
   generationJobId?: string | null
   /** Library entry being reused (My furniture); omitted for a brand-new item. */
   itemId?: string | null
@@ -171,6 +188,7 @@ export const editorStore = createStore<EditorState>()(
         name: '',
         plan: emptyPlan(),
         readOnly: false,
+        preset: null,
         preview: null,
         selection: null,
         tool: 'select',
@@ -183,13 +201,16 @@ export const editorStore = createStore<EditorState>()(
         itemGen: {},
         dragging: false,
 
-        load: ({ projectId, kind = 'room', name, plan, readOnly }) => {
+        setPreset: preset => set({ preset }),
+
+        load: ({ projectId, kind = 'room', name, plan, readOnly, preset = null }) => {
           set({
             projectId,
             kind,
             name,
             plan,
             readOnly,
+            preset,
             preview: null,
             selection: null,
             tool: 'select',
@@ -224,6 +245,17 @@ export const editorStore = createStore<EditorState>()(
             return added.plan
           })
           if (ok && roomId) set({ selection: { kind: 'room', id: roomId }, tool: 'select' })
+        },
+
+        addExistingRoom: (sourcePlan, name) => {
+          let roomId: string | null = null
+          const ok = apply(plan => {
+            const added = mergeRoomInto(plan, sourcePlan, name, newId)
+            roomId = added.roomId
+            return added.plan
+          })
+          if (ok && roomId) set({ selection: { kind: 'room', id: roomId }, tool: 'select' })
+          return ok
         },
 
         renameRoomTo: (roomId, name) => void apply(plan => renameRoom(plan, roomId, name)),
@@ -308,6 +340,7 @@ export const editorStore = createStore<EditorState>()(
               sellerUrl: input.sellerUrl ?? null,
               placement: wall ? 'wall' : 'floor',
               mountKind: kind,
+              ...(input.category ? { category: input.category, remark: input.remark ?? null } : {}),
               ...(input.itemId ? { itemId: input.itemId } : {}),
             })
           })
@@ -386,7 +419,11 @@ export const editorStore = createStore<EditorState>()(
         setDragging: dragging => set({ dragging }),
 
         select: selection => set({ selection }),
-        setTool: tool => set({ tool, selection: tool === 'select' ? get().selection : null }),
+        setTool: tool =>
+          set({
+            tool,
+            selection: tool === 'select' || tool === 'move' || tool === 'resize' ? get().selection : null,
+          }),
         setViewMode: viewMode => set({ viewMode, tool: viewMode === '2d' || viewMode === 'split' ? get().tool : 'select' }),
         setSnap: snap => set({ snap }),
         focusOn: point => set({ focus: { point, id: ++focusId } }),

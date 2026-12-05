@@ -11,7 +11,18 @@ export type PresetDto = {
   sourceImageUrl: string | null
   sellerUrl: string | null
   priceRM: number | null
+  /** Required for the "Other" category. */
+  remark: string | null
   createdAt: string
+}
+
+export type CategoryDto = {
+  id: string
+  name: string
+  /** Live catalogue items filed under this category. */
+  itemCount: number
+  createdAt: string
+  updatedAt: string
 }
 
 export type NewPresetDto = Omit<PresetDto, 'id' | 'createdAt'>
@@ -37,5 +48,10 @@ export const catalogueApi = {
     call<PresetDto>('/api/admin/catalogue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(preset) }),
   update: (id: string, preset: NewPresetDto) =>
     call<PresetDto>(`/api/admin/catalogue/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(preset) }),
+  categories: () => call<CategoryDto[]>('/api/catalogue/categories'),
+  addCategory: (name: string) =>
+    call<CategoryDto>('/api/admin/categories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }),
+  renameCategory: (id: string, name: string) =>
+    call<CategoryDto>(`/api/admin/categories/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }),
   remove: (id: string) => call<void>(`/api/admin/catalogue/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }

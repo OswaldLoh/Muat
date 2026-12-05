@@ -1,23 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import dynamic from "next/dynamic";
+import { BusyLabel } from "../ui/spinner";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  PRESET_CATEGORIES,
-  type PresetCategory,
-} from "@/domain/furniture/preset";
 import { ProductSidebar } from "../app-home/product-sidebar";
 import { api } from "../editor/api";
-import { useI18n, useT } from "../i18n/provider";
-import { categoryLabel } from "../i18n/labels";
-import { LOCALE_LABELS } from "../i18n/locales";
-import { FileDrop } from "../ui/file-drop";
+import { ConfirmDialog } from "../ui/confirm-dialog";
+import { FurnitureThumb } from "../ui/furniture-thumb";
 import { Icon } from "../ui/icon";
 import { Status } from "../ui/primitives";
 import styles from "./catalogue-admin.module.css";
 import { catalogueApi, type PresetDto } from "./catalogue-api";
+import { emptyFurnitureForm, FurnitureFormFields, readFurnitureForm, type FurnitureForm } from "./furniture-form";
+import { RowMenu } from "./row-menu";
+import { useI18n, useT } from "../i18n/provider";
+import { LOCALE_LABELS } from "../i18n/locales";
+import { categoryLabel } from "../i18n/labels";
 
 /** One row of the report: a catalogue preset, or an item a user added in their rooms. */
 type Row = {
@@ -30,6 +29,8 @@ type Row = {
   modelUrl: string | null;
   sourceImageUrl: string | null;
   sellerUrl: string | null;
+  /** Catalogue items in the "Other" category say what they are. */
+  remark: string | null;
   usedIn: string | null;
   /** Focused furniture editor for this row; null when a user item is no longer in any room. */
   href: string | null;
@@ -57,19 +58,20 @@ const noFilters: Filters = {
 const toPreset = (r: Row): PresetDto => ({
   id: r.id,
   name: r.name,
-  category: (r.category ?? "Other") as PresetCategory,
+  category: r.category ?? "Other",
   dims: r.dims,
   modelUrl: r.modelUrl,
   sourceImageUrl: r.sourceImageUrl,
   sellerUrl: r.sellerUrl,
   priceRM: r.priceRM,
+  remark: r.remark,
   createdAt: r.createdAt,
 });
 const fromPreset = (p: PresetDto): Row => ({
   ...p,
   source: "catalogue",
   usedIn: null,
-  href: `/app/catalogue/${encodeURIComponent(p.id)}`,
+  href: `/app/catalogue/furniture/${encodeURIComponent(p.id)}`,
 });
 const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
 const errorText = (e: unknown, fallback: string) =>
@@ -102,8 +104,14 @@ export function CatalogueAdmin() {
   const [adding, setAdding] = useState(false);
   // Catalogue row being edited in the same dialog as "Add furniture".
   const [editing, setEditing] = useState<PresetDto | null>(null);
+  // Category names from the database (/app/categories), for the filter and the dialog.
+  const [categories, setCategories] = useState<string[]>([]);
 
   useEffect(() => {
+    catalogueApi
+      .categories()
+      .then((list) => setCategories(list.map((c) => c.name)))
+      .catch((e) => setError(errorText(e, "Couldn't load the categories")));
     Promise.all([catalogueApi.list(), api.listFurniture()])
       .then(([presets, library]) =>
         setRows([
@@ -111,7 +119,6 @@ export function CatalogueAdmin() {
           ...library.map(({ usedAt, ...i }): Row => ({
             ...i,
             source: "user",
-            category: null,
             href: usedAt ? `/planner/${encodeURIComponent(usedAt.projectId)}/furniture/${encodeURIComponent(usedAt.furnitureId)}` : null,
           })),
         ]),
@@ -130,7 +137,7 @@ export function CatalogueAdmin() {
         (!q ||
           r.name.toLowerCase().includes(q) ||
           (r.sellerUrl ?? "").toLowerCase().includes(q) ||
-          (r.usedIn ?? "").toLowerCase().includes(q)) &&
+          (r.remark ?? "").toLowerCase().includes(q)) &&
         (filters.source === "all" || r.source === filters.source) &&
         (filters.category === "all" ||
           (filters.category === "none"
@@ -188,26 +195,34 @@ export function CatalogueAdmin() {
     </th>
   );
 
-  const remove = async (r: Row) => {
-    if (
-      !window.confirm(
-        t("adm.confirmRemove", { name: r.name }),
-      )
-    )
-      return;
-    setError(null);
+  // Delete asks first in a modal (ConfirmDialog), never with window.confirm.
+  const [deleting, setDeleting] = useState<Row | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const askDelete = (r: Row) => {
+    setDeleteError(null);
+    setDeleting(r);
+  };
+  const remove = async () => {
+    if (!deleting) return;
+    const r = deleting;
+    setDeleteBusy(true);
+    setDeleteError(null);
     try {
       await catalogueApi.remove(r.id);
       setRows((list) => (list ?? []).filter((x) => x.id !== r.id));
-      setNotice(t("adm.removed", { name: r.name }));
+      setNotice(`${r.name} was removed from the catalogue.`);
+      setDeleting(null);
     } catch (err) {
-      setError(errorText(err, t("adm.removeFailed")));
+      setDeleteError(errorText(err, "Removing the item failed"));
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
   return (
     <main className="product-home">
-      <ProductSidebar active="catalogue" />
+      <ProductSidebar active="catalogue-furniture" />
       <section className="home-main">
         <div className={styles.page}>
           <header className={styles.head}>
@@ -236,7 +251,7 @@ export function CatalogueAdmin() {
                 type="search"
                 value={filters.q}
                 onChange={(e) => set("q", e.target.value)}
-                placeholder={t("adm.filter.searchPh")}
+                placeholder="Name, seller or remark"
               />
             </label>
             <label>
@@ -258,11 +273,9 @@ export function CatalogueAdmin() {
                 value={filters.category}
                 onChange={(e) => set("category", e.target.value)}
               >
-                <option value="all">{t("adm.filter.all")}</option>
-                {PRESET_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {categoryLabel(c, t)}
-                  </option>
+                <option value="all">All</option>
+                {categories.map((c) => (
+                  <option key={c}>{c}</option>
                 ))}
                 <option value="none">{t("adm.filter.noCat")}</option>
               </select>
@@ -326,15 +339,14 @@ export function CatalogueAdmin() {
               <table className={styles.table}>
                 <thead>
                   <tr>
-                    {header("name", t("adm.col.item"))}
-                    <th>{t("adm.col.source")}</th>
-                    {header("category", t("adm.col.category"))}
-                    {header("size", t("adm.col.size"))}
-                    {header("price", t("adm.col.price"))}
-                    <th>{t("adm.col.model")}</th>
-                    <th>{t("adm.col.used")}</th>
-                    {header("added", t("adm.col.added"))}
-                    <th aria-label={t("adm.col.actions")} />
+                    {header("name", "Item")}
+                    <th>Source</th>
+                    {header("category", "Category")}
+                    {header("size", "Size (W × D × H cm)")}
+                    {header("price", "Price")}
+                    <th>3D model</th>
+                    {header("added", "Added")}
+                    <th aria-label="Actions" />
                   </tr>
                 </thead>
                 <tbody>
@@ -383,7 +395,10 @@ export function CatalogueAdmin() {
                           {r.source === "catalogue" ? t("adm.src.catalogue") : t("adm.src.user")}
                         </span>
                       </td>
-                      <td>{r.category ? categoryLabel(r.category as PresetCategory, t) : "—"}</td>
+                      <td>
+                        {r.category ?? "—"}
+                        {r.remark && <small className={styles.remark}>{r.remark}</small>}
+                      </td>
                       <td className={styles.numeric}>
                         {Math.round(r.dims.w)} × {Math.round(r.dims.d)} ×{" "}
                         {Math.round(r.dims.h)}
@@ -394,14 +409,15 @@ export function CatalogueAdmin() {
                           {r.modelUrl ? t("adm.model") : t("adm.filter.no")}
                         </Status>
                       </td>
-                      <td>{r.usedIn ?? "—"}</td>
                       <td className={styles.numeric}>{date(r.createdAt, dateLocale)}</td>
                       <td className={styles.actionsCell}>
                         <RowMenu
                           name={r.name}
-                          editable={r.source === "catalogue"}
-                          onEdit={() => setEditing(toPreset(r))}
-                          onDelete={() => remove(r)}
+                          items={[
+                            { label: "Edit", onSelect: () => setEditing(toPreset(r)), disabled: r.source !== "catalogue" },
+                            { label: "Delete", onSelect: () => askDelete(r), danger: true, disabled: r.source !== "catalogue" },
+                          ]}
+                          note={r.source === "catalogue" ? undefined : "Added by a user: edit it in their room."}
                         />
                       </td>
                     </tr>
@@ -422,6 +438,7 @@ export function CatalogueAdmin() {
 
       {adding && (
         <PresetDialog
+          categories={categories}
           onClose={() => setAdding(false)}
           onSaved={(p) => {
             setRows((list) => [fromPreset(p), ...(list ?? [])]);
@@ -430,8 +447,23 @@ export function CatalogueAdmin() {
           }}
         />
       )}
+      {deleting && (
+        <ConfirmDialog
+          eyebrow="Delete from catalogue"
+          title={`Delete “${deleting.name}”?`}
+          confirmLabel="Delete item"
+          busyLabel="Deleting…"
+          busy={deleteBusy}
+          error={deleteError}
+          onConfirm={remove}
+          onCancel={() => setDeleting(null)}
+        >
+          It disappears from the catalogue, so users can no longer add it. Rooms that already use it keep it, with its size and 3D model.
+        </ConfirmDialog>
+      )}
       {editing && (
         <PresetDialog
+          categories={categories}
           initial={editing}
           onClose={() => setEditing(null)}
           onSaved={(p) => {
@@ -445,41 +477,24 @@ export function CatalogueAdmin() {
   );
 }
 
-type Form = {
-  name: string;
-  category: PresetCategory;
-  w: string;
-  d: string;
-  h: string;
-  price: string;
-  sellerUrl: string;
-};
-const emptyForm: Form = {
-  name: "",
-  category: "Sofas & chairs",
-  w: "",
-  d: "",
-  h: "",
-  price: "",
-  sellerUrl: "",
-};
-
 /**
  * "Add furniture" for the catalogue: true size, category, optional price, seller link, photo and
  * .glb. With `initial` it edits that preset instead: fields prefilled, the current photo and model
  * kept unless replaced or removed.
  */
 function PresetDialog({
+  categories,
   initial,
   onClose,
   onSaved,
 }: {
+  categories: string[];
   initial?: PresetDto;
   onClose: () => void;
   onSaved: (p: PresetDto) => void;
 }) {
   const t = useT();
-  const [form, setForm] = useState<Form>(() =>
+  const [form, setForm] = useState<FurnitureForm>(() =>
     initial
       ? {
           name: initial.name,
@@ -489,8 +504,9 @@ function PresetDialog({
           h: String(initial.dims.h),
           price: initial.priceRM === null ? "" : String(initial.priceRM),
           sellerUrl: initial.sellerUrl ?? "",
+          remark: initial.remark ?? "",
         }
-      : emptyForm,
+      : { ...emptyFurnitureForm, category: categories[0] ?? "" },
   );
   // Files already on the preset (edit): kept until replaced by a new file or removed.
   const [keptPhoto, setKeptPhoto] = useState<string | null>(initial?.sourceImageUrl ?? null);
@@ -499,8 +515,6 @@ function PresetDialog({
   const [model, setModel] = useState<File | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const set = (key: keyof Form) => (e: { target: { value: string } }) =>
-    setForm((f) => ({ ...f, [key]: e.target.value }));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) =>
@@ -512,12 +526,8 @@ function PresetDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    const dims = { w: num(form.w), d: num(form.d), h: num(form.h) };
-    if (![dims.w, dims.d, dims.h].every((v) => Number.isFinite(v) && v > 0))
-      return setError(t("adm.dlg.dims"));
-    const price = num(form.price);
-    if (form.price.trim() && !(price >= 0))
-      return setError(t("adm.dlg.price"));
+    const read = readFurnitureForm(form);
+    if (!read.ok) return setError(read.error);
     try {
       let sourceImageUrl: string | null = keptPhoto;
       let modelUrl: string | null = keptModel;
@@ -529,16 +539,8 @@ function PresetDialog({
         setBusy(t("adm.dlg.upModel"));
         modelUrl = (await api.uploadModel(model)).modelUrl;
       }
-      const details = {
-        name: form.name.trim(),
-        category: form.category,
-        dims,
-        modelUrl,
-        sourceImageUrl,
-        sellerUrl: form.sellerUrl.trim() || null,
-        priceRM: form.price.trim() ? price : null,
-      };
-      setBusy(initial ? t("adm.dlg.saving") : t("adm.dlg.adding"));
+      const details = { ...read.value, modelUrl, sourceImageUrl };
+      setBusy(initial ? "Saving changes…" : "Adding to the catalogue…");
       onSaved(initial ? await catalogueApi.update(initial.id, details) : await catalogueApi.add(details));
     } catch (err) {
       setError(errorText(err, initial ? t("adm.dlg.saveFailed") : t("adm.dlg.addFailed")));
@@ -570,98 +572,15 @@ function PresetDialog({
           </button>
         </header>
         <div className={styles.form}>
-          <label className={styles.wide}>
-            <span>{t("adm.dlg.name")}</span>
-            <input
-              value={form.name}
-              onChange={set("name")}
-              required
-              maxLength={200}
-              placeholder={t("adm.dlg.namePh")}
-              autoFocus
-            />
-          </label>
-          <label>
-            <span>{t("adm.dlg.category")}</span>
-            <select value={form.category} onChange={set("category")}>
-              {PRESET_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {categoryLabel(c, t)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>{t("adm.dlg.price.label")}</span>
-            <input
-              value={form.price}
-              onChange={set("price")}
-              inputMode="decimal"
-            />
-          </label>
-          <div className={`${styles.wide} ${styles.dims}`}>
-            <span>{t("adm.dlg.size")}</span>
-            <div>
-              <input
-                value={form.w}
-                onChange={set("w")}
-                inputMode="decimal"
-                aria-label={t("add.f.w")}
-                placeholder="W"
-                required
-              />
-              <input
-                value={form.d}
-                onChange={set("d")}
-                inputMode="decimal"
-                aria-label={t("add.f.d")}
-                placeholder="D"
-                required
-              />
-              <input
-                value={form.h}
-                onChange={set("h")}
-                inputMode="decimal"
-                aria-label={t("add.f.h")}
-                placeholder="H"
-                required
-              />
-            </div>
-          </div>
-          <label className={styles.wide}>
-            <span>{t("adm.dlg.seller")}</span>
-            <input
-              value={form.sellerUrl}
-              onChange={set("sellerUrl")}
-              type="url"
-              placeholder="https://"
-            />
-          </label>
-          <FileDrop
-            label={t("adm.dlg.photo")}
-            hint={t("adm.dlg.photoHint")}
-            accept="image/jpeg,image/png,image/webp"
-            icon="scan"
-            file={photo}
-            onFile={setPhoto}
-            existing={keptPhoto ? { name: t("adm.dlg.curPhoto"), previewUrl: keptPhoto } : null}
-            onClearExisting={() => setKeptPhoto(null)}
+          <FurnitureFormFields
+            form={form}
+            onChange={setForm}
+            categories={categories}
+            autoFocus
             disabled={Boolean(busy)}
+            photo={{ file: photo, onFile: setPhoto, existing: keptPhoto ? { name: "Current photo", previewUrl: keptPhoto } : null, onClearExisting: () => setKeptPhoto(null) }}
+            model={{ file: model, onFile: setModel, existing: keptModel ? { name: "Current 3D model" } : null, onClearExisting: () => setKeptModel(null) }}
           />
-          <FileDrop
-            label={t("adm.dlg.model")}
-            hint={t("adm.dlg.modelHint")}
-            accept=".glb,model/gltf-binary"
-            icon="spark"
-            file={model}
-            onFile={setModel}
-            existing={keptModel ? { name: t("adm.dlg.curModel") } : null}
-            onClearExisting={() => setKeptModel(null)}
-            disabled={Boolean(busy)}
-          />
-          <p className={`inspector-hint ${styles.wide}`}>
-            {t("adm.dlg.noModel")}
-          </p>
           {error && (
             <p className={`form-error ${styles.wide}`} role="alert">
               {error}
@@ -682,7 +601,7 @@ function PresetDialog({
             type="submit"
             disabled={Boolean(busy)}
           >
-            {busy ?? (initial ? t("adm.dlg.saveBtn") : t("adm.dlg.addBtn"))}
+            <BusyLabel busy={busy}>{initial ? "Save changes" : "Add to catalogue"}</BusyLabel>
           </button>
         </footer>
       </form>
@@ -690,89 +609,11 @@ function PresetDialog({
   );
 }
 
-// WebGL thumbnail, loaded in the browser only (same as the dashboard's furniture cards).
-const ModelThumbnail = dynamic(() => import("../editor/scene/model-preview").then((m) => m.ModelThumbnail), { ssr: false });
-
-/**
- * Row picture, in the dashboard's order: the 3D model if there is one, else the photo, else a
- * box. The model canvas mounts only once the row scrolls into view (browsers cap WebGL canvases).
- */
+/** Row picture: a stored snapshot of the 3D model, else the photo, else a box. */
 function RowThumb({ row }: { row: Row }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !row.modelUrl) return;
-    const io = new IntersectionObserver(([entry]) => entry.isIntersecting && setVisible(true), { rootMargin: "120px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [row.modelUrl]);
   return (
-    <span ref={ref} className={styles.thumb}>
-      {row.modelUrl && visible ? (
-        <ModelThumbnail url={row.modelUrl} dims={row.dims} />
-      ) : row.sourceImageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={row.sourceImageUrl} alt="" />
-      ) : (
-        <span className={styles.box} aria-hidden="true" />
-      )}
+    <span className={styles.thumb}>
+      <FurnitureThumb modelUrl={row.modelUrl} sourceImageUrl={row.sourceImageUrl} fallback={<span className={styles.box} aria-hidden="true" />} />
     </span>
-  );
-}
-
-/** "⋯" button with Edit and Delete. Items users added are edited in their own room, so both are disabled. */
-function RowMenu({ name, editable, onEdit, onDelete }: { name: string; editable: boolean; onEdit: () => void; onDelete: () => void }) {
-  const t = useT();
-  // Fixed position from the button, so the table's scroll box cannot clip the menu.
-  const [open, setOpen] = useState<{ top: number; right: number; up: boolean } | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  const toggle = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (open) return setOpen(null);
-    const r = e.currentTarget.getBoundingClientRect();
-    const up = window.innerHeight - r.bottom < 150;
-    setOpen({ top: up ? r.top - 4 : r.bottom + 4, right: window.innerWidth - r.right, up });
-  };
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(null);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
-    const dismiss = () => setOpen(null);
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
-    window.addEventListener("scroll", dismiss, true);
-    window.addEventListener("resize", dismiss);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", esc);
-      window.removeEventListener("scroll", dismiss, true);
-      window.removeEventListener("resize", dismiss);
-    };
-  }, [open]);
-  const pick = (action: () => void) => () => {
-    setOpen(null);
-    action();
-  };
-  return (
-    <div className={styles.menu} ref={ref}>
-      <button type="button" className={styles.menuButton} aria-label={t("adm.menu.aria", { name })} aria-haspopup="menu" aria-expanded={Boolean(open)} onClick={toggle}>
-        <span aria-hidden="true">⋯</span>
-      </button>
-      {open && (
-        <div
-          className={styles.menuList}
-          role="menu"
-          style={{ top: open.top, right: open.right, transform: open.up ? "translateY(-100%)" : undefined }}
-        >
-          <button type="button" role="menuitem" disabled={!editable} onClick={pick(onEdit)}>
-            {t("adm.menu.edit")}
-          </button>
-          <button type="button" role="menuitem" className={styles.menuDanger} disabled={!editable} onClick={pick(onDelete)}>
-            {t("adm.menu.delete")}
-          </button>
-          {!editable && <p className={styles.menuNote}>{t("adm.menu.note")}</p>}
-        </div>
-      )}
-    </div>
   );
 }
