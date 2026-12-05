@@ -10,7 +10,7 @@ import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
 import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
-import { AppLogo } from "../ui/primitives";
+import { Brand } from "../ui/primitives";
 import { BusyLabel, Spinner } from "../ui/spinner";
 import { catalogueApi, type PresetDto } from "../catalogue/catalogue-api";
 import { api, ApiError, type ConceptDto, type LibraryItemDto, type ServiceStatusDto } from "./api";
@@ -350,7 +350,7 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
   return (
     <main className="workspace room-editor furniture-editor" data-testid="furniture-editor">
       <header className="workspace-topbar">
-        <AppLogo />
+        <Brand href="/app" />
         <div className="workspace-room-title">
           <Link href={origin.back.href}>
             <Icon name="chevron" size={16} /> {origin.back.label}
@@ -552,7 +552,7 @@ function NewFurnitureShell({ status }: { status: ServiceStatusDto | null }) {
   return (
     <main className="workspace room-editor furniture-editor" data-testid="new-furniture-editor">
       <header className="workspace-topbar">
-        <AppLogo />
+        <Brand href="/app" />
         <div className="workspace-room-title">
           <Link href="/app">
             <Icon name="chevron" size={16} /> Dashboard

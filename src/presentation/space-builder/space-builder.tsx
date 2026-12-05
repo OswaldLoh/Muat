@@ -7,7 +7,7 @@ import { rectangularRoom } from "@/domain/plan/room-templates";
 import { api, ApiError } from "../editor/api";
 import { newId } from "../editor/ids";
 import { Icon } from "../ui/icon";
-import { AppLogo } from "../ui/primitives";
+import { Brand } from "../ui/primitives";
 import {
   NewRoomDialog,
   QuickAddRoom,
@@ -210,7 +210,7 @@ export function SpaceBuilder() {
   return (
     <main className="space-builder">
       <header className="builder-topbar">
-        <AppLogo />
+        <Brand href="/app" />
         <div className="builder-title">
           <Link href="/app">
             <Icon name="chevron" size={16} />

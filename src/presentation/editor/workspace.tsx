@@ -9,7 +9,7 @@ import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
 import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
-import { AppLogo, Status } from "../ui/primitives";
+import { AppLogo, Brand, Status } from "../ui/primitives";
 import { api, ApiError, type ServiceStatusDto } from "./api";
 import { useAutosave, useEditorShortcuts, useGenerationPoller, useServiceStatus } from "./hooks";
 import { FurnitureThumb } from "../ui/furniture-thumb";
@@ -53,6 +53,7 @@ export function EditorWorkspace({ projectId, openAdd = false }: { projectId: str
           plan: p.plan,
           readOnly: false,
           preset: p.isPreset ? { description: p.description ?? null, published: Boolean(p.publishedAt) } : null,
+          savedAt: p.updatedAt ? Date.parse(p.updatedAt) : null,
         });
         setState("ready");
       })
@@ -182,6 +183,41 @@ function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updated
 
 const saveLabel = { saved: "All changes saved", dirty: "Unsaved changes", saving: "Saving…", error: "Not saved — retrying on next change" } as const;
 
+/** "Saved just now", "Saved 5s ago", "Saved 3 min ago"… from the last save time. */
+function savedAgo(savedAt: number, now: number) {
+  const s = Math.max(0, Math.floor((now - savedAt) / 1000));
+  if (s < 5) return "Saved just now";
+  if (s < 60) return `Saved ${s}s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `Saved ${m} min ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `Saved ${h} hr ago`;
+  return `Saved ${new Date(savedAt).toLocaleDateString("en-MY", { day: "numeric", month: "short" })}`;
+}
+
+/** Autosave status; ticks every second for the first minute, then every 30s. */
+function SaveStatus() {
+  const saveState = useEditor((s) => s.saveState);
+  const savedAt = useEditor((s) => s.savedAt);
+  const [now, setNow] = useState(() => Date.now());
+  const fresh = savedAt !== null && now - savedAt < 60_000;
+  useEffect(() => {
+    if (saveState !== "saved" || savedAt === null) return;
+    const id = window.setInterval(() => setNow(Date.now()), fresh ? 1000 : 30_000);
+    return () => window.clearInterval(id);
+  }, [saveState, savedAt, fresh]);
+  const label = saveState === "saved" && savedAt !== null ? savedAgo(savedAt, now) : saveLabel[saveState];
+  return (
+    <small
+      className={`save-state save-state--${saveState}`}
+      aria-live={saveState === "saved" ? "off" : "polite"}
+      title={savedAt !== null ? `Last saved ${new Date(savedAt).toLocaleString("en-MY")}` : undefined}
+    >
+      {label}
+    </small>
+  );
+}
+
 /** Presets never autosave, so warn before the tab closes with work the administrator hasn't saved. */
 function usePresetLeaveGuard() {
   useEffect(() => {
@@ -240,7 +276,7 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
 
   return (
     <header className="workspace-topbar">
-      <AppLogo />
+      <Brand href="/app" />
       <div className="workspace-room-title">
         {mode === "edit" ? (
           <>
@@ -259,12 +295,17 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
                 className="room-name-input"
                 aria-label="Room name"
                 value={name}
+                size={Math.max(name.length, 8)}
                 maxLength={120}
                 onChange={(e) => editorStore.getState().setName(e.target.value)}
               />
-              <small className={`save-state save-state--${preset && !preset.published ? "dirty" : saveState}`} aria-live="polite">
-                {preset ? presetLabel(preset.published, saveState) : saveLabel[saveState]}
-              </small>
+              {preset ? (
+                <small className={`save-state save-state--${preset.published ? saveState : "dirty"}`} aria-live="polite">
+                  {presetLabel(preset.published, saveState)}
+                </small>
+              ) : (
+                <SaveStatus />
+              )}
             </div>
           </>
         ) : (

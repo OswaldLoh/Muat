@@ -71,6 +71,8 @@ export type EditorState = {
   notice: Notice | null
   jobs: Record<string, JobState>
   saveState: SaveState
+  /** When the open project was last written, in epoch ms; null when unknown. */
+  savedAt: number | null
   itemGen: Record<string, ItemGen>
   /** True while a furniture drag is in progress (cameras pause their own controls). */
   dragging: boolean
@@ -82,6 +84,7 @@ export type EditorState = {
     plan: Plan
     readOnly: boolean
     preset?: { description: string | null; published: boolean } | null
+    savedAt?: number | null
   }) => void
   setPreset: (preset: { description: string | null; published: boolean } | null) => void
   setName: (name: string) => void
@@ -196,12 +199,13 @@ export const editorStore = createStore<EditorState>()(
         notice: null,
         jobs: {},
         saveState: 'saved',
+        savedAt: null,
         itemGen: {},
         dragging: false,
 
         setPreset: preset => set({ preset }),
 
-        load: ({ projectId, kind = 'room', name, plan, readOnly, preset = null }) => {
+        load: ({ projectId, kind = 'room', name, plan, readOnly, preset = null, savedAt = null }) => {
           set({
             projectId,
             kind,
@@ -216,6 +220,7 @@ export const editorStore = createStore<EditorState>()(
             jobs: {},
             itemGen: {},
             saveState: 'saved',
+            savedAt,
             notice: null,
           })
           editorStore.temporal.getState().clear()
@@ -417,7 +422,7 @@ export const editorStore = createStore<EditorState>()(
         notify: (kind, text) => set({ notice: { kind, text, id: ++noticeId } }),
         clearNotice: () => set({ notice: null }),
         setJob: (jobId, state) => set({ jobs: { ...get().jobs, [jobId]: state } }),
-        setSaveState: saveState => set({ saveState }),
+        setSaveState: saveState => set(saveState === 'saved' ? { saveState, savedAt: Date.now() } : { saveState }),
         setItemGen: (id, state) => {
           const next = { ...get().itemGen }
           if (state) next[id] = state
