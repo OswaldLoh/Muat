@@ -19,7 +19,7 @@ import { useGenerationPoller, useServiceStatus } from "./hooks";
 import { FurnitureInspector } from "./panels/inspector";
 import { viewEvents } from "./scene/view-events";
 import { editorStore, useEditor, useHistory, usePlan, type ViewMode } from "./store";
-import { NoticeToast, ResetViewButton, WorkspaceMessage } from "./workspace";
+import { NoticeToast, ResetViewButton, ResizeDotsIcon, WorkspaceMessage } from "./workspace";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -210,11 +210,17 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
   const plan = usePlan();
   const viewMode = useEditor((s) => s.viewMode);
   const saveState = useEditor((s) => s.saveState);
+  const tool = useEditor((s) => s.tool);
   // A value still being typed (a live preview) counts as an unsaved change too.
   const previewing = useEditor((s) => s.preview !== null);
   const history = useHistory();
   const item = plan.furniture[0];
   const [saving, setSaving] = useState(false);
+
+  // Resize is the headline edit in this workspace, so turn it on by default.
+  useEffect(() => {
+    if (editorStore.getState().tool !== "resize") editorStore.getState().setTool("resize");
+  }, []);
 
   // Hi3D models still generating keep arriving while the item is open.
   useGenerationPoller();
@@ -311,6 +317,17 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
       <div className="workspace-layout editor-layout furniture-editor__layout">
         <section className="workspace-canvas editor-stage" aria-label="Furniture view">
           <div className="canvas-toolbar editor-toolbar" role="toolbar" aria-label="Editor tools">
+            <button
+              type="button"
+              className={tool === "resize" ? "active" : ""}
+              aria-pressed={tool === "resize"}
+              aria-label="Stretch the item along X / Y / Z"
+              title="Stretch — X / Y / Z dots"
+              onClick={() => editorStore.getState().setTool(tool === "resize" ? "select" : "resize")}
+            >
+              <ResizeDotsIcon />
+            </button>
+            <span />
             <button type="button" aria-label="Undo" title="Undo" disabled={!history.canUndo} onClick={history.undo}>
               ↶
             </button>
@@ -324,8 +341,8 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
           </div>
           <div className="editor-views editor-views--3d">
             <div className="editor-view">
-              {/* Not interactive: the item can't be dragged away; the camera still orbits and zooms. */}
-              <PlanCanvas key={viewMode} mode={viewMode === "2d" ? "2d" : "3d"} interactive={false} />
+              {/* Furniture-only canvas: no walls to draw, but the resize gizmo on the item itself is on. */}
+              <PlanCanvas key={viewMode} mode={viewMode === "2d" ? "2d" : "3d"} interactive={false} singleItem />
               <ResetViewButton />
             </div>
           </div>
@@ -334,7 +351,7 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
               <span>
                 <b>{formatDimensions(item.dims)}</b> W × D × H
               </span>
-              <span className="canvas-hint">Drag to orbit · scroll to zoom · change the size on the right, then Save</span>
+              <span className="canvas-hint">Drag to orbit · scroll to zoom · drag the X / Y / Z dots to stretch, or change the size on the right, then Save</span>
             </div>
           )}
         </section>
@@ -418,9 +435,14 @@ function NewFurnitureShell({ projectId, projectName, status }: { projectId: stri
   const router = useRouter();
   const plan = usePlan();
   const viewMode = useEditor((s) => s.viewMode);
+  const tool = useEditor((s) => s.tool);
   const history = useHistory();
   const item = plan.furniture[0];
   const [placing, setPlacing] = useState(false);
+
+  useEffect(() => {
+    if (editorStore.getState().tool !== "resize") editorStore.getState().setTool("resize");
+  }, []);
 
   // The item is always the selection: re-select it if a click on empty floor cleared it.
   useEffect(
@@ -520,6 +542,17 @@ function NewFurnitureShell({ projectId, projectName, status }: { projectId: stri
       <div className="workspace-layout editor-layout furniture-editor__layout">
         <section className="workspace-canvas editor-stage" aria-label="Furniture view">
           <div className="canvas-toolbar editor-toolbar" role="toolbar" aria-label="Editor tools">
+            <button
+              type="button"
+              className={tool === "resize" ? "active" : ""}
+              aria-pressed={tool === "resize"}
+              aria-label="Stretch the item along X / Y / Z"
+              title="Stretch — X / Y / Z dots"
+              onClick={() => editorStore.getState().setTool(tool === "resize" ? "select" : "resize")}
+            >
+              <ResizeDotsIcon />
+            </button>
+            <span />
             <button type="button" aria-label="Undo" title="Undo" disabled={!history.canUndo} onClick={history.undo}>
               ↶
             </button>
@@ -533,8 +566,8 @@ function NewFurnitureShell({ projectId, projectName, status }: { projectId: stri
           </div>
           <div className="editor-views editor-views--3d">
             <div className="editor-view">
-              {/* Not interactive: the item can't be dragged away; the camera still orbits and zooms. */}
-              <PlanCanvas key={viewMode} mode={viewMode === "2d" ? "2d" : "3d"} interactive={false} />
+              {/* Furniture-only canvas: no walls to draw, but the resize gizmo on the item itself is on. */}
+              <PlanCanvas key={viewMode} mode={viewMode === "2d" ? "2d" : "3d"} interactive={false} singleItem />
               <ResetViewButton />
             </div>
           </div>
@@ -543,7 +576,7 @@ function NewFurnitureShell({ projectId, projectName, status }: { projectId: stri
               <span>
                 <b>{formatDimensions(item.dims)}</b> W × D × H
               </span>
-              <span className="canvas-hint">Drag to orbit · scroll to zoom · fill in the details on the right</span>
+              <span className="canvas-hint">Drag to orbit · scroll to zoom · drag the X / Y / Z dots to stretch · fill in the details on the right</span>
             </div>
           )}
         </section>

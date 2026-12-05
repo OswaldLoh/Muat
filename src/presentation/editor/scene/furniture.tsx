@@ -25,11 +25,14 @@ export function FurnitureLayer({
   issues,
   interactive,
   flat,
+  onlyResize = false,
 }: {
   plan: Plan;
   issues: readonly FitIssue[];
   interactive: boolean;
   flat: boolean;
+  /** Single-item editor: never show the move gizmo (position has no meaning there); only the resize gizmo. */
+  onlyResize?: boolean;
 }) {
   const selection = useEditor((s) => s.selection);
   const tool = useEditor((s) => s.tool);
@@ -47,7 +50,9 @@ export function FurnitureLayer({
           <Fragment key={item.id}>
             <FurnitureItem item={item} severity={severityOf(item.id)} selected={selected} interactive={interactive} flat={flat} />
             {/* Items move only by their arrows (3D view only); dragging the item itself caught stray clicks and pushed items into each other. */}
-            {selected && !flat && interactive && (tool === "select" || tool === "move") && !readOnly && !item.locked && <MoveGizmo item={item} />}
+            {!onlyResize && selected && !flat && interactive && (tool === "select" || tool === "move") && !readOnly && !item.locked && (
+              <MoveGizmo item={item} />
+            )}
             {selected && !flat && interactive && tool === "resize" && !readOnly && !item.locked && <ResizeGizmo item={item} />}
           </Fragment>
         );

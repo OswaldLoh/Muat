@@ -345,7 +345,7 @@ export function ResetViewButton() {
 }
 
 /** Three dots at the X / Y / Z handle positions of the resize gizmo, in its red / green / blue axis colours. */
-function ResizeDotsIcon() {
+export function ResizeDotsIcon() {
   return (
     <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       <line x1="8" y1="8" x2="13.5" y2="8" stroke="#d64545" strokeWidth="1" />
