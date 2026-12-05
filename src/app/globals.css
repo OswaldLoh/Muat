@@ -4606,3 +4606,24 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 @media (max-width: 900px) { .catalogue-admin__body { grid-template-columns: 1fr; } }
 /* Five or more Add furniture tiles share one row while they fit. */
 .method-grid--tiles { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+
+/* Single-item furniture editor (opened from the dashboard): canvas + properties, no layers. */
+.furniture-editor .editor-layout.furniture-editor__layout { grid-template-columns: minmax(420px, 1fr) 320px; }
+.furniture-editor .workspace-tools > a { height: 42px; padding: 0 11px; display: flex; align-items: center; color: var(--text); font-size: 11px; text-decoration: none; }
+.furniture-editor .workspace-tools > a:hover { text-decoration: underline; }
+.furniture-editor .workspace-share:disabled { opacity: 0.45; cursor: default; }
+@media (max-width: 1100px) {
+  .furniture-editor .editor-layout.furniture-editor__layout { grid-template-columns: minmax(360px, 1fr) 280px; }
+}
+@media (max-width: 860px) {
+  .furniture-editor .editor-layout.furniture-editor__layout { display: flex; flex-direction: column; }
+}
+
+/* Dashboard furniture tiles are room cards (design.md §9 "Dashboard tile"); only the preview differs. */
+.room-card__preview--model { position: relative; display: grid; place-items: center; background: var(--surface); }
+.room-card__preview--model .model-thumbnail { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
+.room-card__preview--model > img { width: 100%; height: 100%; object-fit: cover; }
+.room-card__box { width: 72px; height: 44px; border: 2px dashed #8a9a95; border-radius: 3px; }
+.room-card__preview--model > small { position: absolute; left: 12px; right: auto; bottom: 10px; z-index: 1; }
+.home-usage { max-width: 420px; }
+.home-usage .usage-card { margin-top: 28px; }

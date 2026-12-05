@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -11,6 +12,9 @@ import { Icon } from "../ui/icon";
 import { AppLogo, Status } from "../ui/primitives";
 import { ProductSidebar } from "./product-sidebar";
 import { ProjectCard } from "./project-card";
+
+// WebGL only runs in the browser; the photo (or a blank tile) shows until the model is drawn.
+const ModelThumbnail = dynamic(() => import("../editor/scene/model-preview").then((m) => m.ModelThumbnail), { ssr: false });
 
 // The clock is read on the client only: the page shell is prerendered, so the server has no "now".
 let clientNow: Date | null = null;
@@ -183,37 +187,45 @@ export function SignedInHome() {
             </button>
           </div>
 
-          <div className="home-lower" id="furniture">
-            <section>
-              <SectionHead index="RECENTLY ADDED" title="Your furniture" addLabel="Add furniture" onAdd={addFurniture} disabled={creating} />
-              {furniture.length === 0 ? (
-                <p className="home-empty">Furniture you add from photos and screenshots shows up here, ready to reuse in any room.</p>
-              ) : (
-                <div className="recent-furniture">
-                  {furniture.map((f) => (
-                    <Link href={`/planner/${f.projectId}`} key={`${f.projectId}-${f.id}`} className="recent-furniture__item">
-                      <div className="recent-model">
-                        {f.sourceImageUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={f.sourceImageUrl} alt="" />
-                        ) : (
-                          <span />
-                        )}
-                      </div>
-                      <div>
-                        <h3>{f.name}</h3>
-                        <p>
-                          {f.room}
-                          {f.priceRM !== null ? ` · RM ${f.priceRM.toLocaleString("en-MY")}` : ""}
-                        </p>
-                        <small>{formatDimensions(f.dims)}</small>
-                      </div>
-                      <Status type={f.modelUrl ? "fits" : "tight"}>{f.modelUrl ? "3D model" : "Box"}</Status>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </section>
+          <SectionHead index="RECENTLY ADDED" title="Your furniture" id="furniture" addLabel="Add furniture" onAdd={addFurniture} disabled={creating} />
+          <div className="room-cards">
+            {furniture.map((f) => (
+              <div className="project-card" key={`${f.projectId}-${f.id}`}>
+                <Link href={`/planner/${f.projectId}/furniture/${f.id}`} className="room-card">
+                  <div className="room-card__preview room-card__preview--model">
+                    {f.modelUrl ? (
+                      <ModelThumbnail url={f.modelUrl} dims={f.dims} />
+                    ) : f.sourceImageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={f.sourceImageUrl} alt="" />
+                    ) : (
+                      <span className="room-card__box" aria-hidden="true" />
+                    )}
+                    <small>{formatDimensions(f.dims)}</small>
+                  </div>
+                  <div className="room-card__copy">
+                    <div>
+                      <h3>{f.name}</h3>
+                      <p>
+                        {f.room}
+                        {f.priceRM !== null ? ` · RM ${f.priceRM.toLocaleString("en-MY")}` : ""}
+                      </p>
+                    </div>
+                    <Status type={f.modelUrl ? "fits" : "tight"}>{f.modelUrl ? "3D model" : "Box"}</Status>
+                  </div>
+                </Link>
+              </div>
+            ))}
+            <button className="room-card room-card--new" type="button" onClick={addFurniture} disabled={creating}>
+              <div>
+                <span>+</span>
+                <h3>Add furniture</h3>
+                <p>From a photo, screenshot or listing</p>
+              </div>
+            </button>
+          </div>
+
+          <div className="home-usage">
             <Hi3dCard status={status} modelCount={modelCount} />
           </div>
         </div>

@@ -115,7 +115,21 @@ export function Inspector({ status }: { status: ServiceStatusDto | null }) {
   return <RoomSummary plan={plan} readOnly={readOnly} />;
 }
 
-function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readOnly: boolean; status: ServiceStatusDto | null }) {
+/**
+ * Properties of one furniture item. `focused` is the single-item editor (opened from the dashboard):
+ * no room around it, so position, duplicate and delete are hidden.
+ */
+export function FurnitureInspector({
+  item,
+  readOnly,
+  status,
+  focused = false,
+}: {
+  item: Furniture;
+  readOnly: boolean;
+  status: ServiceStatusDto | null;
+  focused?: boolean;
+}) {
   const store = editorStore.getState();
   const job = useEditor((s) => (item.generationJobId ? s.jobs[item.generationJobId] : undefined));
   const gen = useEditor((s) => s.itemGen[item.id]);
@@ -190,7 +204,7 @@ function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readO
           <Status type={modelState.type}>{modelState.label}</Status>
           <small>{modelState.note}</small>
         </div>
-        {issues.length > 0 && (
+        {issues.length > 0 && !focused && (
           <ul className="inspector-issues">
             {issues.map((i, n) => (
               <li key={n} className={i.severity === "doesnt-fit" ? "fail" : "tight"}>
@@ -205,7 +219,7 @@ function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readO
             <button className="app-button app-button--secondary" type="button" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
               {busy ?? "Attach 3D model (.glb)"}
             </button>
-            {(job?.status === "failed" || gen?.status === "error") && item.sourceImageUrl && status?.hi3d && (
+            {(job?.status === "failed" || gen?.status === "error") && item.sourceImageUrl && status?.hi3d && projectId && (
               <button className="app-button app-button--ghost" type="button" disabled={Boolean(busy)} onClick={retryHi3d}>
                 Retry Hi3D
               </button>
@@ -243,6 +257,7 @@ function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readO
         </div>
       </CollapsibleSection>
 
+      {!focused && (
       <CollapsibleSection title="Position" className="property-section">
         <div className="property-grid">
           <NumberField label="X · cm" value={item.position.x} disabled={locked} live={(x) => (p) => moveFurniture(p, item.id, { ...item.position, x })} />
@@ -268,8 +283,9 @@ function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readO
         </div>
         {!readOnly && <SnapToggle />}
       </CollapsibleSection>
+      )}
 
-      {!readOnly && (
+      {!readOnly && !focused && (
         <div className="property-actions">
           <button type="button" onClick={() => store.duplicateItem(item.id)}>
             Duplicate
