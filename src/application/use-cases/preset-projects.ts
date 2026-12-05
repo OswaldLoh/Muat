@@ -51,7 +51,11 @@ export class SavePresetProject {
 
   async execute(input: SavePresetInput): Promise<Project> {
     const plan = assertValidPlan(input.plan)
-    await assertAllCataloguePresets(plan.furniture, this.catalogue)
+    // Only furniture new to this save is checked: items already saved in the preset stay allowed, so a
+    // rename or small edit still works after a catalogue item was removed or the preset predates the rule.
+    const stored = input.id ? (await this.presets.list(input.kind)).find(p => p.id === input.id) : undefined
+    const kept = new Set((stored?.plan.furniture ?? []).map(furnitureKey))
+    await assertAllCataloguePresets(plan.furniture.filter(f => !kept.has(furnitureKey(f))), this.catalogue)
     const now = this.clock.now()
     const base = newProject({ id: input.id ?? this.ids.next(), name: input.name, kind: input.kind, now })
     // publishedAt null leaves an already-published preset published (the store keeps the old value).
@@ -105,13 +109,14 @@ export class ClonePresetProject {
   }
 }
 
+const furnitureKey = (f: Furniture) => f.itemId || f.id
+
 async function assertAllCataloguePresets(furniture: readonly Furniture[], catalogue: PresetCatalogue) {
   if (furniture.length === 0) return
   const presets = await catalogue.list()
   const presetIds = new Set(presets.map(p => p.id))
   for (const f of furniture) {
-    const id = f.itemId || f.id
-    if (!presetIds.has(id)) {
+    if (!presetIds.has(furnitureKey(f))) {
       throw new ValidationError(`"${f.name}" is not a catalogue preset; preset rooms/houses may only use catalogue furniture`)
     }
   }
