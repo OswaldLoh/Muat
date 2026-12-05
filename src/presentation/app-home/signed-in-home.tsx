@@ -274,7 +274,7 @@ export function SignedInHome() {
               const preview = (
                 <>
                   <div className="room-card__preview room-card__preview--model">
-                    <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} dims={f.dims} fallback={<span className="room-card__box" aria-hidden="true" />} />
+                    <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} fallback={<span className="room-card__box" aria-hidden="true" />} />
                     <small>{formatDimensions(f.dims)}</small>
                   </div>
                   <div className="room-card__copy">

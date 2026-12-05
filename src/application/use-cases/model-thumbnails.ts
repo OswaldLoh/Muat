@@ -1,5 +1,4 @@
 import { MAX_THUMBNAIL_KEY_LENGTH, thumbnailKey } from '@/domain/furniture/model-thumbnail'
-import type { Dimensions } from '@/domain/shared/dimensions'
 import { ValidationError } from '@/domain/shared/errors'
 import type { FileStorage } from '../ports/file-storage'
 import type { ModelThumbnailRepository } from '../ports/model-thumbnail-repository'
@@ -34,8 +33,8 @@ export class SaveModelThumbnail {
     private readonly clock: Clock,
   ) {}
 
-  async execute(input: { modelUrl: string; dims: Dimensions; png: Uint8Array }): Promise<{ key: string; url: string }> {
-    const key = thumbnailKey(input.modelUrl, input.dims)
+  async execute(input: { modelUrl: string; png: Uint8Array }): Promise<{ key: string; url: string }> {
+    const key = thumbnailKey(input.modelUrl)
     if (key.length > MAX_THUMBNAIL_KEY_LENGTH) throw new ValidationError('Model URL is too long')
     if (input.png.byteLength === 0) throw new ValidationError('The snapshot is empty')
     if (input.png.byteLength > MAX_THUMBNAIL_BYTES) throw new ValidationError('The snapshot is larger than 1 MB')

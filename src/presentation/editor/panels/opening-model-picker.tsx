@@ -79,7 +79,7 @@ export function OpeningModelPicker({ opening, wallThickness, readOnly }: { openi
           {usable.map((p) => (
             <button key={p.id} type="button" role="radio" aria-checked={current === p.id} disabled={readOnly} onClick={() => apply(p)} title={p.name}>
               <span className="opening-models__thumb">
-                <FurnitureThumb modelUrl={p.modelUrl} sourceImageUrl={p.sourceImageUrl} dims={p.dims} fallback={<Icon name="door" size={18} />} />
+                <FurnitureThumb modelUrl={p.modelUrl} sourceImageUrl={p.sourceImageUrl} fallback={<Icon name="door" size={18} />} />
               </span>
               <b>{p.name}</b>
             </button>

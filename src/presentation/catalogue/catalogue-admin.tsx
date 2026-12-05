@@ -610,7 +610,7 @@ function PresetDialog({
 function RowThumb({ row }: { row: Row }) {
   return (
     <span className={styles.thumb}>
-      <FurnitureThumb modelUrl={row.modelUrl} sourceImageUrl={row.sourceImageUrl} dims={row.dims} fallback={<span className={styles.box} aria-hidden="true" />} />
+      <FurnitureThumb modelUrl={row.modelUrl} sourceImageUrl={row.sourceImageUrl} fallback={<span className={styles.box} aria-hidden="true" />} />
     </span>
   );
 }

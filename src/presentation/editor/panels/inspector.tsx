@@ -197,7 +197,7 @@ export function FurnitureInspector({
     <div className="properties-panel">
       <div className="selection-title">
         <div className="selection-thumb">
-          <FurnitureThumb modelUrl={item.modelUrl} sourceImageUrl={item.sourceImageUrl} dims={item.dims} fallback={<span className="selection-thumb__box" />} />
+          <FurnitureThumb modelUrl={item.modelUrl} sourceImageUrl={item.sourceImageUrl} fallback={<span className="selection-thumb__box" />} />
         </div>
         <div>
           <span className="eyebrow">Selected item</span>
