@@ -2452,7 +2452,7 @@
   .workspace-left { width: 100%; height: 152px; position: absolute; z-index: 7; left: 0; bottom: 0; overflow: hidden; border: 0; border-top: 1px solid var(--line); }
   .workspace-left__head, .layer-group:first-of-type, .workspace-library { display: none; }
   .layer-group { height: 91px; padding: 8px; display: flex; gap: 7px; overflow-x: auto; }
-  .layer-group > button { display: none; }
+  .layer-group > button, .layer-group .collapsible__body > button { display: none; }
   .workspace-item { min-width: 150px; height: 70px; margin: 0; }
   .workspace-item .status { display: none; }
   .add-furniture { height: 45px; margin: 7px 8px; width: calc(100% - 16px); }
@@ -4137,10 +4137,13 @@
 
 /* Left panel layers */
 .editor-layers { padding: 12px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; border-bottom: 1px solid #eceeed; }
-.editor-layers > button small { color: var(--muted); }
-.editor-layers > button:not(.workspace-item) {
+.editor-layers .collapsible__body > button small { color: var(--muted); }
+/* Rows sit inside the collapsible body (display: contents), so match them there, not as direct children. */
+.editor-layers .collapsible__body > button:not(.workspace-item) {
+  width: 100%;
   min-height: 36px;
   padding: 0 8px;
+  font-size: var(--type-label);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -4149,7 +4152,7 @@
   color: var(--text);
   text-align: left;
 }
-.editor-layers > button:not(.workspace-item):hover { background: var(--surface); }
+.editor-layers .collapsible__body > button:not(.workspace-item):hover { background: var(--surface); }
 .editor-layers .workspace-item {
   width: 100%;
   min-height: 52px;
