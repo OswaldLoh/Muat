@@ -326,8 +326,10 @@ The header CTA (`.header__cta`) is the 44px compact version.
 - A selected room colours all of its walls teal and tints its floor, so it never looks like a single wall.
 - Add furniture → **Catalogue** lists presets an administrator added (category chips + search). Placing one links
   the item to the preset (itemId), so the model is shared; project saves can never change a preset.
-- **Catalogue admin** (`/app/catalogue`, sidebar link for the administrator only): add presets (name, category,
-  true W × D × H, optional price, seller link, photo, .glb) and remove them. Removing hides a preset from the
+- **Catalogue admin** (`/app/catalogue`, in the sidebar's own "Administrator" subsection, shown only to the
+  administrator): a table report of all furniture (catalogue presets and items users added) with filters for
+  search, source, category, 3D model and price range, sortable columns, and "+ Add furniture" (dialog: name, category,
+  true W × D × H, optional price, seller link, photo, .glb). Catalogue rows can be removed. Removing hides a preset from the
   catalogue; rooms that use it keep it. Admin = ADMIN_EMAIL / ADMIN_PASSWORD on the server (mockup-level).
 - Walls have an optional paint colour (Properties > Colour: 8 preset swatches, a custom picker, "apply to the
   whole room"). It shows in 3D and walk; 2D keeps dark plan walls. In 3D a selected wall keeps its colour and

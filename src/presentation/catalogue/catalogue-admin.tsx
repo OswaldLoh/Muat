@@ -1,50 +1,460 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { PRESET_CATEGORIES, type PresetCategory } from "@/domain/furniture/preset";
-import { formatDimensions } from "@/domain/shared/dimensions";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  PRESET_CATEGORIES,
+  type PresetCategory,
+} from "@/domain/furniture/preset";
 import { ProductSidebar } from "../app-home/product-sidebar";
 import { api } from "../editor/api";
 import { Icon } from "../ui/icon";
 import { Status } from "../ui/primitives";
+import styles from "./catalogue-admin.module.css";
 import { catalogueApi, type PresetDto } from "./catalogue-api";
 
-type Form = { name: string; category: PresetCategory; w: string; d: string; h: string; price: string; sellerUrl: string };
-const emptyForm: Form = { name: "", category: "Sofas & chairs", w: "", d: "", h: "", price: "", sellerUrl: "" };
+/** One row of the report: a catalogue preset, or an item a user added in their rooms. */
+type Row = {
+  id: string;
+  source: "catalogue" | "user";
+  name: string;
+  category: string | null;
+  dims: { w: number; d: number; h: number };
+  priceRM: number | null;
+  modelUrl: string | null;
+  sourceImageUrl: string | null;
+  sellerUrl: string | null;
+  usedIn: string | null;
+  createdAt: string;
+};
+
+type SortKey = "name" | "category" | "size" | "price" | "added";
+type Filters = {
+  q: string;
+  source: "all" | Row["source"];
+  category: string;
+  model: "any" | "yes" | "no";
+  minPrice: string;
+  maxPrice: string;
+};
+const noFilters: Filters = {
+  q: "",
+  source: "all",
+  category: "all",
+  model: "any",
+  minPrice: "",
+  maxPrice: "",
+};
+
+const fromPreset = (p: PresetDto): Row => ({
+  ...p,
+  source: "catalogue",
+  usedIn: null,
+});
 const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
-const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
+const errorText = (e: unknown, fallback: string) =>
+  e instanceof Error && e.message ? e.message : fallback;
+const rm = (v: number | null) =>
+  v === null ? "—" : `RM ${v.toLocaleString("en-MY")}`;
+const date = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-MY", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
 /**
- * Administrators: add preset furniture (true size, optional photo and .glb model) that every user
- * can place from "Catalogue" in Add furniture, and remove presets from the catalogue.
+ * Administrator report of furniture: catalogue presets and items users added, in one table with
+ * filters on every field, sortable columns, and "Add furniture" to put a new preset in the catalogue.
  */
 export function CatalogueAdmin() {
-  const [presets, setPresets] = useState<PresetDto[] | null>(null);
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [filters, setFilters] = useState<Filters>(noFilters);
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({
+    key: "added",
+    dir: -1,
+  });
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    Promise.all([catalogueApi.list(), api.listFurniture()])
+      .then(([presets, library]) =>
+        setRows([
+          ...presets.map(fromPreset),
+          ...library.map((i): Row => ({
+            ...i,
+            source: "user",
+            category: null,
+          })),
+        ]),
+      )
+      .catch((e) => setError(errorText(e, "Couldn't load the furniture")));
+  }, []);
+
+  const set = <K extends keyof Filters>(key: K, value: Filters[K]) =>
+    setFilters((f) => ({ ...f, [key]: value }));
+  const filtered = useMemo(() => {
+    const q = filters.q.trim().toLowerCase();
+    const min = num(filters.minPrice);
+    const max = num(filters.maxPrice);
+    const list = (rows ?? []).filter(
+      (r) =>
+        (!q ||
+          r.name.toLowerCase().includes(q) ||
+          (r.sellerUrl ?? "").toLowerCase().includes(q) ||
+          (r.usedIn ?? "").toLowerCase().includes(q)) &&
+        (filters.source === "all" || r.source === filters.source) &&
+        (filters.category === "all" ||
+          (filters.category === "none"
+            ? r.category === null
+            : r.category === filters.category)) &&
+        (filters.model === "any" ||
+          (filters.model === "yes") === Boolean(r.modelUrl)) &&
+        (!Number.isFinite(min) || (r.priceRM !== null && r.priceRM >= min)) &&
+        (!Number.isFinite(max) || (r.priceRM !== null && r.priceRM <= max)),
+    );
+    const value = (r: Row): string | number => {
+      switch (sort.key) {
+        case "name":
+          return r.name.toLowerCase();
+        case "category":
+          return r.category ?? "~";
+        case "size":
+          return r.dims.w * r.dims.d * r.dims.h;
+        case "price":
+          return r.priceRM ?? -1;
+        case "added":
+          return r.createdAt;
+      }
+    };
+    return [...list].sort((a, b) =>
+      value(a) < value(b) ? -sort.dir : value(a) > value(b) ? sort.dir : 0,
+    );
+  }, [rows, filters, sort]);
+
+  const active = JSON.stringify(filters) !== JSON.stringify(noFilters);
+  const withModel = filtered.filter((r) => r.modelUrl).length;
+
+  const sortBy = (key: SortKey) =>
+    setSort((s) =>
+      s.key === key
+        ? { key, dir: s.dir === 1 ? -1 : 1 }
+        : { key, dir: key === "added" ? -1 : 1 },
+    );
+  const header = (key: SortKey, label: string) => (
+    <th
+      aria-sort={
+        sort.key === key
+          ? sort.dir === 1
+            ? "ascending"
+            : "descending"
+          : "none"
+      }
+    >
+      <button type="button" onClick={() => sortBy(key)}>
+        {label}
+        <span className={sort.key === key ? styles.sortOn : styles.sortOff}>
+          {sort.key === key && sort.dir === 1 ? "▲" : "▼"}
+        </span>
+      </button>
+    </th>
+  );
+
+  const remove = async (r: Row) => {
+    if (
+      !window.confirm(
+        `Remove ${r.name} from the catalogue? Rooms that already use it keep it.`,
+      )
+    )
+      return;
+    setError(null);
+    try {
+      await catalogueApi.remove(r.id);
+      setRows((list) => (list ?? []).filter((x) => x.id !== r.id));
+      setNotice(`${r.name} was removed from the catalogue.`);
+    } catch (err) {
+      setError(errorText(err, "Removing the item failed"));
+    }
+  };
+
+  return (
+    <main className="product-home">
+      <ProductSidebar active="catalogue" />
+      <section className="home-main">
+        <div className={styles.page}>
+          <header className={styles.head}>
+            <div>
+              <span className="eyebrow">Administrator</span>
+              <h1>Furniture catalogue</h1>
+              <p>
+                Every item in Muat: catalogue presets you add (placed by every
+                user from Add furniture → Catalogue) and items users added to
+                their rooms.
+              </p>
+            </div>
+            <button
+              className="app-button app-button--primary"
+              type="button"
+              onClick={() => setAdding(true)}
+            >
+              + Add furniture
+            </button>
+          </header>
+
+          <div
+            className={styles.filters}
+            role="search"
+            aria-label="Filter furniture"
+          >
+            <label className={styles.search}>
+              <span>Search</span>
+              <input
+                type="search"
+                value={filters.q}
+                onChange={(e) => set("q", e.target.value)}
+                placeholder="Name, seller or room"
+              />
+            </label>
+            <label>
+              <span>Source</span>
+              <select
+                value={filters.source}
+                onChange={(e) =>
+                  set("source", e.target.value as Filters["source"])
+                }
+              >
+                <option value="all">All</option>
+                <option value="catalogue">Catalogue</option>
+                <option value="user">Added by users</option>
+              </select>
+            </label>
+            <label>
+              <span>Category</span>
+              <select
+                value={filters.category}
+                onChange={(e) => set("category", e.target.value)}
+              >
+                <option value="all">All</option>
+                {PRESET_CATEGORIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+                <option value="none">No category (user items)</option>
+              </select>
+            </label>
+            <label>
+              <span>3D model</span>
+              <select
+                value={filters.model}
+                onChange={(e) =>
+                  set("model", e.target.value as Filters["model"])
+                }
+              >
+                <option value="any">Any</option>
+                <option value="yes">Has a model</option>
+                <option value="no">Box only</option>
+              </select>
+            </label>
+            <label className={styles.price}>
+              <span>Price (RM)</span>
+              <div>
+                <input
+                  inputMode="decimal"
+                  value={filters.minPrice}
+                  onChange={(e) => set("minPrice", e.target.value)}
+                  placeholder="Min"
+                  aria-label="Minimum price"
+                />
+                <input
+                  inputMode="decimal"
+                  value={filters.maxPrice}
+                  onChange={(e) => set("maxPrice", e.target.value)}
+                  placeholder="Max"
+                  aria-label="Maximum price"
+                />
+              </div>
+            </label>
+            <button
+              className="app-button app-button--ghost"
+              type="button"
+              onClick={() => setFilters(noFilters)}
+              disabled={!active}
+            >
+              Clear filters
+            </button>
+          </div>
+
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          {notice && <p className={styles.notice}>{notice}</p>}
+
+          <div className={styles.tableCard}>
+            <p className={styles.summary}>
+              {rows === null
+                ? "Loading…"
+                : `${filtered.length} of ${rows.length} items · ${withModel} with a 3D model${active ? " · filtered" : ""}`}
+            </p>
+            <div className={styles.scroll}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    {header("name", "Item")}
+                    <th>Source</th>
+                    {header("category", "Category")}
+                    {header("size", "Size (W × D × H cm)")}
+                    {header("price", "Price")}
+                    <th>3D model</th>
+                    <th>Used in</th>
+                    {header("added", "Added")}
+                    <th aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((r) => (
+                    <tr key={`${r.source}-${r.id}`}>
+                      <td>
+                        <div className={styles.item}>
+                          <span className={styles.thumb}>
+                            {r.sourceImageUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={r.sourceImageUrl} alt="" />
+                            ) : (
+                              <Icon name="layers" size={16} />
+                            )}
+                          </span>
+                          <div>
+                            <b>{r.name}</b>
+                            {r.sellerUrl && (
+                              <a
+                                href={r.sellerUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                Seller link
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <span
+                          className={
+                            r.source === "catalogue"
+                              ? styles.badgeCatalogue
+                              : styles.badgeUser
+                          }
+                        >
+                          {r.source === "catalogue" ? "Catalogue" : "User"}
+                        </span>
+                      </td>
+                      <td>{r.category ?? "—"}</td>
+                      <td className={styles.numeric}>
+                        {Math.round(r.dims.w)} × {Math.round(r.dims.d)} ×{" "}
+                        {Math.round(r.dims.h)}
+                      </td>
+                      <td className={styles.numeric}>{rm(r.priceRM)}</td>
+                      <td>
+                        <Status type={r.modelUrl ? "fits" : "tight"}>
+                          {r.modelUrl ? "Model" : "Box only"}
+                        </Status>
+                      </td>
+                      <td>{r.usedIn ?? "—"}</td>
+                      <td className={styles.numeric}>{date(r.createdAt)}</td>
+                      <td>
+                        {r.source === "catalogue" && (
+                          <button
+                            className={styles.remove}
+                            type="button"
+                            onClick={() => remove(r)}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {rows !== null && filtered.length === 0 && (
+                <p className={styles.empty}>
+                  {rows.length === 0
+                    ? "No furniture yet. Add the first catalogue item."
+                    : "Nothing matches these filters."}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {adding && (
+        <AddPresetDialog
+          onClose={() => setAdding(false)}
+          onAdded={(p) => {
+            setRows((list) => [fromPreset(p), ...(list ?? [])]);
+            setNotice(`${p.name} is in the catalogue.`);
+            setAdding(false);
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+type Form = {
+  name: string;
+  category: PresetCategory;
+  w: string;
+  d: string;
+  h: string;
+  price: string;
+  sellerUrl: string;
+};
+const emptyForm: Form = {
+  name: "",
+  category: "Sofas & chairs",
+  w: "",
+  d: "",
+  h: "",
+  price: "",
+  sellerUrl: "",
+};
+
+/** "Add furniture" for the catalogue: true size, category, optional price, seller link, photo and .glb. */
+function AddPresetDialog({
+  onClose,
+  onAdded,
+}: {
+  onClose: () => void;
+  onAdded: (p: PresetDto) => void;
+}) {
   const [form, setForm] = useState<Form>(emptyForm);
   const [photo, setPhoto] = useState<File | null>(null);
   const [model, setModel] = useState<File | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [fileKey, setFileKey] = useState(0);
+  const set = (key: keyof Form) => (e: { target: { value: string } }) =>
+    setForm((f) => ({ ...f, [key]: e.target.value }));
 
   useEffect(() => {
-    catalogueApi
-      .list()
-      .then(setPresets)
-      .catch((e) => setError(errorText(e, "Couldn't load the catalogue")));
-  }, []);
-
-  const set = (key: keyof Form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
+    const onKey = (e: KeyboardEvent) =>
+      e.key === "Escape" && !busy && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    setNotice(null);
     const dims = { w: num(form.w), d: num(form.d), h: num(form.h) };
-    if (![dims.w, dims.d, dims.h].every((v) => Number.isFinite(v) && v > 0)) return setError("Enter the real width, depth and height in cm.");
+    if (![dims.w, dims.d, dims.h].every((v) => Number.isFinite(v) && v > 0))
+      return setError("Enter the real width, depth and height in cm.");
     const price = num(form.price);
-    if (form.price.trim() && !(price >= 0)) return setError("Price must be a number of ringgit.");
+    if (form.price.trim() && !(price >= 0))
+      return setError("Price must be a number of ringgit.");
     try {
       let sourceImageUrl: string | null = null;
       let modelUrl: string | null = null;
@@ -57,21 +467,17 @@ export function CatalogueAdmin() {
         modelUrl = (await api.uploadModel(model)).modelUrl;
       }
       setBusy("Adding to the catalogue…");
-      const added = await catalogueApi.add({
-        name: form.name.trim(),
-        category: form.category,
-        dims,
-        modelUrl,
-        sourceImageUrl,
-        sellerUrl: form.sellerUrl.trim() || null,
-        priceRM: form.price.trim() ? price : null,
-      });
-      setPresets((list) => [...(list ?? []), added].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)));
-      setForm((f) => ({ ...emptyForm, category: f.category }));
-      setPhoto(null);
-      setModel(null);
-      setFileKey((k) => k + 1);
-      setNotice(`${added.name} is in the catalogue.`);
+      onAdded(
+        await catalogueApi.add({
+          name: form.name.trim(),
+          category: form.category,
+          dims,
+          modelUrl,
+          sourceImageUrl,
+          sellerUrl: form.sellerUrl.trim() || null,
+          priceRM: form.price.trim() ? price : null,
+        }),
+      );
     } catch (err) {
       setError(errorText(err, "Adding the item failed"));
     } finally {
@@ -79,110 +485,137 @@ export function CatalogueAdmin() {
     }
   };
 
-  const remove = async (p: PresetDto) => {
-    if (!window.confirm(`Remove ${p.name} from the catalogue? Rooms that already use it keep it.`)) return;
-    setError(null);
-    try {
-      await catalogueApi.remove(p.id);
-      setPresets((list) => (list ?? []).filter((x) => x.id !== p.id));
-      setNotice(`${p.name} was removed from the catalogue.`);
-    } catch (err) {
-      setError(errorText(err, "Removing the item failed"));
-    }
-  };
-
   return (
-    <main className="product-home">
-      <ProductSidebar active="catalogue" />
-      <section className="home-main catalogue-admin">
-        <header className="catalogue-admin__head">
-          <span className="eyebrow">Administrator</span>
-          <h1>Furniture catalogue</h1>
-          <p>Items added here appear for every user under Add furniture → Catalogue, at their true size.</p>
+    <div
+      className="flow-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Add furniture to the catalogue"
+    >
+      <form className={`flow-panel ${styles.dialog}`} onSubmit={submit}>
+        <header className="flow-panel__header">
+          <div>
+            <span className="eyebrow">Catalogue</span>
+            <h2>Add furniture</h2>
+          </div>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            disabled={Boolean(busy)}
+          >
+            <Icon name="x" size={18} />
+          </button>
         </header>
-
-        <div className="catalogue-admin__body">
-          <form className="catalogue-form" onSubmit={submit}>
-            <h2>Add an item</h2>
-            <label>
-              <span>Name</span>
-              <input value={form.name} onChange={set("name")} required maxLength={200} placeholder="Rattan armchair" />
-            </label>
-            <label>
-              <span>Category</span>
-              <select value={form.category} onChange={set("category")}>
-                {PRESET_CATEGORIES.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <div className="catalogue-form__dims">
-              <span>Real size (cm) · width × depth × height</span>
-              <div>
-                <input value={form.w} onChange={set("w")} inputMode="decimal" aria-label="Width in cm" placeholder="W" required />
-                <input value={form.d} onChange={set("d")} inputMode="decimal" aria-label="Depth in cm" placeholder="D" required />
-                <input value={form.h} onChange={set("h")} inputMode="decimal" aria-label="Height in cm" placeholder="H" required />
-              </div>
-            </div>
-            <label>
-              <span>Price (RM, optional)</span>
-              <input value={form.price} onChange={set("price")} inputMode="decimal" />
-            </label>
-            <label>
-              <span>Seller link (optional)</span>
-              <input value={form.sellerUrl} onChange={set("sellerUrl")} type="url" placeholder="https://" />
-            </label>
-            <label className="catalogue-file">
-              <span>Photo (optional): JPG, PNG or WebP</span>
-              <input key={`photo-${fileKey}`} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-            </label>
-            <label className="catalogue-file">
-              <span>3D model (optional): .glb, up to 100 MB</span>
-              <input key={`model-${fileKey}`} type="file" accept=".glb,model/gltf-binary" onChange={(e) => setModel(e.target.files?.[0] ?? null)} />
-            </label>
-            <p className="inspector-hint">Without a model the item is placed as a true-size box.</p>
-            {error && (
-              <p className="form-error" role="alert">
-                {error}
-              </p>
-            )}
-            {notice && <p className="catalogue-notice">{notice}</p>}
-            <button className="app-button app-button--primary" type="submit" disabled={Boolean(busy)}>
-              {busy ?? "Add to catalogue"}
-            </button>
-          </form>
-
-          <div className="catalogue-list">
-            <h2>
-              In the catalogue <small>{presets?.length ?? 0}</small>
-            </h2>
-            {!presets && !error && <p className="flow-hint">Loading…</p>}
-            {presets && presets.length === 0 && <p className="flow-hint">No items yet. Add the first one on the left.</p>}
-            <div className="library-grid">
-              {(presets ?? []).map((p) => (
-                <article key={p.id} className="catalogue-card">
-                  <div className="library-thumb">
-                    {p.sourceImageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.sourceImageUrl} alt="" />
-                    ) : (
-                      <Icon name="layers" size={22} />
-                    )}
-                  </div>
-                  <b>{p.name}</b>
-                  <small>
-                    {p.category} · {formatDimensions(p.dims)}
-                  </small>
-                  <Status type={p.modelUrl ? "fits" : "tight"}>{p.modelUrl ? "3D model" : "Box only"}</Status>
-                  <button type="button" className="app-button app-button--ghost" onClick={() => remove(p)}>
-                    Remove
-                  </button>
-                </article>
+        <div className={styles.form}>
+          <label className={styles.wide}>
+            <span>Name</span>
+            <input
+              value={form.name}
+              onChange={set("name")}
+              required
+              maxLength={200}
+              placeholder="Rattan armchair"
+              autoFocus
+            />
+          </label>
+          <label>
+            <span>Category</span>
+            <select value={form.category} onChange={set("category")}>
+              {PRESET_CATEGORIES.map((c) => (
+                <option key={c}>{c}</option>
               ))}
+            </select>
+          </label>
+          <label>
+            <span>Price (RM, optional)</span>
+            <input
+              value={form.price}
+              onChange={set("price")}
+              inputMode="decimal"
+            />
+          </label>
+          <div className={`${styles.wide} ${styles.dims}`}>
+            <span>Real size (cm) · width × depth × height</span>
+            <div>
+              <input
+                value={form.w}
+                onChange={set("w")}
+                inputMode="decimal"
+                aria-label="Width in cm"
+                placeholder="W"
+                required
+              />
+              <input
+                value={form.d}
+                onChange={set("d")}
+                inputMode="decimal"
+                aria-label="Depth in cm"
+                placeholder="D"
+                required
+              />
+              <input
+                value={form.h}
+                onChange={set("h")}
+                inputMode="decimal"
+                aria-label="Height in cm"
+                placeholder="H"
+                required
+              />
             </div>
           </div>
+          <label className={styles.wide}>
+            <span>Seller link (optional)</span>
+            <input
+              value={form.sellerUrl}
+              onChange={set("sellerUrl")}
+              type="url"
+              placeholder="https://"
+            />
+          </label>
+          <label>
+            <span>Photo (optional): JPG, PNG or WebP</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          <label>
+            <span>3D model (optional): .glb, up to 100 MB</span>
+            <input
+              type="file"
+              accept=".glb,model/gltf-binary"
+              onChange={(e) => setModel(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          <p className={`inspector-hint ${styles.wide}`}>
+            Without a model the item is placed as a true-size box.
+          </p>
+          {error && (
+            <p className={`form-error ${styles.wide}`} role="alert">
+              {error}
+            </p>
+          )}
         </div>
-      </section>
-    </main>
+        <footer className={styles.actions}>
+          <button
+            className="app-button app-button--secondary"
+            type="button"
+            onClick={onClose}
+            disabled={Boolean(busy)}
+          >
+            Cancel
+          </button>
+          <button
+            className="app-button app-button--primary"
+            type="submit"
+            disabled={Boolean(busy)}
+          >
+            {busy ?? "Add to catalogue"}
+          </button>
+        </footer>
+      </form>
+    </div>
   );
 }
