@@ -329,8 +329,8 @@ The header CTA (`.header__cta`) is the 44px compact version.
 - **Catalogue admin** (`/app/catalogue`, in the sidebar's own "Administrator" subsection, shown only to the
   administrator): a table report of all furniture (catalogue presets and items users added) with filters for
   search, source, category, 3D model and price range, sortable columns, and "+ Add furniture" (dialog: name, category,
-  true W × D × H, optional price, seller link, photo, .glb). Catalogue rows can be removed. Removing hides a preset from the
-  catalogue; rooms that use it keep it. Admin = ADMIN_EMAIL / ADMIN_PASSWORD on the server (mockup-level).
+  true W × D × H, optional price, seller link, photo, .glb). Catalogue rows can be removed. Mockup: the demo account is the administrator (optionally also ADMIN_EMAIL / ADMIN_PASSWORD). Removing hides a preset from the
+  catalogue; rooms that use it keep it.
 - Walls have an optional paint colour (Properties > Colour: 8 preset swatches, a custom picker, "apply to the
   whole room"). It shows in 3D and walk; 2D keeps dark plan walls. In 3D a selected wall keeps its colour and
   gets a teal glow instead of turning teal, so the paint stays visible while picking.
