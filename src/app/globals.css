@@ -5068,3 +5068,13 @@ html { scroll-padding-top: 88px; }
   .demo { padding: 56px 0; }
   .demo__inner { grid-template-columns: 1fr; gap: 28px; }
 }
+
+/* Hero preview: the editor mock-up is 920px wide, but its column is only ~57% of the page (784px on a laptop), so it ran off the right edge. Scale it to fit the column. */
+@media (min-width: 1051px) {
+  .hero__visual { overflow: hidden; }
+  .browser { left: 28px; top: 56px; transform-origin: top left; transform: scale(.79); }
+  .hero__note { left: 28px; }
+}
+@media (min-width: 1051px) and (max-width: 1423px) { .browser { transform: scale(.72); } }
+@media (min-width: 1051px) and (max-width: 1279px) { .browser { transform: scale(.64); } }
+@media (min-width: 1051px) and (max-width: 1159px) { .browser { transform: scale(.57); } }

@@ -25,8 +25,6 @@ export async function RoomDiagram() {
         </div>
       </div>
       <div className="diagram__footer">
-        <span>LiDAR</span>
-        <span>KIRI .glb</span>
         <span>{t("diagram.room.manual")}</span>
       </div>
     </div>
