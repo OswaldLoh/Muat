@@ -8,7 +8,11 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "electron:prepare": "next build && node scripts/prepare-electron-server.mjs",
+    "electron:start": "npm run electron:prepare && electron .",
+    "electron:dev": "electron .",
+    "electron:build": "npm run electron:prepare && electron-builder"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -39,10 +43,33 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "main": "electron/main.cjs",
+  "description": "Muat: furniture fit-planning desktop app",
+  "build": {
+    "appId": "my.muat.app",
+    "productName": "Muat",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json",
+      "!node_modules/**"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "afterPack": "scripts/after-pack.cjs"
   }
 }

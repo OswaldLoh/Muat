@@ -50,6 +50,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Electron main process and the packaging hook are CommonJS; dist-server and release are build output.
+    "electron/**",
+    "scripts/after-pack.cjs",
+    "dist-server/**",
+    "release/**",
   ]),
 ]);
 

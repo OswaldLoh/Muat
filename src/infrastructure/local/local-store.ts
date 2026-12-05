@@ -12,7 +12,8 @@ import { NotFoundError, ValidationError } from '@/domain/shared/errors'
  * Development fallback used when Supabase is not configured: everything lives under `.data/`
  * in the project folder. Not for production (serverless hosts have no persistent disk).
  */
-export const LOCAL_DATA_DIR = path.join(process.cwd(), '.data')
+// The desktop app sets MUAT_DATA_DIR to the per-user app-data folder; a packaged app cannot write next to its code.
+export const LOCAL_DATA_DIR = process.env.MUAT_DATA_DIR?.trim() || path.join(process.cwd(), '.data')
 
 /** URL prefix served by `src/app/api/files/[...path]/route.ts`. */
 export const LOCAL_FILES_PREFIX = '/api/files/'

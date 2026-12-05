@@ -43,3 +43,7 @@ next-env.d.ts
 
 # local development storage (used when Supabase is not configured)
 /.data/
+
+# Electron build output
+/dist-server
+/release*
