@@ -10,6 +10,7 @@ import { formatDimensions } from "@/domain/shared/dimensions";
 import { add, scale } from "@/domain/shared/vec2";
 import { CollapsibleSection } from "../../ui/collapsible";
 import { FurnitureThumb } from "../../ui/furniture-thumb";
+import { OpeningModelPicker } from "./opening-model-picker";
 import { Icon } from "../../ui/icon";
 import { Status } from "../../ui/primitives";
 import { catalogueApi } from "../../catalogue/catalogue-api";
@@ -99,7 +100,10 @@ export function Inspector({ status }: { status: ServiceStatusDto | null }) {
   }
   if (selection?.kind === "opening") {
     const opening = plan.openings.find((o) => o.id === selection.id);
-    if (opening) return <OpeningInspector key={opening.id} opening={opening} readOnly={readOnly} />;
+    if (opening) {
+      const thickness = plan.walls.find((w) => w.id === opening.wallId)?.thickness ?? 10;
+      return <OpeningInspector key={opening.id} opening={opening} wallThickness={thickness} readOnly={readOnly} />;
+    }
   }
   if (selection?.kind === "room") {
     const room = (plan.rooms ?? []).find((r) => r.id === selection.id);
@@ -479,7 +483,7 @@ function WallColour({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readOnly
 
 const openingName: Record<Opening["kind"], string> = { door: "Door", window: "Window", opening: "Open passage" };
 
-function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: boolean }) {
+function OpeningInspector({ opening, wallThickness, readOnly }: { opening: Opening; wallThickness: number; readOnly: boolean }) {
   const store = editorStore.getState();
   const change = (patch: Partial<Opening>) => store.changeOpening({ ...opening, ...patch });
   return (
@@ -503,6 +507,11 @@ function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: b
           </div>
         )}
       </CollapsibleSection>
+      {opening.kind !== "opening" && (
+        <CollapsibleSection title={opening.kind === "door" ? "Door model" : "Window model"} className="property-section">
+          <OpeningModelPicker opening={opening} wallThickness={wallThickness} readOnly={readOnly} />
+        </CollapsibleSection>
+      )}
       {opening.kind === "door" && opening.swing && !readOnly && (
         <CollapsibleSection title="Door swing" className="property-section">
           <div className="segmented">

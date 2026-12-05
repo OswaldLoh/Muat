@@ -4,30 +4,43 @@ import { PerspectiveCamera, PointerLockControls } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Euler, type PerspectiveCamera as PerspCam, Vector3 } from "three";
-import { resolveWalkMove, walkObstacles } from "@/domain/geometry/walk-collision";
+import { isInDoorway, reachableDoor, resolveWalkMove, walkObstacles } from "@/domain/geometry/walk-collision";
 import type { Plan } from "@/domain/plan/plan";
 import { findFreeSpot, planBounds } from "@/domain/plan/snapping";
 import { dimensions } from "@/domain/shared/dimensions";
 import { editorStore } from "../store";
 import { fromWorld, m } from "./units";
-import { viewEvents, walkInput } from "./view-events";
+import { toggleDoorInReach, useViewEvents, viewEvents, walkInput } from "./view-events";
 
 export const EYE_HEIGHT_CM = 160;
 const WALKER_RADIUS_CM = 20;
 const WALK_SPEED = 1.4; // m/s
 const RUN_SPEED = 2.8;
+/** How far away (cm) a door can be opened or shut with E. */
+const DOOR_REACH_CM = 160;
 
 const forward = new Vector3();
 const euler = new Euler(0, 0, 0, "YXZ");
 
 /**
  * First-person walk-through at eye height. Movement is resolved against the plan with the
- * domain's walk collision (walls, furniture below eye height; doorways stay open).
+ * domain's walk collision (walls, furniture below eye height, and doors that are shut).
+ * E opens or shuts the door ahead; every door starts shut when walking starts.
  */
 export function WalkCamera({ plan, lockSelector }: { plan: Plan; lockSelector: string }) {
   const camera = useRef<PerspCam>(null);
   const keys = useRef({ f: 0, b: 0, l: 0, r: 0, run: false });
-  const obstacles = useMemo(() => walkObstacles(plan, EYE_HEIGHT_CM), [plan]);
+  const openDoors = useViewEvents((s) => s.openDoors);
+  const obstacles = useMemo(() => {
+    const shut = new Set(plan.openings.filter((o) => o.kind === "door" && !openDoors.has(o.id)).map((o) => o.id));
+    return walkObstacles(plan, EYE_HEIGHT_CM, shut);
+  }, [plan, openDoors]);
+
+  // Doors start shut each time walking starts, and nothing is left open for the other views.
+  useEffect(() => {
+    viewEvents.getState().resetDoors();
+    return () => viewEvents.getState().resetDoors();
+  }, []);
   const lastPose = useRef(0);
 
   // Start in a free spot, looking towards the middle of the room.
@@ -47,6 +60,11 @@ export function WalkCamera({ plan, lockSelector }: { plan: Plan; lockSelector: s
     const set = (e: KeyboardEvent, down: boolean) => {
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
       const k = keys.current;
+      if (e.key.toLowerCase() === "e") {
+        if (down && !e.repeat) toggleDoorInReach();
+        e.preventDefault();
+        return;
+      }
       switch (e.key.toLowerCase()) {
         case "w":
         case "arrowup":
@@ -120,6 +138,13 @@ export function WalkCamera({ plan, lockSelector }: { plan: Plan; lockSelector: s
       lastPose.current = now;
       const p = fromWorld(cam.position.x, cam.position.z);
       viewEvents.getState().setWalkPose({ x: p.x, y: p.y, yaw: Math.atan2(forward.z, forward.x) });
+      // The door within reach, for the "Press E" prompt (and whether the walker is in its doorway).
+      const current = editorStore.getState().plan;
+      const door = reachableDoor(current, p, { x: forward.x, y: forward.z }, DOOR_REACH_CM);
+      const events = viewEvents.getState();
+      events.setDoorPrompt(
+        door ? { id: door.id, open: events.openDoors.has(door.id), blocked: events.openDoors.has(door.id) && isInDoorway(current, door, p, WALKER_RADIUS_CM) } : null,
+      );
     }
   });
 

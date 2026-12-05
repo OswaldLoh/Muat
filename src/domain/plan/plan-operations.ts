@@ -53,6 +53,9 @@ function validateOpening(plan: Plan, opening: Opening) {
   if ((opening.kind === 'door') !== (opening.swing !== undefined)) {
     throw new ValidationError(`Opening ${opening.id}: doors need a swing, other openings must not have one`)
   }
+  if (opening.model && opening.kind === 'opening') {
+    throw new ValidationError(`Opening ${opening.id}: only doors and windows can have a 3D model`)
+  }
   const clash = plan.openings.find(
     o =>
       o.id !== opening.id &&

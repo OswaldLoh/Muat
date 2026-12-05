@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { usePlan } from "../store";
-import { useViewEvents, walkInput } from "../scene/view-events";
+import { toggleDoorInReach, useViewEvents, walkInput } from "../scene/view-events";
 import { PlanSvg } from "./plan-svg";
 
 const isTouch = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
@@ -11,6 +11,7 @@ const isTouch = () => typeof window !== "undefined" && window.matchMedia("(point
 export function WalkOverlay() {
   const plan = usePlan();
   const pose = useViewEvents((s) => s.walkPose);
+  const door = useViewEvents((s) => s.doorPrompt);
   const [locked, setLocked] = useState(false);
   const [touch] = useState(isTouch);
   const joystickZone = useRef<HTMLDivElement>(null);
@@ -68,7 +69,9 @@ export function WalkOverlay() {
       {/* No start dialog: clicking the view (the lock element in workspace.tsx) starts walking. */}
       {!touch && (
         <div className="walk-hint">
-          {locked ? "W A S D to move · Shift to walk faster · Esc to release the mouse" : "Click the view to walk · W A S D to move · mouse to look"}
+          {locked
+            ? "W A S D to move · Shift to walk faster · E to open doors · Esc to release the mouse"
+            : "Click the view to walk · W A S D to move · mouse to look · E to open doors"}
         </div>
       )}
       {touch && <div className="walk-joystick" ref={joystickZone} aria-label="Movement joystick" />}
@@ -77,6 +80,22 @@ export function WalkOverlay() {
         <PlanSvg plan={plan} pose={pose} />
       </div>
       <div className="walk-crosshair" aria-hidden="true" />
+      {door &&
+        (touch ? (
+          <button type="button" className="walk-door-prompt" disabled={door.blocked} onClick={toggleDoorInReach}>
+            {door.blocked ? "Step out of the doorway to close" : door.open ? "Close door" : "Open door"}
+          </button>
+        ) : (
+          <div className="walk-door-prompt" role="status">
+            {door.blocked ? (
+              "Step out of the doorway to close the door"
+            ) : (
+              <>
+                Press <kbd>E</kbd> to {door.open ? "close" : "open"} the door
+              </>
+            )}
+          </div>
+        ))}
     </div>
   );
 }

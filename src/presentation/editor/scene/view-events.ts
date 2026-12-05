@@ -11,6 +11,13 @@ type ViewEvents = {
   /** Split view: the pane last clicked into, which receives W A S D. Starts on the 2D plan. */
   keyView: '2d' | '3d'
   setKeyView: (view: '2d' | '3d') => void
+  /** Walk mode: doors the walker has opened (all start shut). Not saved with the plan. */
+  openDoors: ReadonlySet<string>
+  toggleDoor: (id: string) => void
+  resetDoors: () => void
+  /** Walk mode: the door within reach, for the "Press E" prompt. `blocked`: standing in its doorway. */
+  doorPrompt: { id: string; open: boolean; blocked: boolean } | null
+  setDoorPrompt: (prompt: ViewEvents['doorPrompt']) => void
 }
 
 export const viewEvents = createStore<ViewEvents>()(set => ({
@@ -20,7 +27,28 @@ export const viewEvents = createStore<ViewEvents>()(set => ({
   setWalkPose: walkPose => set({ walkPose }),
   keyView: '2d',
   setKeyView: keyView => set({ keyView }),
+  openDoors: new Set(),
+  toggleDoor: id =>
+    set(s => {
+      const next = new Set(s.openDoors)
+      if (!next.delete(id)) next.add(id)
+      return { openDoors: next }
+    }),
+  resetDoors: () => set({ openDoors: new Set(), doorPrompt: null }),
+  doorPrompt: null,
+  setDoorPrompt: doorPrompt =>
+    set(s =>
+      s.doorPrompt?.id === doorPrompt?.id && s.doorPrompt?.open === doorPrompt?.open && s.doorPrompt?.blocked === doorPrompt?.blocked
+        ? s
+        : { doorPrompt },
+    ),
 }))
+
+/** Walk mode: opens or shuts the door in the prompt, unless the walker stands in its doorway. */
+export function toggleDoorInReach() {
+  const { doorPrompt, toggleDoor } = viewEvents.getState()
+  if (doorPrompt && !doorPrompt.blocked) toggleDoor(doorPrompt.id)
+}
 
 export const useViewEvents = <T,>(selector: (s: ViewEvents) => T) => useStore(viewEvents, selector)
 
