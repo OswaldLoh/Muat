@@ -1,0 +1,81 @@
+{
+  "version": 2,
+  "name": "drive-the-element-marked-new-furniture-editor-appears-app",
+  "projectId": "muat-9af60e0d",
+  "createdAt": 1796463083361,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "+ Add furniture"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "new-furniture-editor"
+        }
+      },
+      "timeoutMs": 15000,
+      "page": "/app",
+      "endPage": "/planner/48b4f94e-b66a-448e-8d13-6c26cba0b6c5/furniture/new",
+      "writes": true
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "new-furniture-place"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "net",
+        "method": "PUT",
+        "urlContains": "/api/projects/",
+        "status": 200
+      },
+      "timeoutMs": 15000,
+      "page": "/planner/48b4f94e-b66a-448e-8d13-6c26cba0b6c5/furniture/new",
+      "endPage": "/planner/48b4f94e-b66a-448e-8d13-6c26cba0b6c5/furniture/aab5fbc2-6f45-4563-ba0b-682625cdc20c",
+      "writes": true
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Dashboard"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "route",
+        "pathname": "/app"
+      },
+      "page": "/planner/48b4f94e-b66a-448e-8d13-6c26cba0b6c5/furniture/aab5fbc2-6f45-4563-ba0b-682625cdc20c",
+      "endPage": "/app"
+    }
+  ],
+  "startPath": "/app",
+  "intent": "The element marked \"new-furniture-editor\" appears, then a PUT request to /api/projects/ is made",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/app"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/app"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

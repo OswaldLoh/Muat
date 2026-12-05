@@ -1,0 +1,71 @@
+{
+  "intents": {
+    "inline:the-room-editor-toolbar-shows-a-clean-consistent-4a18d8a0": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "name": "Select",
+              "role": "button"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Draw walls",
+              "role": "button"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Add window",
+              "role": "button"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Add opening",
+              "role": "button"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Undo",
+              "role": "button"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Delete selected",
+              "role": "button"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1796486930467,
+      "id": "inline:the-room-editor-toolbar-shows-a-clean-consistent-4a18d8a0",
+      "provenBy": {
+        "at": 1796486932284,
+        "grade": "presence",
+        "runId": "drive-2ce24dd1427138fb",
+        "verdictId": "reticle_act_and_wait:1796486932284"
+      },
+      "state": "proved",
+      "statement": "The room editor toolbar shows a clean, consistent line icon on every tool button.",
+      "status": "proved",
+      "subject": "planner",
+      "surface": {
+        "route": "/planner/8a4ce13f-1cf5-49cd-87a6-232633d794c3"
+      },
+      "updatedAt": 1796486932303
+    }
+  },
+  "subject": "planner",
+  "version": 1
+}

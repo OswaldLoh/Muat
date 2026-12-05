@@ -1,0 +1,47 @@
+{
+  "intents": {
+    "inline:a-furniture-item-saved-without-a-room-opens-in-i-601bb30e": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "not in a room yet",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Name",
+              "role": "textbox",
+              "value": "Office Chair"
+            }
+          },
+          {
+            "kind": "net",
+            "method": "GET",
+            "status": 200,
+            "urlContains": "/api/furniture/19462cb5"
+          }
+        ]
+      },
+      "declaredAt": 1796490648114,
+      "id": "inline:a-furniture-item-saved-without-a-room-opens-in-i-601bb30e",
+      "provenBy": {
+        "at": 1796490649887,
+        "grade": "net",
+        "runId": "drive-2ce24dd1427138fb",
+        "verdictId": "reticle_wait_for:1796490649887"
+      },
+      "state": "proved",
+      "statement": "A furniture item saved without a room opens in its own editor from Your furniture.",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "route": "/app/furniture/19462cb5-c6a8-4d96-bdb8-8bc4ea87d80e"
+      },
+      "updatedAt": 1796490649911
+    }
+  },
+  "subject": "api",
+  "version": 1
+}

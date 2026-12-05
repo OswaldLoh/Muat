@@ -5,23 +5,21 @@ import { checkFit, type FitReport } from '@/domain/fit-check/fit-check'
 import type { Furniture, Opening, Plan, Wall } from '@/domain/plan/plan'
 import {
   addFurniture,
-  addOpening,
   addRoomRecord,
   addWall,
   attachModel,
   emptyPlan,
   removeFurniture,
-  removeOpening,
   removeWall,
   resizeFurniture,
   rotateFurniture,
   moveFurniture,
   setFurnitureElevation,
   setFurnitureLocked,
-  updateOpening,
   updateWall,
 } from '@/domain/plan/plan-operations'
 import { rectangularRoom, type RectangularRoomInput } from '@/domain/plan/room-templates'
+import { addOpeningThroughWall, removeOpeningThroughWall, updateOpeningThroughWall } from '@/domain/plan/shared-walls'
 import { addRoomToHouse, mergeRoomInto, moveRoom, removeRoom, renameRoom } from '@/domain/plan/rooms'
 import type { ProjectKind } from '@/domain/project/project'
 import { findFreeSpot, snapAngle } from '@/domain/plan/snapping'
@@ -286,8 +284,9 @@ export const editorStore = createStore<EditorState>()(
           const id = newId()
           const wall = get().plan.walls.find(w => w.id === wallId)
           const height = wall ? Math.min(d.height, wall.height - d.sill - 1) : d.height
+          // A door in a wall back to back with another room's wall also opens through that wall.
           const ok = apply(plan =>
-            addOpening(plan, {
+            addOpeningThroughWall(plan, {
               id,
               wallId,
               kind,
@@ -296,13 +295,13 @@ export const editorStore = createStore<EditorState>()(
               height,
               sill: d.sill,
               ...(kind === 'door' ? { swing: { side: 'in' as const, hinge: 'start' as const } } : {}),
-            }),
+            }, newId),
           )
           if (ok) set({ selection: { kind: 'opening', id } })
         },
 
         changeWall: wall => void apply(plan => updateWall(plan, wall)),
-        changeOpening: opening => void apply(plan => updateOpening(plan, opening)),
+        changeOpening: opening => void apply(plan => updateOpeningThroughWall(plan, opening)),
 
         addItem: input => {
           const id = newId()
@@ -378,7 +377,7 @@ export const editorStore = createStore<EditorState>()(
             sel.kind === 'wall'
               ? removeWall(plan, sel.id)
               : sel.kind === 'opening'
-                ? removeOpening(plan, sel.id)
+                ? removeOpeningThroughWall(plan, sel.id)
                 : sel.kind === 'room'
                   ? removeRoom(plan, sel.id)
                   : removeFurniture(plan, sel.id),

@@ -1,0 +1,182 @@
+{
+  "version": 2,
+  "name": "drive-the-page-moves-to-planner-6182d48e-5190-4c0a-b47-app",
+  "projectId": "muat-9af60e0d",
+  "createdAt": 1796457484344,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "2 rooms · 26.6 m² My house 10 items · Edited 1 h ago 8 issues"
+      },
+      "args": {},
+      "action": "click",
+      "page": "/app",
+      "endPage": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "tab",
+        "name": "3D"
+      },
+      "args": {},
+      "action": "click",
+      "page": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1"
+    },
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Speed My house · RM 25 60 × 60 × 120 cm 3D model",
+        "nth": 0,
+        "of": 4
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "link",
+            "name": "Speed My house · RM 25 60 × 60 × 120 cm 3D model",
+            "nth": 0,
+            "of": 4
+          },
+          "args": {},
+          "action": "click",
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "testid": "furniture-editor"
+                }
+              },
+              {
+                "kind": "text",
+                "contains": "In My house"
+              },
+              {
+                "kind": "not",
+                "predicate": {
+                  "kind": "text",
+                  "contains": "Add room"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "timeoutMs": 20000,
+      "page": "/app",
+      "endPage": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66"
+    },
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "spinbutton",
+        "name": "W · cm"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "spinbutton",
+            "name": "W · cm"
+          },
+          "args": {
+            "value": "75"
+          },
+          "action": "fill"
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "spinbutton",
+            "name": "W · cm"
+          },
+          "args": {
+            "key": "Enter"
+          },
+          "action": "press"
+        }
+      ],
+      "timeoutMs": 15000,
+      "page": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66"
+    },
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "spinbutton",
+        "name": "W · cm"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "spinbutton",
+            "name": "W · cm"
+          },
+          "args": {},
+          "action": "focus"
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "spinbutton",
+            "name": "W · cm"
+          },
+          "args": {
+            "value": "75"
+          },
+          "action": "fill"
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "spinbutton",
+            "name": "W · cm"
+          },
+          "args": {},
+          "action": "blur"
+        }
+      ],
+      "timeoutMs": 15000,
+      "page": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66"
+    }
+  ],
+  "startPath": "/app",
+  "intent": "The page moves to /planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66 and the element marked \"furniture-editor\" appears and the text \"In My house\" appears and the text \"Add room\" does not happen",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/app"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66"
+    }
+  ],
+  "author": {
+    "agent": "vscode-agent-host"
+  }
+}

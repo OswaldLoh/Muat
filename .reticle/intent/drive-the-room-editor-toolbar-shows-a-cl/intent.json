@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-the-room-editor-toolbar-shows-a-clean-consistent": {
+      "declaredAt": 1796489149207,
+      "id": "flow:drive-the-room-editor-toolbar-shows-a-clean-consistent",
+      "state": "declared",
+      "statement": "The room editor toolbar shows a clean, consistent line icon on every tool button.",
+      "status": "proposed",
+      "subject": "drive-the-room-editor-toolbar-shows-a-cl",
+      "surface": {
+        "flow": "drive-the-room-editor-toolbar-shows-a-clean-consistent"
+      },
+      "updatedAt": 1796489149215
+    }
+  },
+  "subject": "drive-the-room-editor-toolbar-shows-a-cl",
+  "version": 1
+}

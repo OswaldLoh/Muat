@@ -100,10 +100,14 @@ export function updateWall(plan: Plan, wall: Wall): Plan {
 /** Removes a wall together with its doors and windows; a room left with no walls goes too. */
 export function removeWall(plan: Plan, wallId: string): Plan {
   findWall(plan, wallId)
+  const gone = new Set(plan.openings.filter(o => o.wallId === wallId).map(o => o.id))
   return {
     ...plan,
     walls: plan.walls.filter(w => w.id !== wallId),
-    openings: plan.openings.filter(o => o.wallId !== wallId),
+    // An opening linked through the wall to one removed here stays, as an ordinary opening.
+    openings: plan.openings
+      .filter(o => o.wallId !== wallId)
+      .map(o => (o.linkedId && gone.has(o.linkedId) ? { ...o, linkedId: undefined } : o)),
     rooms: (plan.rooms ?? [])
       .map(r => ({ ...r, wallIds: r.wallIds.filter(id => id !== wallId) }))
       .filter(r => r.wallIds.length > 0),

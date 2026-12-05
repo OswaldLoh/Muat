@@ -1,0 +1,127 @@
+{
+  "version": 2,
+  "name": "drive-opening-add-furniture-again-after-leaving-it-sta",
+  "projectId": "muat-9af60e0d",
+  "createdAt": 1796490647599,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "+ Add furniture"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/app/furniture/new"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "textbox",
+              "name": "Name"
+            }
+          }
+        ]
+      },
+      "page": "/app",
+      "endPage": "/app/furniture/new"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Name"
+      },
+      "args": {
+        "value": "Stale draft chair"
+      },
+      "action": "fill",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "value": "Stale draft chair",
+          "role": "textbox",
+          "name": "Name"
+        }
+      },
+      "page": "/app/furniture/new"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Dashboard"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "route",
+        "pathname": "/app"
+      },
+      "page": "/app/furniture/new",
+      "endPage": "/app"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "+ Add furniture"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/app/furniture/new"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "value": "",
+              "role": "textbox",
+              "name": "Name"
+            }
+          },
+          {
+            "kind": "not",
+            "predicate": {
+              "kind": "text",
+              "contains": "Stale draft chair"
+            }
+          }
+        ]
+      },
+      "page": "/app",
+      "endPage": "/app/furniture/new"
+    }
+  ],
+  "startPath": "/app",
+  "intent": "Opening Add furniture again after leaving it starts with a fresh, empty item, so Save can never add the previous item a second time.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/app"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/app/furniture/new"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-opening-add-furniture-again-after-leaving-it-sta"
+}

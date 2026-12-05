@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-opening-add-furniture-again-after-leaving-it-sta": {
+      "declaredAt": 1796490648105,
+      "id": "flow:drive-opening-add-furniture-again-after-leaving-it-sta",
+      "state": "declared",
+      "statement": "Opening Add furniture again after leaving it starts with a fresh, empty item, so Save can never add the previous item a second time.",
+      "status": "proposed",
+      "subject": "drive-opening-add-furniture-again-after",
+      "surface": {
+        "flow": "drive-opening-add-furniture-again-after-leaving-it-sta"
+      },
+      "updatedAt": 1796490648116
+    }
+  },
+  "subject": "drive-opening-add-furniture-again-after",
+  "version": 1
+}

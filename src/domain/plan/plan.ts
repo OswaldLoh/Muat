@@ -36,6 +36,11 @@ export type Opening = Readonly<{
    * the plain opening (door swing lines, window glass).
    */
   model?: OpeningModel | null
+  /**
+   * The matching opening through the wall behind, when this one is in a wall that sits back to back
+   * with another room's wall (shared-walls.ts). The two point at each other and move together.
+   */
+  linkedId?: string
 }>
 
 /** A catalogue preset applied to a door or window. The URL is kept so the room needs no lookup to draw it. */

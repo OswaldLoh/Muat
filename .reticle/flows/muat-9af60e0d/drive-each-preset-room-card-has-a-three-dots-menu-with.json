@@ -1,0 +1,148 @@
+{
+  "version": 2,
+  "name": "drive-each-preset-room-card-has-a-three-dots-menu-with",
+  "projectId": "muat-9af60e0d",
+  "createdAt": 1796486925313,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Options for Bathroom"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "role": "menuitem",
+              "name": "Rename"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "menuitem",
+              "name": "Duplicate"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "menuitem",
+              "name": "Unpublish"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "menuitem",
+              "name": "Delete preset room"
+            }
+          }
+        ]
+      },
+      "page": "/app/catalogue/rooms"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "menuitem",
+        "name": "Unpublish",
+        "within": [
+          "menu"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "PUT",
+            "urlContains": "/publish",
+            "status": 204
+          },
+          {
+            "kind": "text",
+            "contains": "is back to draft and hidden from users"
+          }
+        ]
+      },
+      "page": "/app/catalogue/rooms",
+      "writes": true
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Options for Bathroom"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "role": "menuitem",
+          "name": "Publish"
+        }
+      },
+      "page": "/app/catalogue/rooms"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "menuitem",
+        "name": "Publish",
+        "within": [
+          "menu"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "PUT",
+            "urlContains": "/publish",
+            "status": 204
+          },
+          {
+            "kind": "text",
+            "contains": "is now in every user's Suggested"
+          }
+        ]
+      },
+      "page": "/app/catalogue/rooms",
+      "writes": true
+    }
+  ],
+  "startPath": "/app/catalogue/rooms",
+  "intent": "Each preset room card has a three-dots menu with Rename, Duplicate, Publish/Unpublish and Delete.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/app/catalogue/rooms"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/app/catalogue/rooms"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-each-preset-room-card-has-a-three-dots-menu-with"
+}

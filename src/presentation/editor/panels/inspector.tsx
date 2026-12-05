@@ -548,6 +548,11 @@ function OpeningInspector({ opening, wallThickness, readOnly }: { opening: Openi
           <NumberField label="Height · cm" value={opening.height} min={30} disabled={readOnly} onCommit={(height) => change({ height })} />
           <NumberField label="From start" value={opening.offset} min={0} disabled={readOnly} onCommit={(offset) => change({ offset })} />
         </div>
+        {opening.linkedId && (
+          <p className="inspector-hint">
+            Goes through both walls where this room touches the next one. Moving, resizing or deleting it changes the opening on the other side too.
+          </p>
+        )}
         {opening.kind === "window" && (
           <div className="property-grid property-grid--two">
             <NumberField label="Sill · cm" value={opening.sill} min={0} disabled={readOnly} onCommit={(sill) => change({ sill })} />

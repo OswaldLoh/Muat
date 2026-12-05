@@ -1,0 +1,119 @@
+{
+  "version": 2,
+  "name": "drive-the-page-moves-to-app-then-the-element-marked-ne-login-nex",
+  "projectId": "muat-9af60e0d",
+  "createdAt": 1796462940312,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Fill in"
+      },
+      "args": {},
+      "action": "click",
+      "page": "/login?next=%2Fapp"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Sign in"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "route",
+        "pathname": "/app"
+      },
+      "page": "/login?next=%2Fapp",
+      "endPage": "/app",
+      "writes": true
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "+ Add furniture"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "new-furniture-editor"
+        }
+      },
+      "timeoutMs": 15000,
+      "page": "/app",
+      "endPage": "/planner/1aa51720-268c-4be8-8d0e-f107c38ec356/furniture/new",
+      "writes": true
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "spinbutton",
+        "name": "W · cm"
+      },
+      "args": {
+        "value": "200"
+      },
+      "action": "fill",
+      "page": "/planner/1aa51720-268c-4be8-8d0e-f107c38ec356/furniture/new"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Name"
+      },
+      "args": {
+        "value": "Sofa"
+      },
+      "action": "fill",
+      "page": "/planner/1aa51720-268c-4be8-8d0e-f107c38ec356/furniture/new"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "new-furniture-place"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "net",
+        "method": "PUT",
+        "urlContains": "/api/projects/",
+        "status": 200
+      },
+      "timeoutMs": 15000,
+      "page": "/planner/1aa51720-268c-4be8-8d0e-f107c38ec356/furniture/new",
+      "endPage": "/planner/1aa51720-268c-4be8-8d0e-f107c38ec356/furniture/19df27df-c999-4a04-ae62-c161854ec62e",
+      "writes": true
+    }
+  ],
+  "startPath": "/login?next=%2Fapp",
+  "intent": "The page moves to /app, then the element marked \"new-furniture-editor\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/login?next=%2Fapp"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/planner/1aa51720-268c-4be8-8d0e-f107c38ec356/furniture/19df27df-c999-4a04-ae62-c161854ec62e"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

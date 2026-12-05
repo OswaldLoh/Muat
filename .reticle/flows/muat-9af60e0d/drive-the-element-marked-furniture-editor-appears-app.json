@@ -1,0 +1,44 @@
+{
+  "version": 2,
+  "name": "drive-the-element-marked-furniture-editor-appears-app",
+  "projectId": "muat-9af60e0d",
+  "createdAt": 1796462952026,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "heading",
+        "name": "Sofa"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "furniture-editor"
+        }
+      },
+      "page": "/app",
+      "endPage": "/planner/1aa51720-268c-4be8-8d0e-f107c38ec356/furniture/19df27df-c999-4a04-ae62-c161854ec62e"
+    }
+  ],
+  "startPath": "/app",
+  "intent": "The element marked \"furniture-editor\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/app"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/planner/1aa51720-268c-4be8-8d0e-f107c38ec356/furniture/19df27df-c999-4a04-ae62-c161854ec62e"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-opening-a-furniture-item-from-the-dashboard-show": {
+      "declaredAt": 1796456860157,
+      "id": "flow:drive-opening-a-furniture-item-from-the-dashboard-show",
+      "state": "declared",
+      "statement": "Opening a furniture item from the dashboard shows only that item; a size change saved there persists back into its room.",
+      "status": "proposed",
+      "subject": "drive-opening-a-furniture-item-from-the",
+      "surface": {
+        "flow": "drive-opening-a-furniture-item-from-the-dashboard-show"
+      },
+      "updatedAt": 1796456860162
+    }
+  },
+  "subject": "drive-opening-a-furniture-item-from-the",
+  "version": 1
+}

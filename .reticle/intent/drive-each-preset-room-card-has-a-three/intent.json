@@ -1,0 +1,21 @@
+{
+  "intents": {
+    "flow:drive-each-preset-room-card-has-a-three-dots-menu-with": {
+      "binding": {
+        "flow": "drive-each-preset-room-card-has-a-three-dots-menu-with"
+      },
+      "declaredAt": 1796486925712,
+      "id": "flow:drive-each-preset-room-card-has-a-three-dots-menu-with",
+      "state": "bound",
+      "statement": "Each preset room card has a three-dots menu with Rename, Duplicate, Publish/Unpublish and Delete.",
+      "status": "proposed",
+      "subject": "drive-each-preset-room-card-has-a-three",
+      "surface": {
+        "flow": "drive-each-preset-room-card-has-a-three-dots-menu-with"
+      },
+      "updatedAt": 1796486925730
+    }
+  },
+  "subject": "drive-each-preset-room-card-has-a-three",
+  "version": 1
+}

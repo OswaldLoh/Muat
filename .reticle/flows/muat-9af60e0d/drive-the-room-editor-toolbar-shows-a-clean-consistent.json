@@ -1,0 +1,84 @@
+{
+  "version": 2,
+  "name": "drive-the-room-editor-toolbar-shows-a-clean-consistent",
+  "projectId": "muat-9af60e0d",
+  "createdAt": 1796489148728,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "tab",
+        "name": "2D plan"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Select"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Draw walls"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Add window"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Add opening"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Undo"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Delete selected"
+            }
+          }
+        ]
+      },
+      "page": "/planner/8a4ce13f-1cf5-49cd-87a6-232633d794c3"
+    }
+  ],
+  "startPath": "/planner/8a4ce13f-1cf5-49cd-87a6-232633d794c3",
+  "intent": "The room editor toolbar shows a clean, consistent line icon on every tool button.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/planner/8a4ce13f-1cf5-49cd-87a6-232633d794c3"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/planner/8a4ce13f-1cf5-49cd-87a6-232633d794c3"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-the-room-editor-toolbar-shows-a-clean-consistent"
+}

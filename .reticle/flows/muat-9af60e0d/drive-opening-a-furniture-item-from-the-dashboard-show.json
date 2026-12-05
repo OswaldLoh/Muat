@@ -1,0 +1,116 @@
+{
+  "version": 2,
+  "name": "drive-opening-a-furniture-item-from-the-dashboard-show",
+  "projectId": "muat-9af60e0d",
+  "createdAt": 1796456860085,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Dashboard"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/app"
+          },
+          {
+            "kind": "text",
+            "contains": "cm",
+            "satisfies": {
+              "property": "matchesPattern",
+              "pattern": "\\d[\\d,.]* × \\d[\\d,.]* × \\d[\\d,.]* cm"
+            }
+          }
+        ]
+      },
+      "timeoutMs": 15000,
+      "page": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66",
+      "endPage": "/app"
+    },
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "MuatImagine",
+        "within": [
+          "navigation"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "link",
+            "name": "MuatImagine",
+            "within": [
+              "navigation"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "expect": {
+            "kind": "route",
+            "pathname": "/app/imagine"
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "testid",
+            "value": "imagine-input"
+          },
+          "args": {
+            "value": "I want a small teak side table for my bedroom"
+          },
+          "action": "fill",
+          "expect": {
+            "kind": "element",
+            "query": {
+              "testid": "imagine-send"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "testid",
+            "value": "imagine-send"
+          },
+          "args": {},
+          "action": "click"
+        }
+      ],
+      "timeoutMs": 45000,
+      "page": "/app",
+      "endPage": "/app/imagine",
+      "writes": true
+    }
+  ],
+  "startPath": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66",
+  "intent": "Opening a furniture item from the dashboard shows only that item; a size change saved there persists back into its room.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/planner/6182d48e-5190-4c0a-b47e-37c01ef4fde1/furniture/96f7e5b0-80ea-43a6-82cd-e65b035fce66"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/app/imagine"
+    }
+  ],
+  "author": {
+    "agent": "vscode-agent-host"
+  },
+  "intentId": "flow:drive-opening-a-furniture-item-from-the-dashboard-show"
+}

@@ -1,0 +1,22 @@
+{
+  "intents": {
+    "inline:the-admin-catalogue-group-in-the-sidebar-expands-d72f96c0": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "name": "Furniture catalogue",
+          "role": "link"
+        }
+      },
+      "declaredAt": 1796484126015,
+      "id": "inline:the-admin-catalogue-group-in-the-sidebar-expands-d72f96c0",
+      "state": "bound",
+      "statement": "The admin Catalogue group in the sidebar expands on click to show its Furniture, Rooms and Houses pages.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1796484126026
+    }
+  },
+  "subject": "unsorted",
+  "version": 1
+}

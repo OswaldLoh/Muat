@@ -1,0 +1,39 @@
+{
+  "intents": {
+    "inline:an-administrator-can-unpublish-a-preset-room-bac-18cdf225": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "PUT",
+            "status": 204,
+            "urlContains": "/publish"
+          },
+          {
+            "contains": "is now in every user's Suggested",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1796486541211,
+      "id": "inline:an-administrator-can-unpublish-a-preset-room-bac-18cdf225",
+      "provenBy": {
+        "at": 1796486543262,
+        "grade": "net",
+        "runId": "drive-2ce24dd1427138fb",
+        "verdictId": "reticle_act_and_wait:1796486543262"
+      },
+      "state": "proved",
+      "statement": "An administrator can unpublish a preset room back to draft and publish it again from its three-dots menu; the state is saved on the server.",
+      "status": "proved",
+      "subject": "publish",
+      "surface": {
+        "route": "/app/catalogue/rooms"
+      },
+      "updatedAt": 1796486543277
+    }
+  },
+  "subject": "publish",
+  "version": 1
+}
