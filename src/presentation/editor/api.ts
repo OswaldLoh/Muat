@@ -170,6 +170,10 @@ export const api = {
       json(id ? 'PATCH' : 'POST', body),
     )
   },
+  setPresetPublished: (id: string, published: boolean) =>
+    request<void>(`/api/admin/preset-projects/${encodeURIComponent(id)}/publish`, json('PUT', { published })),
+  deletePresetProject: (id: string) =>
+    request<void>(`/api/admin/preset-projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   login: (email: string, password: string) => request<{ ok: true }>('/api/auth/login', json('POST', { email, password })),
   logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
 }

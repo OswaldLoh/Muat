@@ -30,6 +30,8 @@ import { AddCategory, ListCategories, RenameCategory } from '@/application/use-c
 import { AddPreset, ListPresets, RetirePreset, UpdatePreset } from '@/application/use-cases/preset-catalogue'
 import {
   ClonePresetProject,
+  DeletePresetProject,
+  SetPresetPublished,
   ListAllPresetProjects,
   ListPresetProjects,
   SavePresetProject,
@@ -175,6 +177,8 @@ function buildContainer() {
     listPresetProjects: new ListPresetProjects(presetProjects),
     listAllPresetProjects: new ListAllPresetProjects(presetProjects),
     savePresetProject: new SavePresetProject(presetProjects, catalogue, uuidGenerator, systemClock),
+    setPresetPublished: new SetPresetPublished(presetProjects, systemClock),
+    deletePresetProject: new DeletePresetProject(presetProjects),
     clonePresetProject: new ClonePresetProject(presetProjects, projects, uuidGenerator, systemClock),
     saveProject: new SaveProject(projects, systemClock),
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),

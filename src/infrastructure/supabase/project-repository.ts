@@ -93,6 +93,25 @@ export class SupabasePresetProjectRepository implements PresetProjectRepository 
     const { error } = await this.db.rpc('save_preset_project', toPresetSaveArgs(project))
     if (error) throw new Error(`Saving preset project ${project.id} failed: ${error.message}`)
   }
+
+  async setPublished(id: string, publishedAt: Date | null): Promise<void> {
+    const { data, error } = await this.db
+      .from('projects')
+      .update({ published_at: publishedAt?.toISOString() ?? null })
+      .eq('id', id)
+      .eq('is_preset', true)
+      .select('id')
+    if (error) throw new Error(`Publishing preset ${id} failed: ${error.message}`)
+    if (!data?.length) throw new NotFoundError(`Preset ${id} not found`)
+  }
+
+  async delete(id: string): Promise<void> {
+    // Placements go with the project (on delete cascade). The is_preset check keeps this from ever
+    // deleting a user's own project.
+    const { data, error } = await this.db.from('projects').delete().eq('id', id).eq('is_preset', true).select('id')
+    if (error) throw new Error(`Deleting preset ${id} failed: ${error.message}`)
+    if (!data?.length) throw new NotFoundError(`Preset ${id} not found`)
+  }
 }
 
 type LibraryRow = FurnitureItemRow & {

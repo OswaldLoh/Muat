@@ -13,3 +13,14 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/pres
     return Response.json(await getContainer().savePresetProject.execute({ id, ...input }))
   })
 }
+
+/** Administrators: delete a preset room/house. Clones users already made keep working. */
+export async function DELETE(_request: Request, ctx: RouteContext<'/api/admin/preset-projects/[id]'>) {
+  return handle(async () => {
+    const denied = await forbiddenUnlessAdmin()
+    if (denied) return denied
+    const { id } = await ctx.params
+    await getContainer().deletePresetProject.execute({ id })
+    return new Response(null, { status: 204 })
+  })
+}

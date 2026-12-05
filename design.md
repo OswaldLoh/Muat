@@ -386,7 +386,8 @@ One design for every administrator report: the furniture catalogue (`/app/catalo
   "Catalogue" group in the Administrator subsection; the group header is styled exactly like a sidebar link).
   "+ Add preset" makes an empty **Draft** and opens it in the planner. Presets never autosave: the top bar
   shows **Save** instead of Share, and the first Save publishes the preset to every user's Suggested section
-  (cards show Draft / Published). Suggested cards (dashboard, above Rooms) show the plan preview like project cards.
+  (cards show Draft / Published). Each preset card has the same ⋯ menu as project cards: Open, Rename,
+  Duplicate (the copy is a draft), Publish / Unpublish, Delete preset. Suggested cards (dashboard, above Rooms) show the plan preview like project cards.
 - **Toasts**: every action that changes data (create, rename, duplicate, delete, save, publish) confirms with a
   toast (`useToast` in `ui/toast.tsx` on pages, `NoticeToast` in the editor); failures without an open dialog
   use an error toast.

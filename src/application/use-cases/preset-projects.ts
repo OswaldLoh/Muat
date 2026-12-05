@@ -61,6 +61,27 @@ export class SavePresetProject {
   }
 }
 
+/** Administrators only: publish a draft to users' Suggested, or take a published preset back to draft. */
+export class SetPresetPublished {
+  constructor(
+    private readonly presets: PresetProjectRepository,
+    private readonly clock: Clock,
+  ) {}
+
+  execute(input: { id: string; published: boolean }): Promise<void> {
+    return this.presets.setPublished(input.id, input.published ? this.clock.now() : null)
+  }
+}
+
+/** Administrators only: deletes a preset. Users' clones are their own projects and stay. */
+export class DeletePresetProject {
+  constructor(private readonly presets: PresetProjectRepository) {}
+
+  execute(input: { id: string }): Promise<void> {
+    return this.presets.delete(input.id)
+  }
+}
+
 /** Opens a preset as a fresh user project. The clone has its own id so autosaves don't touch the preset. */
 export class ClonePresetProject {
   constructor(

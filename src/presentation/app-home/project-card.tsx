@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { checkFit } from "@/domain/fit-check/fit-check";
 import { roomInterior } from "@/domain/plan/rooms";
 import { planBounds } from "@/domain/plan/snapping";
@@ -43,17 +43,30 @@ function FitChip({ project }: { project: ProjectDto }) {
   return <Status type={report.status === "tight" ? "tight" : "fail"}>{`${n} ${n === 1 ? "issue" : "issues"}`}</Status>;
 }
 
-/** Project card with a ⋯ menu: open, rename, duplicate, delete. */
+/**
+ * Project card with a ⋯ menu: open, rename, duplicate, delete. Preset admin pages pass `extraActions`
+ * (publish / unpublish), their own `chip` and `detail` line, and a `noun` such as "preset room".
+ */
 export function ProjectCard({
   project,
   onRename,
   onDuplicate,
   onDelete,
+  extraActions = [],
+  chip,
+  detail,
+  noun: nounOverride,
+  deleteWarning,
 }: {
   project: ProjectDto;
   onRename: (name: string) => Promise<void>;
   onDuplicate: () => Promise<void>;
   onDelete: () => Promise<void>;
+  extraActions?: { label: string; onSelect: () => Promise<void> }[];
+  chip?: ReactNode;
+  detail?: string;
+  noun?: string;
+  deleteWarning?: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
@@ -89,7 +102,7 @@ export function ProjectCard({
   };
 
   const href = `/planner/${project.id}`;
-  const noun = project.kind === "house" ? "house" : "room";
+  const noun = nounOverride ?? (project.kind === "house" ? "house" : "room");
 
   return (
     <div className="project-card">
@@ -101,11 +114,9 @@ export function ProjectCard({
         <div className="room-card__copy">
           <div>
             <h3>{project.name}</h3>
-            <p>
-              {project.plan.furniture.length} items · {edited(project.updatedAt)}
-            </p>
+            <p>{detail ?? `${project.plan.furniture.length} items · ${edited(project.updatedAt)}`}</p>
           </div>
-          <FitChip project={project} />
+          {chip ?? <FitChip project={project} />}
         </div>
       </Link>
 
@@ -139,6 +150,20 @@ export function ProjectCard({
             >
               Duplicate
             </button>
+            {extraActions.map((action) => (
+              <button
+                key={action.label}
+                role="menuitem"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setMenuOpen(false);
+                  void run(action.onSelect);
+                }}
+              >
+                {action.label}
+              </button>
+            ))}
             <button role="menuitem" type="button" className="card-menu__danger" onClick={() => (setMenuOpen(false), setDialog("delete"))}>
               Delete {noun}
             </button>
@@ -162,8 +187,8 @@ export function ProjectCard({
             <span className="eyebrow">Delete {noun}</span>
             <h2>Delete “{project.name}”?</h2>
             <p>
-              This removes the {noun}, its furniture and its share link. Anyone with the link will no longer be able to open it. This
-              can&apos;t be undone.
+              {deleteWarning ??
+                `This removes the ${noun}, its furniture and its share link. Anyone with the link will no longer be able to open it. This can't be undone.`}
             </p>
             {error && <p className="form-error">{error}</p>}
             <div className="confirm-panel__actions">

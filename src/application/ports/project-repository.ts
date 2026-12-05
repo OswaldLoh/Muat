@@ -20,4 +20,8 @@ export interface PresetProjectRepository {
   listAll(): Promise<Project[]>
   /** Writes a preset through the admin RPC (bypasses the regular save guard). */
   save(project: Project): Promise<void>
+  /** Publishes (shown in Suggested) or unpublishes (back to draft). Throws NotFoundError for an unknown preset. */
+  setPublished(id: string, publishedAt: Date | null): Promise<void>
+  /** Deletes the preset. Clones users already made are separate projects and stay. Throws NotFoundError. */
+  delete(id: string): Promise<void>
 }

@@ -134,7 +134,22 @@ export class LocalPresetProjectRepository implements PresetProjectRepository {
       updatedAt: project.updatedAt.toISOString(),
     })
   }
+
+  async setPublished(id: string, publishedAt: Date | null): Promise<void> {
+    const file = path.join(this.dir, `${safeId(id)}.json`)
+    const stored = await readJson<StoredProject>(file)
+    if (!stored?.isPreset) throw new NotFoundError(`Preset ${id} not found`)
+    await writeJson(file, { ...stored, publishedAt: publishedAt?.toISOString() ?? null })
+  }
+
+  async delete(id: string): Promise<void> {
+    const file = path.join(this.dir, `${safeId(id)}.json`)
+    const stored = await readJson<StoredProject>(file)
+    if (!stored?.isPreset) throw new NotFoundError(`Preset ${id} not found`)
+    await rm(file)
+  }
 }
+
 
 /** Development library: every item placed in any local project, one entry per library id. */
 export class LocalFurnitureLibrary implements FurnitureLibrary {
