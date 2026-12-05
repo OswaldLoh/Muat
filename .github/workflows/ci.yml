@@ -1,0 +1,67 @@
+name: CI
+
+# Vercel deploys on its own (production from main, a preview per pull request).
+# This workflow checks the code, and on main applies new Supabase migrations once the checks pass.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      # No env vars needed: the app reads them per request, and without them it builds in local mode.
+      - run: npm run build
+
+  migrate:
+    name: Apply Supabase migrations
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Never run two migrations at once, and never cancel one halfway.
+    concurrency:
+      group: supabase-migrate
+      cancel-in-progress: false
+    env:
+      # Session pooler connection string (IPv4; GitHub runners cannot reach the IPv6-only direct host).
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip when the secret is not set
+        if: env.SUPABASE_DB_URL == ''
+        run: echo "::warning::SUPABASE_DB_URL is not set, so migrations were not applied. Add it under Settings > Secrets and variables > Actions."
+
+      - uses: supabase/setup-cli@v1
+        if: env.SUPABASE_DB_URL != ''
+        with:
+          version: latest
+
+      # Applies only migrations not yet recorded in supabase_migrations.schema_migrations; a no-op otherwise.
+      - name: supabase db push
+        if: env.SUPABASE_DB_URL != ''
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --yes
