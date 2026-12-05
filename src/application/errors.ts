@@ -8,3 +8,11 @@ export class ServiceUnavailableError extends Error {
     this.name = 'ServiceUnavailableError'
   }
 }
+
+/** A usage cap was reached (e.g. the daily Hi3D generation limit). Mapped to HTTP 429. */
+export class QuotaExceededError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'QuotaExceededError'
+  }
+}

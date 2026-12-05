@@ -110,6 +110,22 @@ export class LocalGenerationJobRepository implements GenerationJobRepository {
       updatedAt: job.updatedAt.toISOString(),
     })
   }
+
+  async countCreatedSince(since: Date): Promise<number> {
+    let names: string[]
+    try {
+      names = await readdir(this.dir)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0
+      throw error
+    }
+    let count = 0
+    for (const name of names.filter(n => n.endsWith('.json'))) {
+      const stored = await readJson<StoredJob>(path.join(this.dir, name))
+      if (stored && new Date(stored.createdAt) >= since) count++
+    }
+    return count
+  }
 }
 
 const buckets: readonly StorageBucket[] = ['uploads', 'models']

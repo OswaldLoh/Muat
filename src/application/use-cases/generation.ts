@@ -5,6 +5,7 @@ import {
   updateJobStep,
   type GenerationJob,
 } from '@/domain/generation/generation-job'
+import { QuotaExceededError } from '../errors'
 import type { AssetGenerator } from '../ports/asset-generator'
 import type { FileStorage } from '../ports/file-storage'
 import type { GenerationJobRepository } from '../ports/generation-job-repository'
@@ -12,7 +13,12 @@ import type { ModelProcessor } from '../ports/model-processor'
 import type { ProjectRepository } from '../ports/project-repository'
 import type { Clock, IdGenerator } from '../ports/system'
 
-/** Starts a Hi3D image-to-3D job for a project. */
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Starts a Hi3D image-to-3D job for a project. Each job spends paid Hi3D credits, so at most
+ * `dailyLimit` jobs may start in any rolling 24 hours.
+ */
 export class RequestFurnitureGeneration {
   constructor(
     private readonly projects: ProjectRepository,
@@ -20,10 +26,17 @@ export class RequestFurnitureGeneration {
     private readonly jobs: GenerationJobRepository,
     private readonly ids: IdGenerator,
     private readonly clock: Clock,
+    private readonly dailyLimit: number,
   ) {}
 
   async execute(input: { projectId: string; imageUrls: readonly string[] }): Promise<GenerationJob> {
     await this.projects.get(input.projectId) // fail before spending Hi3D credits on a missing project
+    const recent = await this.jobs.countCreatedSince(new Date(this.clock.now().getTime() - DAY_MS))
+    if (recent >= this.dailyLimit) {
+      throw new QuotaExceededError(
+        `The daily limit of ${this.dailyLimit} 3D generations is reached. Try again tomorrow, or upload a GLB instead.`,
+      )
+    }
     const { externalJobId } = await this.generator.start({ imageUrls: input.imageUrls })
     const job = newGenerationJob({
       id: this.ids.next(),

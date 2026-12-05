@@ -69,4 +69,13 @@ export class SupabaseGenerationJobRepository implements GenerationJobRepository 
     const { error } = await this.db.from('generation_jobs').upsert(toRow(job))
     if (error) throw new Error(`Saving generation job ${job.id} failed: ${error.message}`)
   }
+
+  async countCreatedSince(since: Date): Promise<number> {
+    const { count, error } = await this.db
+      .from('generation_jobs')
+      .select('id', { count: 'exact', head: true })
+      .gte('created_at', since.toISOString())
+    if (error) throw new Error(`Counting generation jobs failed: ${error.message}`)
+    return count ?? 0
+  }
 }

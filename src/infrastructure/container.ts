@@ -29,6 +29,16 @@ import { systemClock, uuidGenerator } from './system/system'
 
 const env = (name: string) => process.env[name]?.trim() || undefined
 
+/** Most Hi3D generations started in any rolling 24 hours (each costs paid credits). */
+const DEFAULT_HI3D_DAILY_LIMIT = 20
+function hi3dDailyLimit(): number {
+  const raw = env('HI3D_DAILY_LIMIT')
+  if (raw === undefined) return DEFAULT_HI3D_DAILY_LIMIT
+  const value = Number(raw)
+  if (!Number.isInteger(value) || value < 0) throw new Error(`HI3D_DAILY_LIMIT must be a whole number >= 0, got "${raw}"`)
+  return value
+}
+
 /** Which backends are live. Shown in the UI so missing keys are visible, never silent. */
 export type ServiceStatus = { storage: 'supabase' | 'local'; hi3d: boolean; llm: boolean }
 
@@ -86,7 +96,7 @@ function buildContainer() {
     uploadImage: new UploadImage(storage, uuidGenerator),
     extractListingDetails: new ExtractListingDetails(storage, extractor),
     importModel: new ImportModel(processor, storage, uuidGenerator),
-    requestFurnitureGeneration: new RequestFurnitureGeneration(projects, generator, jobs, uuidGenerator, systemClock),
+    requestFurnitureGeneration: new RequestFurnitureGeneration(projects, generator, jobs, uuidGenerator, systemClock, hi3dDailyLimit()),
     syncGenerationJob: new SyncGenerationJob(generator, processor, storage, jobs, systemClock),
   }
 }

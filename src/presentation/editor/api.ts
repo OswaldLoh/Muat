@@ -49,6 +49,13 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new ApiError('Could not reach the server. Check your connection.', 0)
   }
   if (response.status === 204) return undefined as T
+  // Session missing or expired: back to sign-in, then return here. Not for the login call itself,
+  // where 401 means a wrong password and the form shows the message.
+  if (response.status === 401 && url !== '/api/auth/login' && typeof window !== 'undefined') {
+    const login = new URL('/login', window.location.origin)
+    login.searchParams.set('next', window.location.pathname + window.location.search)
+    window.location.assign(login)
+  }
   const body = (await response.json().catch(() => null)) as { error?: string } | null
   if (!response.ok) throw new ApiError(body?.error ?? `Request failed (HTTP ${response.status})`, response.status)
   return body as T

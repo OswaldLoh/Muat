@@ -7,6 +7,7 @@ import type { ProjectRepository } from '../ports/project-repository'
 import type { GenerationJob } from '@/domain/generation/generation-job'
 import { newProject, type Project } from '@/domain/project/project'
 import { NotFoundError } from '@/domain/shared/errors'
+import { QuotaExceededError } from '../errors'
 import { RequestFurnitureGeneration, SyncGenerationJob } from './generation'
 
 const clock = { now: () => new Date('2026-12-05T08:00:00Z') }
@@ -44,6 +45,9 @@ class InMemoryJobs implements GenerationJobRepository {
   async save(j: GenerationJob) {
     this.items.set(j.id, j)
   }
+  async countCreatedSince(since: Date) {
+    return [...this.items.values()].filter(j => j.createdAt >= since).length
+  }
 }
 
 class ScriptedGenerator implements AssetGenerator {
@@ -80,12 +84,26 @@ describe('furniture generation use cases', () => {
     await projects.save(newProject({ id: 'p1', name: 'Living room', now: clock.now() }))
   })
 
-  const request = () => new RequestFurnitureGeneration(projects, generator, jobs, ids, clock)
+  const request = (dailyLimit = 20) => new RequestFurnitureGeneration(projects, generator, jobs, ids, clock, dailyLimit)
   const sync = () => new SyncGenerationJob(generator, processor, storage, jobs, clock)
 
   it('does not spend Hi3D credits for a missing project', async () => {
     await expect(request().execute({ projectId: 'missing', imageUrls: ['https://a/i.jpg'] })).rejects.toThrow(NotFoundError)
     expect(generator.started).toBe(0)
+  })
+
+  it('stops starting Hi3D jobs once the daily limit is reached', async () => {
+    await request(2).execute({ projectId: 'p1', imageUrls: ['https://a/1.jpg'] })
+    await request(2).execute({ projectId: 'p1', imageUrls: ['https://a/2.jpg'] })
+    await expect(request(2).execute({ projectId: 'p1', imageUrls: ['https://a/3.jpg'] })).rejects.toThrow(QuotaExceededError)
+    expect(generator.started).toBe(2)
+  })
+
+  it('does not count jobs older than 24 hours toward the limit', async () => {
+    const old = new Date(clock.now().getTime() - 25 * 60 * 60 * 1000)
+    await jobs.save({ id: 'old', projectId: 'p1', externalJobId: 'x', imageUrls: [], status: 'pending', step: null, createdAt: old, updatedAt: old })
+    await request(1).execute({ projectId: 'p1', imageUrls: ['https://a/1.jpg'] })
+    expect(generator.started).toBe(1)
   })
 
   it('records progress, then stores the normalised model when Hi3D is done', async () => {
