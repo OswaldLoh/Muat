@@ -1,6 +1,6 @@
 import 'server-only'
 import type { GoogleGenAI } from '@google/genai'
-import type { ChatModel } from '@/application/ports/chat-model'
+import type { ChatEvent, ChatModel, ChatTool } from '@/application/ports/chat-model'
 import type { ChatMessage } from '@/domain/imagine/chat'
 import { toAppError } from './gemini-errors'
 
@@ -17,16 +17,26 @@ export class GeminiChatModel implements ChatModel {
     private readonly model: string = DEFAULT_GEMINI_CHAT_MODEL,
   ) {}
 
-  async *stream(input: { system: string; messages: ChatMessage[]; signal?: AbortSignal }): AsyncIterable<string> {
+  async *stream(input: { system: string; messages: ChatMessage[]; tools?: ChatTool[]; signal?: AbortSignal }): AsyncIterable<ChatEvent> {
     try {
       const chunks = await this.client.models.generateContentStream({
         model: this.model,
         contents: input.messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-        config: { systemInstruction: input.system, maxOutputTokens: 2000, abortSignal: input.signal },
+        config: {
+          systemInstruction: input.system,
+          maxOutputTokens: 2000,
+          abortSignal: input.signal,
+          ...(input.tools?.length
+            ? { tools: [{ functionDeclarations: input.tools.map(t => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }] }
+            : {}),
+        },
       })
       for await (const chunk of chunks) {
         const text = chunk.text
-        if (text) yield text
+        if (text) yield { type: 'text', text }
+        for (const call of chunk.functionCalls ?? []) {
+          if (call.name) yield { type: 'call', name: call.name, args: call.args ?? {} }
+        }
       }
     } catch (error) {
       if (input.signal?.aborted) return

@@ -175,6 +175,17 @@ function buildContainer() {
   // MuatImagine chat: Gemini only (GEMINI_API_KEY from Google AI Studio).
   const chatModel: ChatModel = gemini ? new GeminiChatModel(gemini, env('GEMINI_CHAT_MODEL')) : new UnavailableChatModel()
 
+  const requestFurnitureGeneration = new RequestFurnitureGeneration(projects, generator, jobs, uuidGenerator, systemClock, dailyLimit('HI3D_DAILY_LIMIT', DEFAULT_HI3D_DAILY_LIMIT))
+  const generateConcepts = new GenerateConcepts(
+    briefWriter,
+    imageGenerator,
+    storage,
+    concepts,
+    uuidGenerator,
+    systemClock,
+    dailyLimit('IMAGE_DAILY_LIMIT', DEFAULT_IMAGE_DAILY_LIMIT),
+  )
+
   return {
     storage,
     createProject: new CreateProject(projects, uuidGenerator, systemClock),
@@ -206,17 +217,10 @@ function buildContainer() {
     saveModelThumbnail: new SaveModelThumbnail(thumbnails, storage, uuidGenerator, systemClock),
     extractListingDetails: new ExtractListingDetails(storage, extractor),
     importModel: new ImportModel(processor, storage, uuidGenerator),
-    requestFurnitureGeneration: new RequestFurnitureGeneration(projects, generator, jobs, uuidGenerator, systemClock, dailyLimit('HI3D_DAILY_LIMIT', DEFAULT_HI3D_DAILY_LIMIT)),
-    generateConcepts: new GenerateConcepts(
-      briefWriter,
-      imageGenerator,
-      storage,
-      concepts,
-      uuidGenerator,
-      systemClock,
-      dailyLimit('IMAGE_DAILY_LIMIT', DEFAULT_IMAGE_DAILY_LIMIT),
-    ),
-    imagineChat: new ChatWithImagine(chatModel, systemClock, dailyLimit('IMAGINE_DAILY_LIMIT', DEFAULT_IMAGINE_DAILY_LIMIT)),
+    requestFurnitureGeneration,
+    generateConcepts,
+    // MuatImagine starts text to 3D itself, so it shares the image and Hi3D daily caps.
+    imagineChat: new ChatWithImagine(chatModel, generateConcepts, requestFurnitureGeneration, systemClock, dailyLimit('IMAGINE_DAILY_LIMIT', DEFAULT_IMAGINE_DAILY_LIMIT)),
     syncGenerationJob: new SyncGenerationJob(generator, processor, storage, jobs, systemClock),
   }
 }
