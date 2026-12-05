@@ -1,4 +1,5 @@
 import { FAQ } from "@/presentation/landing/faq";
+import { FitDemo } from "@/presentation/landing/fit-demo";
 import { Header } from "@/presentation/landing/header";
 import {
   Closing,
@@ -18,6 +19,7 @@ export default function LandingPage() {
       <main id="top">
         <Hero />
         <LogoCloud />
+        <FitDemo />
         <Features />
         <Testimonials />
         <SellerProcess />

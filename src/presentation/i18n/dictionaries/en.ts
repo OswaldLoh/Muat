@@ -1020,6 +1020,27 @@ export const en = {
   'contact.aside.index': 'WE READ EVERYTHING',
   'contact.aside.body': 'Showrooms, sellers and curious buyers: write to us.',
   'faq.contact': 'contact us',
+  // Landing fit demo
+  'demo.index': 'TRY IT NOW',
+  'demo.title': 'Drag the furniture.\nSee if it fits.',
+  'demo.lead': 'This is the same fit check the planner uses. Move the piece around the sample room, turn it, and watch the answer change.',
+  'demo.pick': 'Choose a piece of furniture',
+  'demo.item.sofa': '3-seater sofa',
+  'demo.item.wardrobe': 'Wardrobe',
+  'demo.item.bed': 'Queen bed',
+  'demo.item.table': 'Coffee table',
+  'demo.verdict.fits': 'It fits',
+  'demo.verdict.tight': 'Tight spot',
+  'demo.verdict.fail': 'It doesn’t fit here',
+  'demo.verdict.fits.body': 'Clear of the walls, the door and everything else.',
+  'demo.rotate': 'Turn 90°',
+  'demo.reset': 'Reset',
+  'demo.cta': 'Plan your own room',
+  'demo.svg': 'Sample room, top view',
+  'demo.piece.help': 'Drag, or use the arrow keys to move and R to turn.',
+  'demo.hint.start': 'Drag the piece, or focus it and use the arrow keys',
+  'demo.hint.after': 'Try the door corner, then turn it',
+  'demo.skip': 'Skip to how it works',
 } as const
 
 export type TranslationKey = keyof typeof en
