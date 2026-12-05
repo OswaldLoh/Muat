@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { getContainer } from '@/infrastructure/container'
-import { forbiddenUnlessAdmin } from '@/infrastructure/auth/admin-session'
+import { forbiddenUnlessAdmin } from '@/infrastructure/auth/current-user'
 import { handle } from '@/presentation/http/handle'
 
 const bodySchema = z.object({ published: z.boolean() })

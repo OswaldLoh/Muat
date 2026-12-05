@@ -51,6 +51,7 @@ export type ProjectRow = {
   kind: 'room' | 'house' | null
   plan: Plan
   share_token: string | null
+  owner_id?: string | null
   is_preset?: boolean
   description?: string | null
   published_at?: string | null
@@ -157,6 +158,7 @@ export function toProject(row: ProjectRowWithFurniture): Project {
     kind: row.kind ?? 'room',
     plan: { ...row.plan, furniture },
     shareToken: row.share_token,
+    ownerId: row.owner_id ?? null,
     isPreset: row.is_preset ?? false,
     description: row.description ?? null,
     publishedAt: row.published_at ? new Date(row.published_at) : null,
@@ -175,6 +177,7 @@ export function toSaveArgs(p: Project): { p_project: ProjectRow; p_items: SavedI
       kind: p.kind,
       plan: { ...p.plan, furniture: [] },
       share_token: p.shareToken,
+      owner_id: p.ownerId ?? null,
       created_at: p.createdAt.toISOString(),
       updated_at: p.updatedAt.toISOString(),
     },

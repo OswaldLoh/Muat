@@ -16,3 +16,11 @@ export class QuotaExceededError extends Error {
     this.name = 'QuotaExceededError'
   }
 }
+
+/** The request has no valid signed-in session. Mapped to HTTP 401. */
+export class UnauthorizedError extends Error {
+  constructor(message = 'Sign in to continue') {
+    super(message)
+    this.name = 'UnauthorizedError'
+  }
+}

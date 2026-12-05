@@ -1,4 +1,5 @@
 import { MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS, type ChatMessage, type ImagineDims, type ImagineOffer, type ImagineWorkflow } from '@/domain/imagine/chat'
+import type { Actor } from '@/domain/user/user'
 import { ValidationError } from '@/domain/shared/errors'
 import { QuotaExceededError, ServiceUnavailableError } from '../errors'
 import type { ChatEvent, ChatModel, ChatTool } from '../ports/chat-model'
@@ -69,7 +70,7 @@ export class ChatWithImagine {
     private readonly dailyLimit: number,
   ) {}
 
-  start(input: { messages: ChatMessage[]; offer?: ImagineOffer | null; signal?: AbortSignal }): AsyncIterable<ImagineEvent> {
+  start(input: { actor: Actor; messages: ChatMessage[]; offer?: ImagineOffer | null; signal?: AbortSignal }): AsyncIterable<ImagineEvent> {
     const messages = input.messages.map(m => ({ role: m.role, content: m.content.trim() }))
     if (messages.length === 0) throw new ValidationError('Send a message to start the conversation')
     if (messages.at(-1)!.role !== 'user') throw new ValidationError('The last message must be from you')
@@ -87,10 +88,10 @@ export class ChatWithImagine {
     this.turns.push(now)
 
     const events = this.model.stream({ system: IMAGINE_SYSTEM_PROMPT, messages: trimHistory(messages), tools: TOOLS, signal: input.signal })
-    return this.run(events, input.offer ?? null)
+    return this.run(events, input.offer ?? null, input.actor)
   }
 
-  private async *run(events: AsyncIterable<ChatEvent>, offer: ImagineOffer | null): AsyncIterable<ImagineEvent> {
+  private async *run(events: AsyncIterable<ChatEvent>, offer: ImagineOffer | null, actor: Actor): AsyncIterable<ImagineEvent> {
     for await (const event of events) {
       if (event.type === 'text') {
         yield event
@@ -98,7 +99,7 @@ export class ChatWithImagine {
       }
       // One workflow step per turn: the model sees its result in the next turn's notes.
       if (event.name === 'draw_furniture_images') yield* this.draw(event.args)
-      else if (event.name === 'build_3d_model') yield* this.build(event.args, offer)
+      else if (event.name === 'build_3d_model') yield* this.build(event.args, offer, actor)
       else continue
       return
     }
@@ -121,7 +122,7 @@ export class ChatWithImagine {
     }
   }
 
-  private async *build(args: Record<string, unknown>, offer: ImagineOffer | null): AsyncIterable<ImagineEvent> {
+  private async *build(args: Record<string, unknown>, offer: ImagineOffer | null, actor: Actor): AsyncIterable<ImagineEvent> {
     const option = typeof args.option === 'number' ? Math.round(args.option) : NaN
     const imageUrl = offer?.imageUrls[option - 1]
     if (!offer || !imageUrl) {
@@ -129,7 +130,7 @@ export class ChatWithImagine {
       return
     }
     try {
-      const job = await this.generation.execute({ projectId: null, imageUrls: [imageUrl] })
+      const job = await this.generation.execute({ actor, projectId: null, imageUrls: [imageUrl] })
       yield { type: 'workflow', workflow: { kind: 'building', name: offer.name, dims: offer.dims, imageUrl, option, jobId: job.id } }
     } catch (error) {
       yield { type: 'workflow', workflow: { kind: 'buildFailed', name: offer.name, message: shownMessage(error, "Hi3D couldn't start. Try again.") } }

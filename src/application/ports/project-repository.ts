@@ -5,8 +5,8 @@ export interface ProjectRepository {
   get(id: string): Promise<Project>
   /** Throws NotFoundError when no project has this share token. */
   getByShareToken(token: string): Promise<Project>
-  /** User-owned projects, most recently updated first; preset projects are excluded. */
-  list(): Promise<Project[]>
+  /** One user's projects, most recently updated first; preset projects are excluded. */
+  list(ownerId: string): Promise<Project[]>
   save(project: Project): Promise<void>
   /** Throws NotFoundError when the project does not exist. */
   delete(id: string): Promise<void>

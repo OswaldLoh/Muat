@@ -37,6 +37,9 @@ export type LibraryItemInput = {
   generationJobId?: string | null
 }
 
+/** The signed-in user, as /api/auth/me returns it. */
+export type CurrentUserDto = { id: string; name: string; email: string; role: 'user' | 'admin'; admin: boolean }
+
 export type ListingDetailsDto = {
   name: string | null
   priceRM: number | null
@@ -193,5 +196,7 @@ export const api = {
   deletePresetProject: (id: string) =>
     request<void>(`/api/admin/preset-projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   login: (email: string, password: string) => request<{ ok: true }>('/api/auth/login', json('POST', { email, password })),
+  signUp: (input: { name: string; email: string; password: string }) => request<{ ok: true }>('/api/auth/signup', json('POST', input)),
   logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
+  me: () => request<CurrentUserDto>('/api/auth/me'),
 }

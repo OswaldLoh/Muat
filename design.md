@@ -384,7 +384,7 @@ One design for every administrator report: the furniture catalogue (`/app/catalo
 - **Catalogue admin** (`/app/catalogue`, in the sidebar's own "Administrator" subsection, shown only to the
   administrator): a table report of all furniture (catalogue presets and items users added) with filters for
   search (name, seller, remark), source, category, 3D model and price range (no "Used in" column), sortable columns, rows that open the item in the focused furniture editor (catalogue items at `/app/catalogue/[id]`, saving back to the catalogue; user items in their room's `/planner/[id]/furniture/[itemId]`), and "+ Add furniture" (dialog: name, category,
-  true W × D × H, optional price, seller link, photo, .glb). Catalogue rows can be removed. Mockup: the demo account is the administrator (optionally also ADMIN_EMAIL / ADMIN_PASSWORD). Removing hides a preset from the
+  true W × D × H, optional price, seller link, photo, .glb). Catalogue rows can be removed. Administrators are accounts with role 'admin' in public.profiles; the demo account is one. Removing hides a preset from the
   catalogue; rooms that use it keep it.
 - **Preset rooms / houses** (`/app/catalogue/rooms`, `/app/catalogue/houses`, nested under the collapsible
   "Catalogue" group in the Administrator subsection; the group header is styled exactly like a sidebar link).
@@ -419,11 +419,14 @@ One design for every administrator report: the furniture catalogue (`/app/catalo
 - Two-option toggles inside panels use `.segmented` with `aria-pressed`.
 - Missing backend keys are shown honestly in the left panel's `.service-note` ("Demo setup"), never hidden.
 
-### Sign in (`/login`)
+### Sign in (`/login`) and sign up (`/signup`)
 
 Split screen: inverse brand panel with a line-diagram room on the left, a single white form card on
-the right. It is a mockup with one demo account, so the card always shows the credentials with a
-"Fill in" action and says plainly that there is no sign-up yet.
+the right. Sign in offers the demo account (credentials with a "Fill in" action) and links to
+"Create an account". Sign up asks for name, email and a password of at least 8 characters, then
+signs the new user straight in. Each user sees only their own rooms, houses and furniture; the
+catalogue and published Suggested presets are shared. The sidebar card, greeting and top-bar avatar
+show the signed-in user.
 
 ## 11. Motion
 

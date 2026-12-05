@@ -12,6 +12,8 @@ import type { GenerationJobRepository } from '../ports/generation-job-repository
 import type { ModelProcessor } from '../ports/model-processor'
 import type { ProjectRepository } from '../ports/project-repository'
 import type { Clock, IdGenerator } from '../ports/system'
+import { assertOwns } from '@/domain/user/access'
+import type { Actor } from '@/domain/user/user'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -40,9 +42,9 @@ export class RequestFurnitureGeneration {
     private readonly dailyLimit: number,
   ) {}
 
-  async execute(input: { projectId?: string | null; imageUrls: readonly string[] }): Promise<GenerationJob> {
-    // Fail before spending Hi3D credits on a missing project. No project: an item made outside any room.
-    if (input.projectId) await this.projects.get(input.projectId)
+  async execute(input: { actor: Actor; projectId?: string | null; imageUrls: readonly string[] }): Promise<GenerationJob> {
+    // Fail before spending Hi3D credits on a missing (or someone else's) project. No project: an item made outside any room.
+    if (input.projectId) assertOwns(await this.projects.get(input.projectId), input.actor, "We couldn't find this room")
     const recent = await this.jobs.countCreatedSince(new Date(this.clock.now().getTime() - DAY_MS))
     if (recent >= this.dailyLimit) {
       throw new QuotaExceededError(
@@ -53,6 +55,7 @@ export class RequestFurnitureGeneration {
     const job = newGenerationJob({
       id: this.ids.next(),
       projectId: input.projectId ?? null,
+      ownerId: input.actor.id,
       externalJobId,
       imageUrls: input.imageUrls,
       now: this.clock.now(),
@@ -75,8 +78,9 @@ export class SyncGenerationJob {
     private readonly clock: Clock,
   ) {}
 
-  async execute(input: { jobId: string }): Promise<GenerationJob> {
+  async execute(input: { actor: Actor; jobId: string }): Promise<GenerationJob> {
     const job = await this.jobs.get(input.jobId)
+    assertOwns(job, input.actor, 'Generation job not found')
     if (job.status !== 'pending') return job
     // Another request is already finishing this job: polls run every few seconds, and each would
     // otherwise download and process the whole model again, in parallel.

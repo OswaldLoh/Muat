@@ -1,4 +1,5 @@
 import { getContainer } from '@/infrastructure/container'
+import { requireActor } from '@/infrastructure/auth/current-user'
 import { handle } from '@/presentation/http/handle'
 import { libraryItemSchema } from '@/presentation/http/schemas'
 
@@ -6,7 +7,7 @@ import { libraryItemSchema } from '@/presentation/http/schemas'
 export async function GET(_request: Request, ctx: RouteContext<'/api/furniture/[id]'>) {
   return handle(async () => {
     const { id } = await ctx.params
-    return Response.json(await getContainer().getLibraryItem.execute({ id }))
+    return Response.json(await getContainer().getLibraryItem.execute({ actor: await requireActor(), id }))
   })
 }
 
@@ -15,6 +16,6 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/furniture/
   return handle(async () => {
     const { id } = await ctx.params
     const input = libraryItemSchema.parse(await request.json())
-    return Response.json(await getContainer().updateLibraryItem.execute({ id, ...input }))
+    return Response.json(await getContainer().updateLibraryItem.execute({ actor: await requireActor(), id, ...input }))
   })
 }

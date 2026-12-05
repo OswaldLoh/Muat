@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import type { Furniture, Plan } from "@/domain/plan/plan";
 import { emptyPlan } from "@/domain/plan/plan-operations";
 import { formatDimensions } from "@/domain/shared/dimensions";
-import { DEMO_USER } from "../auth/demo-user";
+import { UserAvatar } from "../ui/user-avatar";
 import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
 import { Brand } from "../ui/primitives";
@@ -386,9 +386,7 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
           <button className="workspace-share" type="button" data-testid="furniture-save" disabled={!dirty || saving} onClick={save}>
             {saving ? "Saving…" : dirty ? "Save" : "Saved"}
           </button>
-          <span className="app-avatar" title={DEMO_USER.name}>
-            {DEMO_USER.initials}
-          </span>
+          <UserAvatar />
         </div>
       </header>
       <div className="workspace-layout editor-layout furniture-editor__layout">
@@ -590,9 +588,7 @@ function NewFurnitureShell({ status }: { status: ServiceStatusDto | null }) {
           >
             <BusyLabel busy={saving ? "Saving…" : generating && "Building 3D…"}>Save</BusyLabel>
           </button>
-          <span className="app-avatar" title={DEMO_USER.name}>
-            {DEMO_USER.initials}
-          </span>
+          <UserAvatar />
         </div>
       </header>
       <div className="workspace-layout editor-layout furniture-editor__layout">

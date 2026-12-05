@@ -6,6 +6,8 @@ import type { Dimensions } from '../shared/dimensions'
  */
 export type LibraryItem = Readonly<{
   id: string
+  /** The user whose furniture this is. */
+  ownerId?: string | null
   name: string
   dims: Dimensions
   modelUrl: string | null

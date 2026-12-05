@@ -37,6 +37,12 @@ import {
   SavePresetProject,
 } from '@/application/use-cases/preset-projects'
 import { UploadImage } from '@/application/use-cases/upload-image'
+import { SignIn, SignUp } from '@/application/use-cases/accounts'
+import type { UnownedDataClaim, UserAccounts } from '@/application/ports/user-accounts'
+import { DEMO_ACCOUNT } from './auth/demo-account'
+import { LocalUnownedDataClaim, LocalUserAccounts } from './local/local-accounts'
+import { SupabaseUnownedDataClaim, SupabaseUserAccounts } from './supabase/user-accounts'
+import { requireEnv } from './env'
 import { GetModelThumbnails, SaveModelThumbnail } from '@/application/use-cases/model-thumbnails'
 import { ChatWithImagine } from '@/application/use-cases/imagine-chat'
 import type { ChatModel } from '@/application/ports/chat-model'
@@ -119,8 +125,12 @@ function buildContainer() {
   let catalogue: PresetCatalogue
   let categories: CategoryRepository
   let thumbnails: ModelThumbnailRepository
+  let accounts: UserAccounts
+  let claim: UnownedDataClaim
   if (status.storage === 'supabase') {
     const db = createSupabaseServerClient()
+    accounts = new SupabaseUserAccounts(db, requireEnv('SUPABASE_URL'), requireEnv('SUPABASE_SERVICE_ROLE_KEY'))
+    claim = new SupabaseUnownedDataClaim(db)
     projects = new SupabaseProjectRepository(db)
     presetProjects = new SupabasePresetProjectRepository(db)
     jobs = new SupabaseGenerationJobRepository(db)
@@ -132,6 +142,8 @@ function buildContainer() {
     thumbnails = new SupabaseModelThumbnailRepository(db)
   } else {
     console.warn('[muat] Supabase is not configured: storing projects and files under .data/ (development only)')
+    accounts = new LocalUserAccounts()
+    claim = new LocalUnownedDataClaim()
     const local = new LocalProjectRepository()
     projects = local
     presetProjects = new LocalPresetProjectRepository()
@@ -188,6 +200,8 @@ function buildContainer() {
 
   return {
     storage,
+    signUp: new SignUp(accounts),
+    signIn: new SignIn(accounts, claim, DEMO_ACCOUNT),
     createProject: new CreateProject(projects, uuidGenerator, systemClock),
     listProjects: new ListProjects(projects),
     getProject: new GetProject(projects),

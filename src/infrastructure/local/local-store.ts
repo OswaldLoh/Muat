@@ -78,11 +78,16 @@ export class LocalProjectRepository implements ProjectRepository {
     return fromStoredProject(match)
   }
 
-  async list(): Promise<Project[]> {
+  /** Every user project (no presets), for the development library; list() is one user's. */
+  async listEveryone(): Promise<Project[]> {
+    return (await listJson<StoredProject>(this.dir)).map(fromStoredProject).filter(p => !p.isPreset)
+  }
+
+  async list(ownerId: string): Promise<Project[]> {
     // Preset rooms/houses live in the Suggested catalogue and have their own listing.
     return (await listJson<StoredProject>(this.dir))
       .map(fromStoredProject)
-      .filter(p => !p.isPreset)
+      .filter(p => !p.isPreset && p.ownerId === ownerId)
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
   }
 
@@ -165,7 +170,7 @@ export class LocalFurnitureLibrary implements FurnitureLibrary {
   }
 
   async get(id: string): Promise<LibraryItem> {
-    const item = (await this.list()).find(i => i.id === id)
+    const item = (await this.everyone()).find(i => i.id === id)
     if (!item) throw new NotFoundError('That item is no longer in your furniture')
     return item
   }
@@ -177,14 +182,20 @@ export class LocalFurnitureLibrary implements FurnitureLibrary {
     await writeJson(file, { ...item, createdAt: item.createdAt.toISOString() })
   }
 
-  async list(): Promise<LibraryItem[]> {
+  async list(ownerId: string): Promise<LibraryItem[]> {
+    return (await this.everyone()).filter(i => i.ownerId === ownerId)
+  }
+
+  /** Every user's items, each with its owner (the owner of the room it is placed in). */
+  private async everyone(): Promise<LibraryItem[]> {
     const items = new Map<string, LibraryItem>()
-    for (const p of await this.projects.list()) {
+    for (const p of await this.projects.listEveryone()) {
       for (const f of p.plan.furniture) {
         const id = f.itemId || f.id
         if (items.has(id)) continue
         items.set(id, {
           id,
+          ownerId: p.ownerId ?? null,
           name: f.name,
           dims: f.dims,
           modelUrl: f.modelUrl,

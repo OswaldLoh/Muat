@@ -7,6 +7,8 @@ export type GenerationJob = Readonly<
     id: string
     /** The room the item was generated for; null for an item made outside any room (Add furniture). */
     projectId: string | null
+    /** The user who asked for it (Hi3D credits are spent per request). */
+    ownerId?: string | null
     externalJobId: string
     imageUrls: readonly string[]
     createdAt: Date
@@ -21,6 +23,7 @@ export type GenerationJob = Readonly<
 export function newGenerationJob(input: {
   id: string
   projectId: string | null
+  ownerId?: string | null
   externalJobId: string
   imageUrls: readonly string[]
   now: Date
@@ -29,6 +32,7 @@ export function newGenerationJob(input: {
   return {
     id: input.id,
     projectId: input.projectId,
+    ownerId: input.ownerId ?? null,
     externalJobId: input.externalJobId,
     imageUrls: input.imageUrls,
     createdAt: input.now,
@@ -45,6 +49,7 @@ function assertPending(job: GenerationJob) {
 const base = (job: GenerationJob, now: Date) => ({
   id: job.id,
   projectId: job.projectId,
+  ownerId: job.ownerId ?? null,
   externalJobId: job.externalJobId,
   imageUrls: job.imageUrls,
   createdAt: job.createdAt,

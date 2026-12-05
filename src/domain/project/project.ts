@@ -12,6 +12,8 @@ export type Project = Readonly<{
   plan: Plan
   /** Present once the owner has created a read-only share link. */
   shareToken: string | null
+  /** The user whose room or house this is. Null for shared presets (and data made before accounts). */
+  ownerId?: string | null
   /** Admin-curated starter template shown in the Suggested catalogue, not in "My rooms/houses". */
   isPreset?: boolean
   /** Short blurb shown under a preset's title in the catalogue; null on user projects. */
@@ -30,9 +32,10 @@ function validName(name: string): string {
   return trimmed
 }
 
-export function newProject(input: { id: string; name: string; kind?: ProjectKind; now: Date }): Project {
+export function newProject(input: { id: string; name: string; kind?: ProjectKind; now: Date; ownerId?: string | null }): Project {
   return {
     id: input.id,
+    ownerId: input.ownerId ?? null,
     name: validName(input.name),
     kind: input.kind ?? 'room',
     plan: emptyPlan(),

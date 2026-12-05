@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { getContainer } from '@/infrastructure/container'
+import { requireActor } from '@/infrastructure/auth/current-user'
 import { handle } from '@/presentation/http/handle'
 import type { ImagineEvent } from '@/application/use-cases/imagine-chat'
 
@@ -23,7 +24,7 @@ const body = z.object({
 export async function POST(request: Request) {
   return handle(async () => {
     const { messages, offer } = body.parse(await request.json())
-    const chunks = getContainer().imagineChat.start({ messages, offer, signal: request.signal })[Symbol.asyncIterator]()
+    const chunks = getContainer().imagineChat.start({ actor: await requireActor(), messages, offer, signal: request.signal })[Symbol.asyncIterator]()
 
     // Wait for the first chunk so a missing key or rejected request still gets a proper status code.
     const first = await chunks.next()

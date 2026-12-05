@@ -42,7 +42,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 
 /** Preset catalogue: listing for everyone, adding and removing for the administrator. */
 export const catalogueApi = {
-  me: () => call<{ admin: boolean }>('/api/auth/me'),
+  me: () => call<{ admin: boolean; name: string; email: string }>('/api/auth/me'),
   list: () => call<PresetDto[]>('/api/catalogue'),
   add: (preset: NewPresetDto) =>
     call<PresetDto>('/api/admin/catalogue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(preset) }),

@@ -1,5 +1,5 @@
 import { getContainer } from '@/infrastructure/container'
-import { forbiddenUnlessAdmin } from '@/infrastructure/auth/admin-session'
+import { forbiddenUnlessAdmin } from '@/infrastructure/auth/current-user'
 import { handle } from '@/presentation/http/handle'
 import { presetProjectSchema } from '@/presentation/http/schemas'
 

@@ -6,7 +6,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { Plan } from "@/domain/plan/plan";
 import { roomInterior, rotateRoom } from "@/domain/plan/rooms";
 import { formatDimensions } from "@/domain/shared/dimensions";
-import { DEMO_USER } from "../auth/demo-user";
+import { UserAvatar } from "../ui/user-avatar";
 import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
 import { AppLogo, Brand, Status } from "../ui/primitives";
@@ -352,9 +352,7 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
                 Share
               </button>
             )}
-            <span className="app-avatar" title={DEMO_USER.name}>
-              {DEMO_USER.initials}
-            </span>
+            <UserAvatar />
           </>
         ) : (
           <Link className="workspace-share editor-cta" href="/">

@@ -5122,3 +5122,5 @@ html { scroll-padding-top: 88px; }
   .room-editor--shared .right-panel-body { overflow: visible; }
   .room-editor--shared .right-tabs { position: sticky; top: 0; z-index: 2; background: var(--paper); }
 }
+.login__hint { display: block; margin-top: 6px; color: var(--muted); font-size: var(--type-micro); }
+.login__form small.form-error { display: block; margin-top: 6px; font-size: var(--type-micro); }

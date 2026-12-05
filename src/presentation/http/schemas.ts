@@ -100,4 +100,7 @@ export const libraryItemSchema = z.object({
   generationJobId: z.string().max(100).nullable().optional().transform(v => v ?? null),
 })
 
-export const loginSchema = z.object({ email: z.string().trim().toLowerCase(), password: z.string() })
+export const loginSchema = z.object({ email: z.string().trim().toLowerCase().max(200), password: z.string().max(200) })
+
+/** Rules (email format, password length, name) are checked in the domain (validSignUp). */
+export const signUpSchema = z.object({ name: z.string().max(200), email: z.string().max(200), password: z.string().max(400) })

@@ -21,11 +21,12 @@ export class SupabaseProjectRepository implements ProjectRepository {
     return this.findOne('share_token', token, 'Shared project not found')
   }
 
-  async list(): Promise<Project[]> {
-    // Preset rooms/houses live in the Suggested catalogue; the dashboard shows only user projects.
+  async list(ownerId: string): Promise<Project[]> {
+    // Preset rooms/houses live in the Suggested catalogue; the dashboard shows only the user's own.
     const { data, error } = await this.db
       .from('projects')
       .select(PROJECT_WITH_FURNITURE)
+      .eq('owner_id', ownerId)
       .eq('is_preset', false)
       .order('updated_at', { ascending: false })
       .limit(100)
@@ -115,6 +116,7 @@ export class SupabasePresetProjectRepository implements PresetProjectRepository 
 }
 
 type LibraryRow = FurnitureItemRow & {
+  owner_id?: string | null
   created_at: string
   project_furniture: { id: string; project_id: string; projects: { name: string } | null }[] | null
 }
@@ -122,10 +124,11 @@ type LibraryRow = FurnitureItemRow & {
 export class SupabaseFurnitureLibrary implements FurnitureLibrary {
   constructor(private readonly db: SupabaseClient) {}
 
-  async list(): Promise<LibraryItem[]> {
+  async list(ownerId: string): Promise<LibraryItem[]> {
     const { data, error } = await this.db
       .from('furniture_items')
       .select('*, project_furniture(id, project_id, projects(name))')
+      .eq('owner_id', ownerId)
       // Catalogue presets have their own list (Catalogue); "My furniture" is what users added.
       .eq('is_preset', false)
       .order('created_at', { ascending: false })
@@ -174,6 +177,7 @@ export class SupabaseFurnitureLibrary implements FurnitureLibrary {
   async add(item: LibraryItem): Promise<void> {
     const { error } = await this.db.from('furniture_items').insert({
       id: item.id,
+      owner_id: item.ownerId ?? null,
       name: item.name,
       w: item.dims.w,
       d: item.dims.d,
@@ -195,6 +199,7 @@ function toLibraryItem(r: LibraryRow): LibraryItem {
   const placed = r.project_furniture?.find(p => p.projects) ?? null
   return {
     id: r.id,
+    ownerId: r.owner_id ?? null,
     name: r.name,
     dims: { w: r.w, d: r.d, h: r.h },
     modelUrl: r.model_url,

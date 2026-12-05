@@ -31,7 +31,7 @@ class FakeConcepts {
 
 class FakeGeneration {
   imageUrls: readonly string[][] = []
-  async execute(input: { projectId?: string | null; imageUrls: readonly string[] }) {
+  async execute(input: { actor: { id: string }; projectId?: string | null; imageUrls: readonly string[] }) {
     this.imageUrls = [...this.imageUrls, [...input.imageUrls]]
     return { id: 'job1' } as GenerationJob
   }
@@ -54,7 +54,8 @@ function setup(limit = 10, clock = at('2026-12-05T08:00:00Z')) {
   return { model, concepts, generation, chat }
 }
 
-const user = (content: string) => ({ messages: [{ role: 'user' as const, content }] })
+const actor = { id: 'user-1', role: 'user' as const }
+const user = (content: string) => ({ actor, messages: [{ role: 'user' as const, content }] })
 const draw = { type: 'call' as const, name: 'draw_furniture_images', args: { name: 'White desk', description: 'A matte white desk', widthCm: 120, depthCm: 60, heightCm: 75 } }
 const offer: ImagineOffer = { name: 'White desk', dims: { w: 120, d: 60, h: 75 }, imageUrls: ['https://s/1.jpg', 'https://s/2.jpg'] }
 
@@ -115,8 +116,8 @@ describe('ChatWithImagine', () => {
 
   it('rejects empty, assistant-last and over-long conversations before streaming', () => {
     const { chat } = setup()
-    expect(() => chat.start({ messages: [] })).toThrow(ValidationError)
-    expect(() => chat.start({ messages: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'yo' }] })).toThrow(ValidationError)
+    expect(() => chat.start({ actor, messages: [] })).toThrow(ValidationError)
+    expect(() => chat.start({ actor, messages: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'yo' }] })).toThrow(ValidationError)
     expect(() => chat.start(user('   '))).toThrow(ValidationError)
     expect(() => chat.start(user('x'.repeat(2001)))).toThrow(ValidationError)
   })
@@ -127,7 +128,7 @@ describe('ChatWithImagine', () => {
       role: i % 2 === 0 ? 'user' : 'assistant',
       content: `m${i}`,
     }))
-    await collect(chat.start({ messages }))
+    await collect(chat.start({ actor, messages }))
     const sent = model.calls[0].messages
     expect(sent.length).toBeLessThanOrEqual(MAX_HISTORY_MESSAGES)
     expect(sent[0].role).toBe('user')

@@ -11,6 +11,8 @@ import { QuotaExceededError } from '../errors'
 import { FINISHING_STEP, FINISH_LOCK_MS, RETRY_STEP, RequestFurnitureGeneration, SyncGenerationJob } from './generation'
 import { ServiceUnavailableError } from '../errors'
 
+const actor = { id: 'user-1', role: 'user' as const }
+
 const clock = { now: () => new Date('2026-12-05T08:00:00Z') }
 let counter = 0
 const ids = { next: () => `id-${++counter}` }
@@ -89,39 +91,39 @@ describe('furniture generation use cases', () => {
     projects = new InMemoryProjects()
     jobs = new InMemoryJobs()
     generator = new ScriptedGenerator()
-    await projects.save(newProject({ id: 'p1', name: 'Living room', now: clock.now() }))
+    await projects.save(newProject({ id: 'p1', name: 'Living room', now: clock.now(), ownerId: actor.id }))
   })
 
   const request = (dailyLimit = 20) => new RequestFurnitureGeneration(projects, generator, jobs, ids, clock, dailyLimit)
   const sync = () => new SyncGenerationJob(generator, processor, storage, jobs, clock)
 
   it('does not spend Hi3D credits for a missing project', async () => {
-    await expect(request().execute({ projectId: 'missing', imageUrls: ['https://a/i.jpg'] })).rejects.toThrow(NotFoundError)
+    await expect(request().execute({ actor, projectId: 'missing', imageUrls: ['https://a/i.jpg'] })).rejects.toThrow(NotFoundError)
     expect(generator.started).toBe(0)
   })
 
   it('stops starting Hi3D jobs once the daily limit is reached', async () => {
-    await request(2).execute({ projectId: 'p1', imageUrls: ['https://a/1.jpg'] })
-    await request(2).execute({ projectId: 'p1', imageUrls: ['https://a/2.jpg'] })
-    await expect(request(2).execute({ projectId: 'p1', imageUrls: ['https://a/3.jpg'] })).rejects.toThrow(QuotaExceededError)
+    await request(2).execute({ actor, projectId: 'p1', imageUrls: ['https://a/1.jpg'] })
+    await request(2).execute({ actor, projectId: 'p1', imageUrls: ['https://a/2.jpg'] })
+    await expect(request(2).execute({ actor, projectId: 'p1', imageUrls: ['https://a/3.jpg'] })).rejects.toThrow(QuotaExceededError)
     expect(generator.started).toBe(2)
   })
 
   it('does not count jobs older than 24 hours toward the limit', async () => {
     const old = new Date(clock.now().getTime() - 25 * 60 * 60 * 1000)
     await jobs.save({ id: 'old', projectId: 'p1', externalJobId: 'x', imageUrls: [], status: 'pending', step: null, createdAt: old, updatedAt: old })
-    await request(1).execute({ projectId: 'p1', imageUrls: ['https://a/1.jpg'] })
+    await request(1).execute({ actor, projectId: 'p1', imageUrls: ['https://a/1.jpg'] })
     expect(generator.started).toBe(1)
   })
 
   it('records progress, then stores the normalised model when Hi3D is done', async () => {
-    const job = await request().execute({ projectId: 'p1', imageUrls: ['https://a/i.jpg'] })
+    const job = await request().execute({ actor, projectId: 'p1', imageUrls: ['https://a/i.jpg'] })
 
     generator.next = { state: 'pending', step: 'Building shape' }
-    expect(await sync().execute({ jobId: job.id })).toMatchObject({ status: 'pending', step: 'Building shape' })
+    expect(await sync().execute({ actor, jobId: job.id })).toMatchObject({ status: 'pending', step: 'Building shape' })
 
     generator.next = { state: 'ready', modelUrl: 'https://hi3d/raw.glb' }
-    expect(await sync().execute({ jobId: job.id })).toMatchObject({
+    expect(await sync().execute({ actor, jobId: job.id })).toMatchObject({
       status: 'ready',
       modelUrl: `https://storage/models/${job.id}.glb`,
       nativeSize: { w: 2, d: 1, h: 0.8 },
@@ -129,15 +131,15 @@ describe('furniture generation use cases', () => {
   })
 
   it('marks the job failed when Hi3D fails, and stops polling afterwards', async () => {
-    const job = await request().execute({ projectId: 'p1', imageUrls: ['https://a/i.jpg'] })
+    const job = await request().execute({ actor, projectId: 'p1', imageUrls: ['https://a/i.jpg'] })
     generator.next = { state: 'failed', reason: 'Image too blurry' }
-    expect(await sync().execute({ jobId: job.id })).toMatchObject({ status: 'failed', reason: 'Image too blurry' })
+    expect(await sync().execute({ actor, jobId: job.id })).toMatchObject({ status: 'failed', reason: 'Image too blurry' })
     generator.next = { state: 'ready', modelUrl: 'https://hi3d/raw.glb' }
-    expect((await sync().execute({ jobId: job.id })).status).toBe('failed')
+    expect((await sync().execute({ actor, jobId: job.id })).status).toBe('failed')
   })
 
   it('lets only one poll finish a job: others wait instead of downloading the model again', async () => {
-    const job = await request().execute({ projectId: null, imageUrls: ['https://a/i.jpg'] })
+    const job = await request().execute({ actor, projectId: null, imageUrls: ['https://a/i.jpg'] })
     generator.next = { state: 'ready', modelUrl: 'https://hi3d/raw.glb' }
     let calls = 0
     let release: () => void = () => {}
@@ -148,10 +150,10 @@ describe('furniture generation use cases', () => {
       },
       normalizeBytes: async () => normalized,
     }
-    const first = new SyncGenerationJob(generator, slow, storage, jobs, clock).execute({ jobId: job.id })
+    const first = new SyncGenerationJob(generator, slow, storage, jobs, clock).execute({ actor, jobId: job.id })
     await new Promise(r => setTimeout(r, 0))
 
-    const second = await new SyncGenerationJob(generator, slow, storage, jobs, clock).execute({ jobId: job.id })
+    const second = await new SyncGenerationJob(generator, slow, storage, jobs, clock).execute({ actor, jobId: job.id })
     expect(second).toMatchObject({ status: 'pending', step: FINISHING_STEP })
 
     release()
@@ -160,15 +162,15 @@ describe('furniture generation use cases', () => {
   })
 
   it('takes over a finish that never completed once the lock has expired', async () => {
-    const job = await request().execute({ projectId: null, imageUrls: ['https://a/i.jpg'] })
+    const job = await request().execute({ actor, projectId: null, imageUrls: ['https://a/i.jpg'] })
     await jobs.save({ ...job, status: 'pending', step: FINISHING_STEP, updatedAt: clock.now() })
     generator.next = { state: 'ready', modelUrl: 'https://hi3d/raw.glb' }
     const later = { now: () => new Date(clock.now().getTime() + FINISH_LOCK_MS + 1) }
-    expect(await new SyncGenerationJob(generator, processor, storage, jobs, later).execute({ jobId: job.id })).toMatchObject({ status: 'ready' })
+    expect(await new SyncGenerationJob(generator, processor, storage, jobs, later).execute({ actor, jobId: job.id })).toMatchObject({ status: 'ready' })
   })
 
   it('answers 503 and frees the job when saving the model fails, so the next poll retries', async () => {
-    const job = await request().execute({ projectId: null, imageUrls: ['https://a/i.jpg'] })
+    const job = await request().execute({ actor, projectId: null, imageUrls: ['https://a/i.jpg'] })
     generator.next = { state: 'ready', modelUrl: 'https://hi3d/raw.glb' }
     const broken: ModelProcessor = {
       normalize: async () => {
@@ -176,9 +178,9 @@ describe('furniture generation use cases', () => {
       },
       normalizeBytes: async () => normalized,
     }
-    await expect(new SyncGenerationJob(generator, broken, storage, jobs, clock).execute({ jobId: job.id })).rejects.toThrow(ServiceUnavailableError)
+    await expect(new SyncGenerationJob(generator, broken, storage, jobs, clock).execute({ actor, jobId: job.id })).rejects.toThrow(ServiceUnavailableError)
     expect(await jobs.get(job.id)).toMatchObject({ status: 'pending', step: RETRY_STEP })
 
-    expect(await sync().execute({ jobId: job.id })).toMatchObject({ status: 'ready' })
+    expect(await sync().execute({ actor, jobId: job.id })).toMatchObject({ status: 'ready' })
   })
 })

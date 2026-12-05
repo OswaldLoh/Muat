@@ -9,11 +9,34 @@ import { Icon } from "../ui/icon";
 import { Brand } from "../ui/primitives";
 
 /** Only same-site paths, so ?next= can't send people to another site after sign-in. */
-function safeNext(value: string | null) {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") ? value : "/app";
+export function safeNext(value: string | null) {
+  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") && !value.startsWith("/signup") ? value : "/app";
 }
 
-/** Mock sign-in with one hard-coded demo account (see infrastructure/auth/demo-account.ts). */
+/** The illustrated left half shared by the sign-in and sign-up pages. */
+export function AuthAside() {
+  return (
+    <section className="login__aside" aria-hidden="true">
+      <Brand inverse />
+      <div className="login__diagram">
+        <div className="login__room">
+          <span className="login__dim login__dim--w">420 cm</span>
+          <span className="login__dim login__dim--d">340 cm</span>
+          <i className="login__sofa">
+            <b>200 × 88 × 82 cm</b>
+          </i>
+          <i className="login__door" />
+        </div>
+      </div>
+      <div className="login__quote">
+        <span className="section-index">MUAT TAK?</span>
+        <p>See it fit before you buy it.</p>
+      </div>
+    </section>
+  );
+}
+
+/** Sign in with an account (Supabase Auth). The demo account is offered for judges and visitors. */
 export function LoginForm() {
   const router = useRouter();
   const next = safeNext(useSearchParams().get("next"));
@@ -45,23 +68,7 @@ export function LoginForm() {
 
   return (
     <main className="login">
-      <section className="login__aside" aria-hidden="true">
-        <Brand inverse />
-        <div className="login__diagram">
-          <div className="login__room">
-            <span className="login__dim login__dim--w">420 cm</span>
-            <span className="login__dim login__dim--d">340 cm</span>
-            <i className="login__sofa">
-              <b>200 × 88 × 82 cm</b>
-            </i>
-            <i className="login__door" />
-          </div>
-        </div>
-        <div className="login__quote">
-          <span className="section-index">MUAT TAK?</span>
-          <p>See it fit before you buy it.</p>
-        </div>
-      </section>
+      <AuthAside />
 
       <section className="login__main">
         <form className="login__form" onSubmit={submit} noValidate>
@@ -71,7 +78,7 @@ export function LoginForm() {
 
           <div className="login__demo" role="note">
             <div>
-              <b>Demo account</b>
+              <b>Just looking? Use the demo account</b>
               <span>
                 {DEMO_USER.email} · {DEMO_USER.demoPassword}
               </span>
@@ -112,7 +119,8 @@ export function LoginForm() {
           </button>
 
           <p className="login__fineprint">
-            This is a prototype with a single demo account; there is no sign-up yet. <Link href="/">Back to the website</Link>
+            New to Muat? <Link href={next === "/app" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`}>Create an account</Link> ·{" "}
+            <Link href="/">Back to the website</Link>
           </p>
         </form>
       </section>

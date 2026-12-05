@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { catalogueApi } from "../catalogue/catalogue-api";
-import { DEMO_USER } from "../auth/demo-user";
+import { clearCurrentUser, useCurrentUser } from "../auth/current-user";
 import { api } from "../editor/api";
 import { Icon } from "../ui/icon";
 import { Brand } from "../ui/primitives";
@@ -25,22 +24,12 @@ type SidebarKey =
 export function ProductSidebar({ active }: { active: SidebarKey }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
-  // Only the administrator sees the catalogue tools; everyone else gets admin: false.
-  const [admin, setAdmin] = useState(false);
+  const user = useCurrentUser();
+  // Only administrators see the catalogue tools.
+  const admin = user?.admin ?? false;
   // On the home page, which of the home/rooms/houses/furniture sections the viewport is centred on.
   // Pages that are not the home page (imagine, catalogue, categories) ignore this.
   const [scrollActive, setScrollActive] = useState<SidebarKey>(active);
-  useEffect(() => {
-    let live = true;
-    catalogueApi
-      .me()
-      .then((me) => live && setAdmin(me.admin))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
-
   const isHomePage =
     active === "home" || active === "rooms" || active === "houses" || active === "furniture" || active === "suggested";
   useEffect(() => {
@@ -79,6 +68,7 @@ export function ProductSidebar({ active }: { active: SidebarKey }) {
   const signOut = async () => {
     setSigningOut(true);
     await api.logout().catch(() => {});
+    clearCurrentUser();
     router.replace("/login");
     router.refresh();
   };
@@ -161,10 +151,10 @@ export function ProductSidebar({ active }: { active: SidebarKey }) {
             </button>
           </div>
           <div className="sidebar-profile" tabIndex={0} aria-haspopup="menu">
-            <span>{DEMO_USER.initials}</span>
+            <span>{user?.initials ?? ""}</span>
             <div>
-              <b>{DEMO_USER.name}</b>
-              <small>{admin ? "Administrator" : "Demo account"}</small>
+              <b>{user?.name ?? ""}</b>
+              <small>{admin ? "Administrator" : (user?.email ?? "")}</small>
             </div>
             <Icon name="chevron" size={16} />
           </div>

@@ -7,6 +7,7 @@ import { ValidationError } from '@/domain/shared/errors'
 import type { Plan } from '@/domain/plan/plan'
 import type { Furniture } from '@/domain/plan/plan'
 import type { PresetCatalogue } from '../ports/preset-catalogue'
+import type { Actor } from '@/domain/user/user'
 
 /** Administrator list of one kind (rooms, houses), drafts included. */
 export class ListPresetProjects {
@@ -91,13 +92,13 @@ export class ClonePresetProject {
     private readonly clock: Clock,
   ) {}
 
-  async execute(input: { presetId: string }): Promise<Project> {
+  async execute(input: { actor: Actor; presetId: string }): Promise<Project> {
     const all = await this.presets.listAll()
     const source = all.find(p => p.id === input.presetId)
     if (!source) throw new ValidationError(`Preset ${input.presetId} not found`)
     const now = this.clock.now()
     const clone: Project = {
-      ...newProject({ id: this.ids.next(), name: source.name, kind: source.kind, now }),
+      ...newProject({ id: this.ids.next(), name: source.name, kind: source.kind, now, ownerId: input.actor.id }),
       plan: source.plan,
     }
     await this.projects.save(clone)

@@ -8,6 +8,7 @@ import { NotFoundError } from '@/domain/shared/errors'
 type JobRow = {
   id: string
   project_id: string | null
+  owner_id?: string | null
   external_job_id: string
   image_urls: string[]
   status: 'pending' | 'ready' | 'failed'
@@ -23,6 +24,7 @@ function toJob(row: JobRow): GenerationJob {
   const base = {
     id: row.id,
     projectId: row.project_id,
+    ownerId: row.owner_id ?? null,
     externalJobId: row.external_job_id,
     imageUrls: row.image_urls,
     createdAt: new Date(row.created_at),
@@ -43,6 +45,7 @@ function toRow(job: GenerationJob): JobRow {
   return {
     id: job.id,
     project_id: job.projectId,
+    owner_id: job.ownerId ?? null,
     external_job_id: job.externalJobId,
     image_urls: [...job.imageUrls],
     status: job.status,

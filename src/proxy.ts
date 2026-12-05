@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { ADMIN_COOKIE, isAdminToken } from '@/infrastructure/auth/admin'
-import { SESSION_COOKIE, SESSION_VALUE } from '@/infrastructure/auth/demo-account'
+import { SESSION_COOKIE, verifySession } from '@/infrastructure/auth/session'
 
 /**
  * API routes anyone may call. Everything else under /api needs the session cookie, because those
@@ -11,7 +10,7 @@ import { SESSION_COOKIE, SESSION_VALUE } from '@/infrastructure/auth/demo-accoun
  * - files (GET): serves uploads and models in local-storage mode, used by the shared viewer
  */
 function isPublicApi(pathname: string, method: string) {
-  if (pathname === '/api/auth/login' || pathname === '/api/auth/logout') return true
+  if (pathname === '/api/auth/login' || pathname === '/api/auth/signup' || pathname === '/api/auth/logout') return true
   if (pathname === '/api/status') return true
   if (pathname.startsWith('/api/shared/')) return true
   if (pathname.startsWith('/api/files/') && (method === 'GET' || method === 'HEAD')) return true
@@ -19,8 +18,9 @@ function isPublicApi(pathname: string, method: string) {
 }
 
 /**
- * Mock auth gate on the demo session cookie. Signed-in pages redirect to /login; private API
- * routes answer 401. Shared links (/shared/...) and the landing page stay public.
+ * Auth gate on the signed session cookie (infrastructure/auth/session.ts). Signed-in pages redirect
+ * to /login; private API routes answer 401. Shared links (/shared/...) and the landing page stay
+ * public. Each route also checks who owns what it touches; this gate only checks who is signed in.
  */
 /** Admin-only areas: catalogue and category management. Checked again in the route handlers. */
 const ADMIN_PAGES = ['/app/catalogue', '/app/categories']
@@ -28,10 +28,11 @@ const isAdminPath = (pathname: string) =>
   pathname.startsWith('/api/admin/') || ADMIN_PAGES.some(page => pathname === page || pathname.startsWith(`${page}/`))
 
 export async function proxy(request: NextRequest) {
-  const signedIn = request.cookies.get(SESSION_COOKIE)?.value === SESSION_VALUE
+  const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value)
+  const signedIn = session !== null
   const { pathname, search } = request.nextUrl
 
-  if (isAdminPath(pathname) && !(signedIn && (await isAdminToken(request.cookies.get(ADMIN_COOKIE)?.value)))) {
+  if (isAdminPath(pathname) && session?.role !== 'admin') {
     if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Only administrators can do this' }, { status: signedIn ? 403 : 401 })
     return NextResponse.redirect(new URL(signedIn ? '/app' : '/login', request.url))
   }
@@ -41,7 +42,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.json({ error: 'Sign in to continue' }, { status: 401 })
   }
 
-  if (pathname === '/login') {
+  if (pathname === '/login' || pathname === '/signup') {
     return signedIn ? NextResponse.redirect(new URL('/app', request.url)) : NextResponse.next()
   }
   if (!signedIn) {
@@ -53,5 +54,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/login', '/app/:path*', '/planner/:path*', '/space-builder/:path*', '/api/:path*'],
+  matcher: ['/login', '/signup', '/app/:path*', '/planner/:path*', '/space-builder/:path*', '/api/:path*'],
 }

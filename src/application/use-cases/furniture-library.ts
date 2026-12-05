@@ -2,16 +2,26 @@ import type { LibraryItem } from '@/domain/furniture/library-item'
 import type { FurnitureLibrary } from '../ports/furniture-library'
 import type { Clock, IdGenerator } from '../ports/system'
 import { ValidationError } from '@/domain/shared/errors'
+import { assertOwns } from '@/domain/user/access'
+import type { Actor } from '@/domain/user/user'
 
 export class ListFurnitureLibrary {
   constructor(private readonly library: FurnitureLibrary) {}
 
-  execute(): Promise<LibraryItem[]> {
-    return this.library.list()
+  execute(input: { actor: Actor }): Promise<LibraryItem[]> {
+    return this.library.list(input.actor.id)
   }
 }
 
-type NewLibraryItem = Omit<LibraryItem, 'id' | 'usedIn' | 'usedAt' | 'createdAt'>
+type NewLibraryItem = Omit<LibraryItem, 'id' | 'ownerId' | 'usedIn' | 'usedAt' | 'createdAt'>
+
+const NOT_FOUND = 'That item is no longer in your furniture'
+
+async function ownItem(library: FurnitureLibrary, id: string, actor: Actor): Promise<LibraryItem> {
+  const item = await library.get(id)
+  assertOwns(item, actor, NOT_FOUND)
+  return item
+}
 
 /**
  * Add furniture's Save: the item goes into "My furniture" without a room, so it can be placed in any
@@ -25,12 +35,12 @@ export class AddLibraryItem {
     private readonly clock: Clock,
   ) {}
 
-  async execute(input: NewLibraryItem): Promise<LibraryItem> {
+  async execute({ actor, ...input }: { actor: Actor } & NewLibraryItem): Promise<LibraryItem> {
     const name = input.name.trim()
     if (!name) throw new ValidationError('Give the item a name')
     const { w, d, h } = input.dims
     if (![w, d, h].every(v => Number.isFinite(v) && v > 0)) throw new ValidationError('Width, depth and height must be above 0')
-    const item: LibraryItem = { ...input, name, id: this.ids.next(), usedIn: null, usedAt: null, createdAt: this.clock.now() }
+    const item: LibraryItem = { ...input, name, id: this.ids.next(), ownerId: actor.id, usedIn: null, usedAt: null, createdAt: this.clock.now() }
     await this.library.add(item)
     return item
   }
@@ -40,8 +50,8 @@ export class AddLibraryItem {
 export class GetLibraryItem {
   constructor(private readonly library: FurnitureLibrary) {}
 
-  execute(input: { id: string }): Promise<LibraryItem> {
-    return this.library.get(input.id)
+  execute(input: { actor: Actor; id: string }): Promise<LibraryItem> {
+    return ownItem(this.library, input.id, input.actor)
   }
 }
 
@@ -49,8 +59,8 @@ export class GetLibraryItem {
 export class UpdateLibraryItem {
   constructor(private readonly library: FurnitureLibrary) {}
 
-  async execute(input: { id: string } & NewLibraryItem): Promise<LibraryItem> {
-    const current = await this.library.get(input.id)
+  async execute({ actor, ...input }: { actor: Actor; id: string } & NewLibraryItem): Promise<LibraryItem> {
+    const current = await ownItem(this.library, input.id, actor)
     const name = input.name.trim()
     if (!name) throw new ValidationError('Give the item a name')
     const { w, d, h } = input.dims
