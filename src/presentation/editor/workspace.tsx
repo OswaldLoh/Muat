@@ -411,7 +411,7 @@ export function ResetViewButton() {
 /** Three dots at the X / Y / Z handle positions of the resize gizmo, in its red / green / blue axis colours. */
 export function ResizeDotsIcon() {
   return (
-    <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+    <svg width={18} height={18} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       <line x1="8" y1="8" x2="13.5" y2="8" stroke="#d64545" strokeWidth="1" />
       <line x1="8" y1="8" x2="12" y2="12" stroke="#3a9a4a" strokeWidth="1" />
       <line x1="8" y1="8" x2="8" y2="2.5" stroke="#3b6fd6" strokeWidth="1" />
@@ -431,11 +431,11 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
   const store = editorStore.getState();
   const drawing = viewMode === "2d" || viewMode === "split";
   const tools: { id: Tool; label: string; key: string; icon: React.ReactNode }[] = [
-    { id: "select", label: "Select and move", key: "V", icon: <Icon name="move" size={16} /> },
-    { id: "wall", label: "Draw walls", key: "L", icon: <span aria-hidden="true">▬</span> },
-    { id: "door", label: "Add door", key: "E", icon: <Icon name="door" size={16} /> },
-    { id: "window", label: "Add window", key: "N", icon: <span aria-hidden="true">▭</span> },
-    { id: "opening", label: "Add opening", key: "O", icon: <span aria-hidden="true">┊</span> },
+    { id: "select", label: "Select", key: "V", icon: <Icon name="cursor" /> },
+    { id: "wall", label: "Draw walls", key: "L", icon: <Icon name="wall" /> },
+    { id: "door", label: "Add door", key: "E", icon: <Icon name="door" /> },
+    { id: "window", label: "Add window", key: "N", icon: <Icon name="window" /> },
+    { id: "opening", label: "Add opening", key: "O", icon: <Icon name="opening" /> },
   ];
 
   return (
@@ -465,7 +465,7 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
             title="Move selected item — X / Y / Z gizmo (M)"
             onClick={() => store.setTool(tool === "move" ? "select" : "move")}
           >
-            <Icon name="move" size={16} />
+            <Icon name="move" />
           </button>
           <button
             type="button"
@@ -479,10 +479,10 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
           </button>
           <span />
           <button type="button" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!history.canUndo} onClick={history.undo}>
-            ↶
+            <Icon name="undo" />
           </button>
           <button type="button" aria-label="Redo" title="Redo (Ctrl ⇧ Z)" disabled={!history.canRedo} onClick={history.redo}>
-            ↷
+            <Icon name="redo" />
           </button>
           <button
             type="button"
@@ -491,16 +491,16 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
             disabled={selection?.kind !== "furniture"}
             onClick={() => selection && store.rotateBy(selection.id, 15)}
           >
-            ⟲
+            <Icon name="rotate" />
           </button>
           <button type="button" aria-label="Delete selected" title="Delete (Del)" disabled={!selection} onClick={() => store.removeSelected()}>
-            <Icon name="x" size={15} />
+            <Icon name="trash" />
           </button>
           <span />
         </>
       )}
       <button type="button" aria-label="Fit room in view" title="Fit room in view" onClick={() => viewEvents.getState().requestFit()}>
-        <Icon name="scan" size={16} />
+        <Icon name="scan" />
       </button>
       {editable && (
         <button type="button" className={`editor-toolbar__snap ${snap ? "active" : ""}`} aria-pressed={snap} onClick={() => store.setSnap(!snap)}>

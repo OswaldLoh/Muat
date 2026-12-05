@@ -331,14 +331,14 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
             </button>
             <span />
             <button type="button" aria-label="Undo" title="Undo" disabled={!history.canUndo} onClick={history.undo}>
-              ↶
+              <Icon name="undo" />
             </button>
             <button type="button" aria-label="Redo" title="Redo" disabled={!history.canRedo} onClick={history.redo}>
-              ↷
+              <Icon name="redo" />
             </button>
             <span />
             <button type="button" aria-label="Fit item in view" title="Fit item in view" onClick={() => viewEvents.getState().requestFit()}>
-              <Icon name="scan" size={16} />
+              <Icon name="scan" />
             </button>
           </div>
           <div className="editor-views editor-views--3d">
@@ -556,14 +556,14 @@ function NewFurnitureShell({ projectId, projectName, status }: { projectId: stri
             </button>
             <span />
             <button type="button" aria-label="Undo" title="Undo" disabled={!history.canUndo} onClick={history.undo}>
-              ↶
+              <Icon name="undo" />
             </button>
             <button type="button" aria-label="Redo" title="Redo" disabled={!history.canRedo} onClick={history.redo}>
-              ↷
+              <Icon name="redo" />
             </button>
             <span />
             <button type="button" aria-label="Fit item in view" title="Fit item in view" onClick={() => viewEvents.getState().requestFit()}>
-              <Icon name="scan" size={16} />
+              <Icon name="scan" />
             </button>
           </div>
           <div className="editor-views editor-views--3d">

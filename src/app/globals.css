@@ -4109,7 +4109,9 @@
 .canvas-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: var(--type-caption); }
 
 .editor-toolbar { top: 12px; }
-.editor-toolbar button { width: 40px; height: 40px; font-size: 15px; }
+.editor-toolbar button { width: 40px; height: 40px; font-size: 15px; color: var(--ink); }
+.editor-toolbar button:not(.active):not(:disabled):hover { background: #f0f5f4; }
+.editor-toolbar button svg { display: block; }
 .editor-toolbar button.active { background: #e3f0f2; color: var(--teal); box-shadow: inset 0 0 0 1px #b9d8dd; }
 .editor-toolbar button:disabled { opacity: .4; cursor: not-allowed; }
 .editor-toolbar > span { width: 1px; height: 22px; margin: 0 3px; background: var(--line); }

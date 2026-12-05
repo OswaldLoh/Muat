@@ -383,10 +383,10 @@ function WallInspector({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readO
                 <Icon name="door" size={18} /> Door
               </button>
               <button type="button" onClick={() => store.setTool("window")}>
-                <span aria-hidden="true">▭</span> Window
+                <Icon name="window" size={18} /> Window
               </button>
               <button type="button" onClick={() => store.setTool("opening")}>
-                <span aria-hidden="true">┊</span> Opening
+                <Icon name="opening" size={18} /> Opening
               </button>
             </div>
             <p className="inspector-hint">Then click the spot on the wall.</p>
@@ -760,10 +760,10 @@ function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readO
                 <Icon name="door" size={18} /> Door
               </button>
               <button type="button" onClick={() => store.setTool("window")}>
-                <span aria-hidden="true">▭</span> Window
+                <Icon name="window" size={18} /> Window
               </button>
               <button type="button" onClick={() => store.setTool("opening")}>
-                <span aria-hidden="true">┊</span> Opening
+                <Icon name="opening" size={18} /> Opening
               </button>
             </div>
             <p className="inspector-hint">Then click the spot on one of its walls.</p>
