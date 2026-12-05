@@ -4684,9 +4684,19 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 .imagine__new { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--app-radius-sm); background: var(--paper); color: var(--ink); font-size: var(--type-caption); cursor: pointer; }
 .imagine__new:hover { border-color: var(--ink); }
 .imagine__messages { flex: 1; overflow-y: auto; padding: 28px max(32px, calc((100% - 760px) / 2)); display: flex; flex-direction: column; gap: 14px; }
+.imagine__row { display: flex; align-items: flex-end; gap: 10px; animation: imagine-in-left 260ms cubic-bezier(.2, .8, .2, 1) both; }
+.imagine__row--user { flex-direction: row-reverse; animation-name: imagine-in-right; }
+.imagine__row > .imagine__msg { max-width: min(620px, calc(85% - 42px)); }
+.imagine__row-card { margin-left: 42px; animation: imagine-in-left 260ms cubic-bezier(.2, .8, .2, 1) both; }
+.imagine__avatar { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 11px; font-weight: 700; letter-spacing: .3px; }
+.imagine__avatar--user { background: #dceaea; color: var(--app-primary); }
+.imagine__avatar--bot { background: var(--app-primary); color: var(--white); }
+@keyframes imagine-in-right { from { opacity: 0; transform: translate(14px, 10px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes imagine-in-left { from { opacity: 0; transform: translate(-14px, 10px) scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .imagine__row, .imagine__row-card { animation: none; } }
 .imagine__msg { max-width: min(620px, 85%); padding: 12px 16px; border-radius: var(--app-radius-md); line-height: 1.55; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.imagine__msg--user { align-self: flex-end; background: var(--app-primary); color: var(--white); border-bottom-right-radius: 4px; }
-.imagine__msg--assistant { align-self: flex-start; background: var(--paper); color: var(--text); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.imagine__msg--user { transform-origin: bottom right; background: var(--app-primary); color: var(--white); border-bottom-right-radius: 4px; }
+.imagine__msg--assistant { transform-origin: bottom left; background: var(--paper); color: var(--text); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
 .imagine__typing { display: inline-flex; gap: 4px; padding: 4px 0; }
 .imagine__typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: imagine-dot 1.2s infinite ease-in-out; }
 .imagine__typing i:nth-child(2) { animation-delay: .15s; }

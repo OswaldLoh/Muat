@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { MAX_MESSAGE_CHARS } from "@/domain/imagine/chat";
 import { ProductSidebar } from "../app-home/product-sidebar";
+import { useCurrentUser } from "../auth/current-user";
 import { Icon } from "../ui/icon";
 import { streamImagineReply } from "./imagine-api";
 import { latestOffer, newMessageId, toModelHistory, WorkflowCard, type CardState, type ImagineMessage } from "./imagine-workflow";
@@ -17,6 +18,7 @@ const EXAMPLES = [
 type Status = "idle" | "streaming" | "error";
 
 export function ImagineChat() {
+  const user = useCurrentUser();
   const [messages, setMessages] = useState<ImagineMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState<Status>("idle");
@@ -189,15 +191,31 @@ export function ImagineChat() {
               return (
                 <Fragment key={message.id}>
                   {bubble && (
-                    <div
-                      className={`imagine__msg imagine__msg--${message.role}`}
-                      data-testid={`imagine-message-${message.role}`}
-                      aria-busy={pending || undefined}
-                    >
-                      {message.content || <span className="imagine__typing" aria-label="MuatImagine is typing"><i /><i /><i /></span>}
+                    // One row per message: the sender's round avatar beside the bubble; the row slides in when sent.
+                    <div className={`imagine__row imagine__row--${message.role}`}>
+                      {message.role === "assistant" ? (
+                        <span className="imagine__avatar imagine__avatar--bot" aria-hidden="true">
+                          <Icon name="spark" size={16} />
+                        </span>
+                      ) : (
+                        <span className="imagine__avatar imagine__avatar--user" aria-hidden="true" title={user?.name}>
+                          {user?.initials ?? ""}
+                        </span>
+                      )}
+                      <div
+                        className={`imagine__msg imagine__msg--${message.role}`}
+                        data-testid={`imagine-message-${message.role}`}
+                        aria-busy={pending || undefined}
+                      >
+                        {message.content || <span className="imagine__typing" aria-label="MuatImagine is typing"><i /><i /><i /></span>}
+                      </div>
                     </div>
                   )}
-                  {message.workflow && <WorkflowCard card={message.workflow} onChange={(card) => updateCard(message.id, card)} />}
+                  {message.workflow && (
+                    <div className="imagine__row-card">
+                      <WorkflowCard card={message.workflow} onChange={(card) => updateCard(message.id, card)} />
+                    </div>
+                  )}
                 </Fragment>
               );
             })
