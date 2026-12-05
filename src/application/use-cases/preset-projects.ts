@@ -8,7 +8,7 @@ import type { Plan } from '@/domain/plan/plan'
 import type { Furniture } from '@/domain/plan/plan'
 import type { PresetCatalogue } from '../ports/preset-catalogue'
 
-/** Lists the Suggested catalogue entries of one kind (rooms, houses). Not yet filtered by owner. */
+/** Administrator list of one kind (rooms, houses), drafts included. */
 export class ListPresetProjects {
   constructor(private readonly presets: PresetProjectRepository) {}
 
@@ -17,7 +17,7 @@ export class ListPresetProjects {
   }
 }
 
-/** Dashboard "Suggested": a mix of preset rooms and houses, newest first. */
+/** Dashboard "Suggested": published preset rooms and houses, newest first. Drafts are left out. */
 export class ListAllPresetProjects {
   constructor(private readonly presets: PresetProjectRepository) {}
 
@@ -32,6 +32,8 @@ type SavePresetInput = {
   kind: ProjectKind
   description: string | null
   plan: Plan
+  /** True when the administrator presses Save in the planner: the preset goes live in Suggested. */
+  publish?: boolean
 }
 
 /**
@@ -52,18 +54,10 @@ export class SavePresetProject {
     await assertAllCataloguePresets(plan.furniture, this.catalogue)
     const now = this.clock.now()
     const base = newProject({ id: input.id ?? this.ids.next(), name: input.name, kind: input.kind, now })
-    const project: Project = { ...base, plan, isPreset: true, description: input.description }
+    // publishedAt null leaves an already-published preset published (the store keeps the old value).
+    const project: Project = { ...base, plan, isPreset: true, description: input.description, publishedAt: input.publish ? now : null }
     await this.presets.save(project)
     return project
-  }
-}
-
-/** Administrators only: soft-retires a preset so it drops out of Suggested; existing clones keep working. */
-export class RetirePresetProject {
-  constructor(private readonly presets: PresetProjectRepository) {}
-
-  execute(input: { id: string }): Promise<void> {
-    return this.presets.retire(input.id)
   }
 }
 

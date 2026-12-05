@@ -16,6 +16,8 @@ export type Project = Readonly<{
   isPreset?: boolean
   /** Short blurb shown under a preset's title in the catalogue; null on user projects. */
   description?: string | null
+  /** When an administrator pressed Save on a preset. Null = draft: hidden from users' Suggested. */
+  publishedAt?: Date | null
   createdAt: Date
   updatedAt: Date
 }>

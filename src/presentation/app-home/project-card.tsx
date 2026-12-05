@@ -20,7 +20,7 @@ export function edited(iso: string) {
   return days === 1 ? "Edited yesterday" : `Edited ${days} days ago`;
 }
 
-function sizeLabel(p: ProjectDto) {
+export function sizeLabel(p: ProjectDto) {
   const rooms = p.plan.rooms ?? [];
   if (p.kind === "house") {
     const area = rooms.reduce((sum, r) => {

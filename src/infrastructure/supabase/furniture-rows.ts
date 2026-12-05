@@ -53,6 +53,7 @@ export type ProjectRow = {
   share_token: string | null
   is_preset?: boolean
   description?: string | null
+  published_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -158,6 +159,7 @@ export function toProject(row: ProjectRowWithFurniture): Project {
     shareToken: row.share_token,
     isPreset: row.is_preset ?? false,
     description: row.description ?? null,
+    publishedAt: row.published_at ? new Date(row.published_at) : null,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   }
@@ -196,6 +198,7 @@ export function toPresetSaveArgs(p: Project): { p_project: ProjectRow & { descri
       plan: { ...p.plan, furniture: [] },
       share_token: p.shareToken,
       description: p.description ?? null,
+      published_at: p.publishedAt ? p.publishedAt.toISOString() : null,
       created_at: p.createdAt.toISOString(),
       updated_at: p.updatedAt.toISOString(),
     },

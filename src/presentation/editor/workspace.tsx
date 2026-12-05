@@ -46,7 +46,14 @@ export function EditorWorkspace({ projectId, openAdd = false }: { projectId: str
       .getProject(projectId)
       .then((p) => {
         if (!live) return;
-        editorStore.getState().load({ projectId: p.id, kind: p.kind ?? "room", name: p.name, plan: p.plan, readOnly: false });
+        editorStore.getState().load({
+          projectId: p.id,
+          kind: p.kind ?? "room",
+          name: p.name,
+          plan: p.plan,
+          readOnly: false,
+          preset: p.isPreset ? { description: p.description ?? null, published: Boolean(p.publishedAt) } : null,
+        });
         setState("ready");
       })
       .catch((e) => live && setState({ error: e instanceof ApiError ? e.message : "Couldn't open this room", notFound: e instanceof ApiError && e.status === 404 }));
@@ -126,6 +133,7 @@ function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updated
   useGenerationPoller();
   useAutosave();
   useEditorShortcuts();
+  usePresetLeaveGuard();
 
   // Selecting something brings its properties forward (subscription, not a render-time effect).
   useEffect(
@@ -174,10 +182,48 @@ function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updated
 
 const saveLabel = { saved: "All changes saved", dirty: "Unsaved changes", saving: "Saving…", error: "Not saved — retrying on next change" } as const;
 
+/** Presets never autosave, so warn before the tab closes with work the administrator hasn't saved. */
+function usePresetLeaveGuard() {
+  useEffect(() => {
+    const onLeave = (e: BeforeUnloadEvent) => {
+      const { preset, saveState } = editorStore.getState();
+      if (preset && saveState !== "saved") e.preventDefault();
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, []);
+}
+
+function presetLabel(published: boolean, saveState: keyof typeof saveLabel) {
+  if (saveState === "saving") return "Saving…";
+  if (!published) return "Draft · not visible to users until you Save";
+  return saveState === "saved" ? "Published · visible in Suggested" : "Unsaved changes · press Save to update Suggested";
+}
+
+/** Administrator's Save for a preset: writes it and publishes a draft to users' Suggested. */
+async function savePreset() {
+  const store = editorStore.getState();
+  const { projectId, kind, name, plan, preset } = store;
+  if (!projectId || !preset) return;
+  store.setSaveState("saving");
+  try {
+    await api.savePresetProject({ id: projectId, name: name.trim() || "Untitled template", kind, description: preset.description, plan, publish: true });
+    const current = editorStore.getState();
+    current.setPreset({ ...preset, published: true });
+    current.setSaveState(current.plan === plan && current.name === name ? "saved" : "dirty");
+    current.notify("info", preset.published ? "Preset saved. Suggested shows the latest version." : "Preset published. Every user now sees it in Suggested.");
+  } catch (error) {
+    editorStore.getState().setSaveState("error");
+    editorStore.getState().notify("error", error instanceof ApiError ? `Couldn't save: ${error.message}` : "Couldn't save this preset");
+  }
+}
+
 function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updatedAt?: string | null; issues: number; onFit: () => void; onShare: () => void }) {
   const name = useEditor((s) => s.name);
   const saveState = useEditor((s) => s.saveState);
   const viewMode = useEditor((s) => s.viewMode);
+  const preset = useEditor((s) => s.preset);
+  const kind = useEditor((s) => s.kind);
   const modes: { id: ViewMode; label: string }[] =
     mode === "edit"
       ? [
@@ -198,9 +244,15 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
       <div className="workspace-room-title">
         {mode === "edit" ? (
           <>
-            <Link href="/app">
-              <Icon name="chevron" size={16} /> Dashboard
-            </Link>
+            {preset ? (
+              <Link href={`/app/catalogue/${kind === "house" ? "houses" : "rooms"}`}>
+                <Icon name="chevron" size={16} /> Catalogue
+              </Link>
+            ) : (
+              <Link href="/app">
+                <Icon name="chevron" size={16} /> Dashboard
+              </Link>
+            )}
             <span />
             <div>
               <input
@@ -210,8 +262,8 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
                 maxLength={120}
                 onChange={(e) => editorStore.getState().setName(e.target.value)}
               />
-              <small className={`save-state save-state--${saveState}`} aria-live="polite">
-                {saveLabel[saveState]}
+              <small className={`save-state save-state--${preset && !preset.published ? "dirty" : saveState}`} aria-live="polite">
+                {preset ? presetLabel(preset.published, saveState) : saveLabel[saveState]}
               </small>
             </div>
           </>
@@ -245,9 +297,20 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
         </button>
         {mode === "edit" ? (
           <>
-            <button className="workspace-share" type="button" onClick={onShare}>
-              Share
-            </button>
+            {preset ? (
+              <button
+                className="workspace-share"
+                type="button"
+                onClick={() => void savePreset()}
+                disabled={saveState === "saving" || (preset.published && saveState === "saved")}
+              >
+                {saveState === "saving" ? "Saving…" : "Save"}
+              </button>
+            ) : (
+              <button className="workspace-share" type="button" onClick={onShare}>
+                Share
+              </button>
+            )}
             <span className="app-avatar" title={DEMO_USER.name}>
               {DEMO_USER.initials}
             </span>

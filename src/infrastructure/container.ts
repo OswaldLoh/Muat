@@ -32,7 +32,6 @@ import {
   ClonePresetProject,
   ListAllPresetProjects,
   ListPresetProjects,
-  RetirePresetProject,
   SavePresetProject,
 } from '@/application/use-cases/preset-projects'
 import { UploadImage } from '@/application/use-cases/upload-image'
@@ -176,7 +175,6 @@ function buildContainer() {
     listPresetProjects: new ListPresetProjects(presetProjects),
     listAllPresetProjects: new ListAllPresetProjects(presetProjects),
     savePresetProject: new SavePresetProject(presetProjects, catalogue, uuidGenerator, systemClock),
-    retirePresetProject: new RetirePresetProject(presetProjects),
     clonePresetProject: new ClonePresetProject(presetProjects, projects, uuidGenerator, systemClock),
     saveProject: new SaveProject(projects, systemClock),
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),

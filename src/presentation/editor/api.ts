@@ -11,6 +11,11 @@ export type ProjectDto = {
   kind: ProjectKind
   plan: Plan
   shareToken: string | null
+  /** Preset rooms/houses only (administrators open these in the planner). */
+  isPreset?: boolean
+  description?: string | null
+  /** Null while a preset is a draft. */
+  publishedAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -158,15 +163,13 @@ export const api = {
   listPresetRooms: () => request<PresetProjectDto[]>('/api/catalogue/rooms'),
   listPresetHouses: () => request<PresetProjectDto[]>('/api/catalogue/houses'),
   clonePreset: (presetId: string) => request<ProjectDto>(`/api/suggested/${encodeURIComponent(presetId)}/clone`, { method: 'POST' }),
-  savePresetProject: (input: { id?: string; name: string; kind: ProjectKind; description: string | null; plan: Plan }) => {
+  savePresetProject: (input: { id?: string; name: string; kind: ProjectKind; description: string | null; plan: Plan; publish?: boolean }) => {
     const { id, ...body } = input
     return request<PresetProjectDto>(
       id ? `/api/admin/preset-projects/${encodeURIComponent(id)}` : '/api/admin/preset-projects',
       json(id ? 'PATCH' : 'POST', body),
     )
   },
-  retirePresetProject: (id: string) =>
-    request<void>(`/api/admin/preset-projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   login: (email: string, password: string) => request<{ ok: true }>('/api/auth/login', json('POST', { email, password })),
   logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
 }

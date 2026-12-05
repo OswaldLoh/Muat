@@ -382,6 +382,14 @@ One design for every administrator report: the furniture catalogue (`/app/catalo
   search (name, seller, remark), source, category, 3D model and price range (no "Used in" column), sortable columns, rows that open the item in the focused furniture editor (catalogue items at `/app/catalogue/[id]`, saving back to the catalogue; user items in their room's `/planner/[id]/furniture/[itemId]`), and "+ Add furniture" (dialog: name, category,
   true W × D × H, optional price, seller link, photo, .glb). Catalogue rows can be removed. Mockup: the demo account is the administrator (optionally also ADMIN_EMAIL / ADMIN_PASSWORD). Removing hides a preset from the
   catalogue; rooms that use it keep it.
+- **Preset rooms / houses** (`/app/catalogue/rooms`, `/app/catalogue/houses`, nested under the collapsible
+  "Catalogue" group in the Administrator subsection; the group header is styled exactly like a sidebar link).
+  "+ Add preset" makes an empty **Draft** and opens it in the planner. Presets never autosave: the top bar
+  shows **Save** instead of Share, and the first Save publishes the preset to every user's Suggested section
+  (cards show Draft / Published). Suggested cards (dashboard, above Rooms) show the plan preview like project cards.
+- **Toasts**: every action that changes data (create, rename, duplicate, delete, save, publish) confirms with a
+  toast (`useToast` in `ui/toast.tsx` on pages, `NoticeToast` in the editor); failures without an open dialog
+  use an error toast.
 - **Categories admin** (`/app/categories`, under Furniture catalogue in the Administrator subsection): the
   categories table from the database (`furniture_categories`, migration 0008) as a table report (§9a) with each
   category's catalogue item count. "+ Add category" adds one; Edit (row click or ⋯) renames it, and its

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
 import { api, ApiError, type LibraryItemDto, type PresetProjectDto, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
@@ -11,7 +11,9 @@ import { FurnitureThumb } from "../ui/furniture-thumb";
 import { Icon } from "../ui/icon";
 import { AppLogo, Status } from "../ui/primitives";
 import { ProductSidebar } from "./product-sidebar";
-import { ProjectCard } from "./project-card";
+import { ProjectCard, sizeLabel } from "./project-card";
+import { PlanSvg } from "../editor/panels/plan-svg";
+import { useToast } from "../ui/toast";
 
 // WebGL only runs in the browser; the photo (or a blank tile) shows until the model is drawn.
 
@@ -37,15 +39,8 @@ export function SignedInHome() {
   const [suggested, setSuggested] = useState<PresetProjectDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [toast, setToast] = useState<{ kind: "info" | "error"; text: string } | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { show: showToast, element: toast } = useToast();
   const now = useNow();
-
-  const showToast = (kind: "info" | "error", text: string) => {
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToast({ kind, text });
-    toastTimer.current = setTimeout(() => setToast(null), kind === "error" ? 6000 : 4500);
-  };
 
   useEffect(() => {
     api
@@ -67,7 +62,7 @@ export function SignedInHome() {
       const clone = await api.clonePreset(preset.id);
       router.push(`/planner/${clone.id}`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Couldn't open that suggestion");
+      showToast("error", e instanceof ApiError ? e.message : "Couldn't open that suggestion");
     }
   };
 
@@ -107,11 +102,20 @@ export function SignedInHome() {
 
   const replace = (next: ProjectDto) => setProjects((list) => (list ?? []).map((p) => (p.id === next.id ? next : p)));
   const actions = (p: ProjectDto) => ({
-    onRename: async (name: string) => replace(await api.saveProject(p.id, name, p.plan)),
+    onRename: async (name: string) => {
+      replace(await api.saveProject(p.id, name, p.plan));
+      showToast("info", `Renamed to "${name}"`);
+    },
     onDuplicate: async () => {
-      const copy = await api.createProject(`${p.name} (copy)`.slice(0, 120), p.kind ?? "room");
-      const saved = await api.saveProject(copy.id, copy.name, p.plan);
-      setProjects((list) => [saved, ...(list ?? [])]);
+      try {
+        const copy = await api.createProject(`${p.name} (copy)`.slice(0, 120), p.kind ?? "room");
+        const saved = await api.saveProject(copy.id, copy.name, p.plan);
+        setProjects((list) => [saved, ...(list ?? [])]);
+        showToast("info", `"${saved.name}" was created`);
+      } catch (e) {
+        // The card has no dialog open for a duplicate, so the toast is the only place to say it failed.
+        showToast("error", e instanceof ApiError ? `Couldn't duplicate: ${e.message}` : "Couldn't duplicate this project");
+      }
     },
     onDelete: async () => {
       await api.deleteProject(p.id);
@@ -219,9 +223,9 @@ export function SignedInHome() {
                   onClick={() => openSuggestion(preset)}
                   style={{ textAlign: "left", width: "100%" }}
                 >
-                  <div className="room-card__preview">
-                    <span className="room-card__box" aria-hidden="true" />
-                    <small>{preset.kind === "house" ? "House" : "Room"}</small>
+                  <div className="room-card__preview room-card__preview--plan">
+                    <PlanSvg plan={preset.plan} className="room-card__svg" label={`Plan of ${preset.name}`} />
+                    <small>{sizeLabel(preset)}</small>
                   </div>
                   <div className="room-card__copy">
                     <div>
@@ -311,15 +315,7 @@ export function SignedInHome() {
           </div>
         </div>
       </section>
-      {toast && (
-        <div className={`editor-toast editor-toast--${toast.kind}`} role={toast.kind === "error" ? "alert" : "status"}>
-          <span aria-hidden="true">{toast.kind === "error" ? "!" : "✓"}</span>
-          <p>{toast.text}</p>
-          <button type="button" aria-label="Dismiss" onClick={() => setToast(null)}>
-            <Icon name="x" size={14} />
-          </button>
-        </div>
-      )}
+      {toast}
     </main>
   );
 }

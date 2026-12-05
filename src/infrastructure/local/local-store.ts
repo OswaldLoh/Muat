@@ -53,11 +53,12 @@ async function listJson<T>(dir: string): Promise<T[]> {
   return items.filter((x): x is Awaited<T> => x !== null) as T[]
 }
 
-type StoredProject = Omit<Project, 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string }
+type StoredProject = Omit<Project, 'createdAt' | 'updatedAt' | 'publishedAt'> & { createdAt: string; updatedAt: string; publishedAt?: string | null }
 
 const fromStoredProject = (p: StoredProject): Project => ({
   ...p,
   kind: p.kind ?? 'room',
+  publishedAt: p.publishedAt ? new Date(p.publishedAt) : null,
   createdAt: new Date(p.createdAt),
   updatedAt: new Date(p.updatedAt),
 })
@@ -109,7 +110,7 @@ export class LocalPresetProjectRepository implements PresetProjectRepository {
   private async all(): Promise<Project[]> {
     return (await listJson<StoredProject>(this.dir))
       .map(fromStoredProject)
-      .filter(p => p.isPreset && !p.description?.startsWith('__retired__:'))
+      .filter(p => p.isPreset)
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
   }
 
@@ -118,23 +119,20 @@ export class LocalPresetProjectRepository implements PresetProjectRepository {
   }
 
   async listAll(): Promise<Project[]> {
-    return this.all()
+    return (await this.all()).filter(p => p.publishedAt)
   }
 
   async save(project: Project): Promise<void> {
-    await writeJson(path.join(this.dir, `${safeId(project.id)}.json`), {
+    const file = path.join(this.dir, `${safeId(project.id)}.json`)
+    // Once published a preset stays published; a draft save never un-publishes it.
+    const previous = await readJson<StoredProject>(file)
+    await writeJson(file, {
       ...project,
       isPreset: true,
+      publishedAt: project.publishedAt?.toISOString() ?? previous?.publishedAt ?? null,
       createdAt: project.createdAt.toISOString(),
       updatedAt: project.updatedAt.toISOString(),
     })
-  }
-
-  async retire(id: string): Promise<void> {
-    const file = path.join(this.dir, `${safeId(id)}.json`)
-    const stored = await readJson<StoredProject>(file)
-    if (!stored || !stored.isPreset) throw new NotFoundError(`Preset ${id} not found`)
-    await writeJson(file, { ...stored, description: `__retired__:${stored.description ?? ''}` })
   }
 }
 

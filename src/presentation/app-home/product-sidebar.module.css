@@ -22,26 +22,27 @@
   margin-top: 2px;
 }
 
+/* Looks exactly like a sidebar link (globals.css `.product-sidebar nav a`): it is one, that opens a group. */
 .subNavHeader {
-  padding: 4px 12px;
-  color: var(--muted);
-  font-size: var(--type-micro);
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
+  height: 46px;
+  margin: 0 3px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+  gap: 12px;
   border: 0;
+  border-radius: var(--app-radius-md);
   background: none;
-  font-family: inherit;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
   text-align: left;
   cursor: pointer;
 }
 
 .subNavHeader:hover {
-  color: var(--ink, inherit);
+  background: #f0f5f4;
+  color: var(--ink);
 }
 
 .chevron {
@@ -50,8 +51,13 @@
   transition: transform 150ms ease;
 }
 
+/* The chevron icon points down: turned to point right while closed, down when open. */
+.chevron {
+  transform: rotate(-90deg);
+}
+
 .chevronOpen {
-  transform: rotate(90deg);
+  transform: rotate(0deg);
 }
 
 .subNavChildren {

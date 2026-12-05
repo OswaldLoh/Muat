@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { emptyPlan } from "@/domain/plan/plan-operations";
 import { api, ApiError, type PresetProjectDto, type ProjectKind } from "../editor/api";
-import { Icon } from "../ui/icon";
 import { Status } from "../ui/primitives";
+import { useToast } from "../ui/toast";
 import { ProductSidebar } from "../app-home/product-sidebar";
+import { sizeLabel } from "../app-home/project-card";
+import { PlanSvg } from "../editor/panels/plan-svg";
 
 type Config = {
   kind: ProjectKind;
@@ -22,6 +24,7 @@ export function PresetProjectsAdmin({ config }: { config: Config }) {
   const [presets, setPresets] = useState<PresetProjectDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const { show: showToast, element: toast } = useToast();
 
   // The list function is picked here, not passed in: a server page cannot hand a function to a
   // client component.
@@ -35,28 +38,18 @@ export function PresetProjectsAdmin({ config }: { config: Config }) {
   const createDraft = async () => {
     setCreating(true);
     try {
-      // A preset starts empty: the administrator then opens it in the planner, builds it from
-      // catalogue furniture, saves it as a preset, and retires it later if needed.
+      // A preset starts as an empty draft that users can't see. The administrator builds it in the
+      // planner from catalogue furniture and presses Save there to publish it to Suggested.
       const preset = await api.savePresetProject({
         name: config.kind === "house" ? "New house template" : "New room template",
         kind: config.kind,
         description: null,
         plan: emptyPlan(),
       });
-      // Preset editing reuses the normal planner (saved via save-as-preset in a follow-up change).
       router.push(`/planner/${preset.id}`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : `Couldn't create a preset ${config.kind}`);
+      showToast("error", e instanceof ApiError ? e.message : `Couldn't create a preset ${config.kind}`);
       setCreating(false);
-    }
-  };
-
-  const retire = async (preset: PresetProjectDto) => {
-    try {
-      await api.retirePresetProject(preset.id);
-      setPresets((list) => (list ?? []).filter((p) => p.id !== preset.id));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : `Couldn't retire that preset ${config.kind}`);
     }
   };
 
@@ -77,8 +70,8 @@ export function PresetProjectsAdmin({ config }: { config: Config }) {
 
           <div className="home-section-head">
             <div>
-              <span className="section-index">LIVE PRESETS</span>
-              <h2>Available to every user</h2>
+              <span className="section-index">PRESETS</span>
+              <h2>Drafts and published</h2>
             </div>
             <button className="app-button app-button--primary" type="button" onClick={createDraft} disabled={creating}>
               + Add preset {config.kind}
@@ -89,37 +82,30 @@ export function PresetProjectsAdmin({ config }: { config: Config }) {
             {presets === null && !error && <p className="home-loading">Loading…</p>}
             {presets?.length === 0 && (
               <p className="home-loading">
-                No preset {config.kind}s yet. Add one so users see it in Suggested.
+                No preset {config.kind}s yet. Add one, build it, then press Save to publish it to Suggested.
               </p>
             )}
             {presets?.map((preset) => (
               <div className="project-card" key={preset.id}>
                 <Link className="room-card" href={`/planner/${preset.id}`}>
-                  <div className="room-card__preview">
-                    <span className="room-card__box" aria-hidden="true" />
-                    <small>{preset.kind === "house" ? "House" : "Room"}</small>
+                  <div className="room-card__preview room-card__preview--plan">
+                    <PlanSvg plan={preset.plan} className="room-card__svg" label={`Plan of ${preset.name}`} />
+                    <small>{sizeLabel(preset)}</small>
                   </div>
                   <div className="room-card__copy">
                     <div>
                       <h3>{preset.name}</h3>
-                      <p>{preset.description ?? "No description yet."}</p>
+                      <p>{preset.publishedAt ? preset.description ?? "Visible to every user in Suggested." : "Draft: open it and press Save to publish."}</p>
                     </div>
-                    <Status type="fits">Preset</Status>
+                    <Status type={preset.publishedAt ? "fits" : "tight"}>{preset.publishedAt ? "Published" : "Draft"}</Status>
                   </div>
                 </Link>
-                <button
-                  className="app-button app-button--secondary"
-                  type="button"
-                  onClick={() => retire(preset)}
-                  style={{ marginTop: 8 }}
-                >
-                  <Icon name="chevron" size={16} /> Retire preset
-                </button>
               </div>
             ))}
           </div>
         </div>
       </section>
+      {toast}
     </main>
   );
 }

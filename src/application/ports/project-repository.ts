@@ -14,12 +14,10 @@ export interface ProjectRepository {
 
 /** Admin-curated starter rooms and houses in the Suggested catalogue. */
 export interface PresetProjectRepository {
-  /** Live (non-retired) presets of the given kind, most recently updated first. */
+  /** All presets of the given kind, drafts included (administrator view), most recently updated first. */
   list(kind: 'room' | 'house'): Promise<Project[]>
-  /** Live presets of all kinds, most recently updated first. */
+  /** Published presets of all kinds (users' Suggested), most recently updated first. */
   listAll(): Promise<Project[]>
   /** Writes a preset through the admin RPC (bypasses the regular save guard). */
   save(project: Project): Promise<void>
-  /** Soft-retires the preset so it no longer appears in Suggested; existing clones keep working. */
-  retire(id: string): Promise<void>
 }

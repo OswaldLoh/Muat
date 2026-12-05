@@ -51,6 +51,11 @@ export type EditorState = {
   plan: Plan
   /** Shared links open the editor read-only. */
   readOnly: boolean
+  /**
+   * Set when an administrator opens a preset room/house. Presets never autosave: they are written
+   * only when the administrator presses Save, which also publishes a draft to users' Suggested.
+   */
+  preset: { description: string | null; published: boolean } | null
   /** Transient plan while dragging; committed as one undo step on release. */
   preview: Plan | null
   selection: Selection
@@ -65,7 +70,15 @@ export type EditorState = {
   /** True while a furniture drag is in progress (cameras pause their own controls). */
   dragging: boolean
 
-  load: (input: { projectId: string | null; kind?: ProjectKind; name: string; plan: Plan; readOnly: boolean }) => void
+  load: (input: {
+    projectId: string | null
+    kind?: ProjectKind
+    name: string
+    plan: Plan
+    readOnly: boolean
+    preset?: { description: string | null; published: boolean } | null
+  }) => void
+  setPreset: (preset: { description: string | null; published: boolean } | null) => void
   setName: (name: string) => void
   /** Runs a domain operation; domain errors become a notice instead of crashing the editor. */
   apply: (op: (plan: Plan) => Plan) => boolean
@@ -168,6 +181,7 @@ export const editorStore = createStore<EditorState>()(
         name: '',
         plan: emptyPlan(),
         readOnly: false,
+        preset: null,
         preview: null,
         selection: null,
         tool: 'select',
@@ -180,13 +194,16 @@ export const editorStore = createStore<EditorState>()(
         itemGen: {},
         dragging: false,
 
-        load: ({ projectId, kind = 'room', name, plan, readOnly }) => {
+        setPreset: preset => set({ preset }),
+
+        load: ({ projectId, kind = 'room', name, plan, readOnly, preset = null }) => {
           set({
             projectId,
             kind,
             name,
             plan,
             readOnly,
+            preset,
             preview: null,
             selection: null,
             tool: 'select',

@@ -67,7 +67,6 @@ export class SupabasePresetProjectRepository implements PresetProjectRepository 
       .from('projects')
       .select(PROJECT_WITH_FURNITURE)
       .eq('is_preset', true)
-      .is('retired_at', null)
       .eq('kind', kind)
       .order('updated_at', { ascending: false })
       .limit(100)
@@ -81,7 +80,8 @@ export class SupabasePresetProjectRepository implements PresetProjectRepository 
       .from('projects')
       .select(PROJECT_WITH_FURNITURE)
       .eq('is_preset', true)
-      .is('retired_at', null)
+      // Drafts (never saved by the administrator) stay out of users' Suggested.
+      .not('published_at', 'is', null)
       .order('updated_at', { ascending: false })
       .limit(200)
       .returns<ProjectRowWithFurniture[]>()
@@ -92,17 +92,6 @@ export class SupabasePresetProjectRepository implements PresetProjectRepository 
   async save(project: Project): Promise<void> {
     const { error } = await this.db.rpc('save_preset_project', toPresetSaveArgs(project))
     if (error) throw new Error(`Saving preset project ${project.id} failed: ${error.message}`)
-  }
-
-  async retire(id: string): Promise<void> {
-    const { data, error } = await this.db
-      .from('projects')
-      .update({ retired_at: new Date().toISOString() })
-      .eq('id', id)
-      .eq('is_preset', true)
-      .select('id')
-    if (error) throw new Error(`Retiring preset ${id} failed: ${error.message}`)
-    if (!data?.length) throw new NotFoundError(`Preset ${id} not found`)
   }
 }
 
