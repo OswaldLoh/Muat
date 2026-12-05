@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import dynamic from "next/dynamic";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ProductSidebar } from "../app-home/product-sidebar";
 import { api } from "../editor/api";
 import { ConfirmDialog } from "../ui/confirm-dialog";
+import { FurnitureThumb } from "../ui/furniture-thumb";
 import { Icon } from "../ui/icon";
 import { Status } from "../ui/primitives";
 import styles from "./catalogue-admin.module.css";
@@ -606,33 +606,11 @@ function PresetDialog({
   );
 }
 
-// WebGL thumbnail, loaded in the browser only (same as the dashboard's furniture cards).
-const ModelThumbnail = dynamic(() => import("../editor/scene/model-preview").then((m) => m.ModelThumbnail), { ssr: false });
-
-/**
- * Row picture, in the dashboard's order: the 3D model if there is one, else the photo, else a
- * box. The model canvas mounts only once the row scrolls into view (browsers cap WebGL canvases).
- */
+/** Row picture: a stored snapshot of the 3D model, else the photo, else a box. */
 function RowThumb({ row }: { row: Row }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !row.modelUrl) return;
-    const io = new IntersectionObserver(([entry]) => entry.isIntersecting && setVisible(true), { rootMargin: "120px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [row.modelUrl]);
   return (
-    <span ref={ref} className={styles.thumb}>
-      {row.modelUrl && visible ? (
-        <ModelThumbnail url={row.modelUrl} dims={row.dims} />
-      ) : row.sourceImageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={row.sourceImageUrl} alt="" />
-      ) : (
-        <span className={styles.box} aria-hidden="true" />
-      )}
+    <span className={styles.thumb}>
+      <FurnitureThumb modelUrl={row.modelUrl} sourceImageUrl={row.sourceImageUrl} dims={row.dims} fallback={<span className={styles.box} aria-hidden="true" />} />
     </span>
   );
 }

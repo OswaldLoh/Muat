@@ -12,6 +12,7 @@ import { Icon } from "../ui/icon";
 import { AppLogo, Status } from "../ui/primitives";
 import { api, ApiError, type ServiceStatusDto } from "./api";
 import { useAutosave, useEditorShortcuts, useGenerationPoller, useServiceStatus } from "./hooks";
+import { FurnitureThumb } from "../ui/furniture-thumb";
 import { AddFurnitureFlow } from "./panels/add-furniture-flow";
 import { FitPanel } from "./panels/fit-panel";
 import { floorArea, Inspector } from "./panels/inspector";
@@ -537,10 +538,7 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
               }}
             >
               <span className={`layer-thumb ${f.modelUrl ? "layer-thumb--model" : ""}`} aria-hidden="true">
-                {f.sourceImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.sourceImageUrl} alt="" />
-                ) : null}
+                <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} dims={f.dims} />
               </span>
               <div>
                 <b>{f.name}</b>
@@ -610,11 +608,8 @@ function SharedItemsPanel() {
           const flagged = fit.issues.some((i) => i.furnitureIds.includes(f.id));
           return (
             <button type="button" key={f.id} className="workspace-item" onClick={() => store.select({ kind: "furniture", id: f.id })}>
-              <span className="layer-thumb" aria-hidden="true">
-                {f.sourceImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.sourceImageUrl} alt="" />
-                ) : null}
+              <span className={`layer-thumb ${f.modelUrl ? "layer-thumb--model" : ""}`} aria-hidden="true">
+                <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} dims={f.dims} />
               </span>
               <div>
                 <b>{f.name}</b>
