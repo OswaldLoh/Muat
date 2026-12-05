@@ -62,7 +62,18 @@ function useContextLossRecovery() {
  * One scene, three cameras: orthographic top-down (2D), orbit (3D) and first-person (walk).
  * The canvas keeps its drawing buffer so the share dialog can save a snapshot.
  */
-export function PlanCanvas({ mode, interactive, lockSelector = "#walk-lock" }: { mode: CanvasMode; interactive: boolean; lockSelector?: string }) {
+export function PlanCanvas({
+  mode,
+  interactive,
+  lockSelector = "#walk-lock",
+  singleItem = false,
+}: {
+  mode: CanvasMode;
+  interactive: boolean;
+  lockSelector?: string;
+  /** Furniture-only editor: the one item is editable (resize gizmo), but there's no room to draw in. */
+  singleItem?: boolean;
+}) {
   const plan = usePlan();
   const tool = useEditor((s) => s.tool);
   const flat = mode === "2d";
@@ -70,6 +81,9 @@ export function PlanCanvas({ mode, interactive, lockSelector = "#walk-lock" }: {
   // Read-only (shared) views stay interactive for selecting and panning; the store refuses edits.
   const editable = interactive && mode !== "walk";
   const { generation, onContextLost } = useContextLossRecovery();
+  // The single-item editor turns on the furniture layer so the resize gizmo works, but keeps the
+  // wall/room drawing tools and the click-to-deselect of InteractionLayer off.
+  const furnitureEditable = editable || singleItem;
 
   return (
     <Canvas
@@ -110,7 +124,7 @@ export function PlanCanvas({ mode, interactive, lockSelector = "#walk-lock" }: {
       <Floor plan={plan} flat={flat} />
       <RoomFloors plan={plan} flat={flat} interactive={editable} />
       <Walls plan={plan} flat={flat} interactive={editable} cutaway={mode === "3d"} />
-      <FurnitureLayer plan={plan} issues={issues} interactive={editable} flat={flat} />
+      <FurnitureLayer plan={plan} issues={issues} interactive={furnitureEditable} flat={flat} onlyResize={singleItem} />
       {editable && <InteractionLayer key={tool} plan={plan} flat={flat} interactive={editable} />}
       {mode !== "walk" && <Labels plan={plan} flat={flat} />}
     </Canvas>
