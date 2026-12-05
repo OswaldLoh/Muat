@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
-import { api, ApiError, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
+import { api, ApiError, type LibraryItemDto, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
 import { useServiceStatus } from "../editor/hooks";
 import { FurnitureThumb } from "../ui/furniture-thumb";
 import { Icon } from "../ui/icon";
@@ -33,6 +33,7 @@ export function SignedInHome() {
   const router = useRouter();
   const status = useServiceStatus();
   const [projects, setProjects] = useState<ProjectDto[] | null>(null);
+  const [library, setLibrary] = useState<LibraryItemDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const now = useNow();
@@ -42,6 +43,10 @@ export function SignedInHome() {
       .listProjects()
       .then(setProjects)
       .catch((e) => setError(e instanceof ApiError ? e.message : "Couldn't load your rooms"));
+    api
+      .listFurniture()
+      .then(setLibrary)
+      .catch((e) => setError(e instanceof ApiError ? e.message : "Couldn't load your furniture"));
   }, []);
 
   const create = async (kind: ProjectKind) => {
@@ -94,10 +99,11 @@ export function SignedInHome() {
 
   const rooms = (projects ?? []).filter((p) => (p.kind ?? "room") === "room");
   const houses = (projects ?? []).filter((p) => p.kind === "house");
-  const furniture = (projects ?? [])
-    .flatMap((p) => p.plan.furniture.map((f) => ({ ...f, room: p.name, projectId: p.id })))
+  // Every item ever added by the user (same source as the workspace's "My furniture" tab),
+  // whether currently placed or not. Catalogue presets have their own page.
+  const furniture = [...(library ?? [])]
     .sort((a, b) => Number(Boolean(b.modelUrl)) - Number(Boolean(a.modelUrl)))
-    .slice(0, 4);
+    .slice(0, 8);
   const modelCount = (projects ?? []).reduce((n, p) => n + p.plan.furniture.filter((f) => f.modelUrl).length, 0);
 
   return (
@@ -202,9 +208,9 @@ export function SignedInHome() {
 
           <SectionHead index="RECENTLY ADDED" title="Your furniture" id="furniture" addLabel="Add furniture" onAdd={addFurniture} disabled={creating} />
           <div className="room-cards">
-            {furniture.map((f) => (
-              <div className="project-card" key={`${f.projectId}-${f.id}`}>
-                <Link href={`/planner/${f.projectId}/furniture/${f.id}`} className="room-card">
+            {furniture.map((f) => {
+              const preview = (
+                <>
                   <div className="room-card__preview room-card__preview--model">
                     <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} dims={f.dims} fallback={<span className="room-card__box" aria-hidden="true" />} />
                     <small>{formatDimensions(f.dims)}</small>
@@ -213,15 +219,26 @@ export function SignedInHome() {
                     <div>
                       <h3>{f.name}</h3>
                       <p>
-                        {f.room}
+                        {f.usedIn ?? "Not placed yet"}
                         {f.priceRM !== null ? ` · RM ${f.priceRM.toLocaleString("en-MY")}` : ""}
                       </p>
                     </div>
                     <Status type={f.modelUrl ? "fits" : "tight"}>{f.modelUrl ? "3D model" : "Box"}</Status>
                   </div>
-                </Link>
-              </div>
-            ))}
+                </>
+              );
+              return (
+                <div className="project-card" key={f.id}>
+                  {f.usedAt ? (
+                    <Link href={`/planner/${f.usedAt.projectId}/furniture/${f.usedAt.furnitureId}`} className="room-card">
+                      {preview}
+                    </Link>
+                  ) : (
+                    <div className="room-card">{preview}</div>
+                  )}
+                </div>
+              );
+            })}
             <button className="room-card room-card--new" type="button" onClick={addFurniture} disabled={creating}>
               <div>
                 <span>+</span>
