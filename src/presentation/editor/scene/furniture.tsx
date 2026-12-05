@@ -86,7 +86,9 @@ function FurnitureItem({
   const w = m(item.dims.w);
   const d = m(item.dims.d);
   const h = m(item.dims.h);
-  const edgeColor = severity === "doesnt-fit" ? COLORS.fail : severity === "tight" ? COLORS.tight : selected ? COLORS.teal : "#5b6b66";
+  // "Doesn't fit" always shows; a tight fit is outlined only on the selected item, so the scene isn't boxed in yellow.
+  const shown: Severity = severity === "doesnt-fit" || selected ? severity : null;
+  const edgeColor = shown === "doesnt-fit" ? COLORS.fail : shown === "tight" ? COLORS.tight : selected ? COLORS.teal : "#5b6b66";
   const canEdit = interactive && (tool === "select" || tool === "move" || tool === "resize");
 
   // Clicking selects. In 2D the item is dragged across the floor; in 3D it moves only by the arrows of MoveGizmo.
@@ -143,7 +145,7 @@ function FurnitureItem({
         <ModelBoundary key={item.modelUrl} fallback={<Placeholder w={w} d={d} h={h} color={edgeColor} flat={flat} />}>
           <Suspense fallback={<Placeholder w={w} d={d} h={h} color={edgeColor} flat={flat} loading />}>
             <GlbModel url={item.modelUrl} w={w} d={d} h={h} />
-            {(selected || severity) && (
+            {(selected || shown) && (
               <mesh position={[0, h / 2, 0]}>
                 <boxGeometry args={[w, h, d]} />
                 <meshBasicMaterial transparent opacity={flat ? 0.18 : 0} depthWrite={false} color={edgeColor} />
