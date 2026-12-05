@@ -2441,7 +2441,7 @@
 @media (max-width: 720px) {
   .workspace { min-height: 100dvh; }
   .workspace-topbar { height: 58px; }
-  .app-logo { width: 54px; }
+  .workspace-topbar > .brand { padding: 0 10px 0 16px; font-size: 22px; }
   .workspace-room-title { min-width: 0; flex: 1; padding: 0 10px; }
   .workspace-room-title b { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .workspace-room-title small, .workspace-modes, .workspace-tools > button:not(.workspace-share) { display: none; }
@@ -2978,7 +2978,7 @@
   .usage-card { margin-bottom: 20px; }
   .space-builder { min-height: 100dvh; }
   .builder-topbar { height: 58px; }
-  .builder-topbar > .app-logo { width: 54px; }
+  .builder-topbar > .brand { padding: 0 10px 0 16px; font-size: 22px; }
   .builder-title { min-width: 0; flex: 1; padding: 0 9px; }
   .builder-title small, .builder-view, .builder-actions button:not(:last-child) { display: none; }
   .builder-actions button:last-child { height: 38px; margin-right: 6px; }
@@ -3237,14 +3237,17 @@
   box-shadow: 0 2px 14px rgb(24 35 38 / 7%);
 }
 
-.workspace-topbar > .app-logo,
-.builder-topbar > .app-logo {
-  margin: 8px;
-  width: 48px;
-  height: 48px;
-  border: 0;
-  border-radius: var(--app-radius-md);
-  background: var(--app-primary);
+/* Text wordmark, matching the dashboard sidebar. */
+.workspace-topbar > .brand,
+.builder-topbar > .brand {
+  width: auto;
+  flex: none;
+  padding: 0 22px 0 24px;
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  font: 600 26px/1 var(--display);
+  letter-spacing: -1.4px;
 }
 
 .workspace-modes,
