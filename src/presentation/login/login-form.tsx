@@ -5,9 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { MIN_PASSWORD_LENGTH } from "@/domain/user/user";
 import { resetCurrentUser } from "../auth/current-user";
+import { useT } from "../i18n/provider";
 import { api, ApiError } from "../editor/api";
 import { Icon } from "../ui/icon";
-import { Brand } from "../ui/primitives";
+import { Brand, LanguageSwitch } from "../ui/primitives";
 
 /** Only same-site paths, so ?next= can't send people to another site after sign-in. */
 function safeNext(value: string | null) {
@@ -16,6 +17,7 @@ function safeNext(value: string | null) {
 
 /** Sign in, or create an account, with email and password. */
 function AuthForm({ mode }: { mode: "login" | "signup" }) {
+  const t = useT();
   const router = useRouter();
   const nextParam = useSearchParams().get("next");
   const next = safeNext(nextParam);
@@ -39,7 +41,7 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
       router.replace(next);
       router.refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : signup ? "Sign-up failed. Try again." : "Sign-in failed. Try again.");
+      setError(err instanceof ApiError ? err.message : signup ? t("auth.signup.failed") : t("auth.signin.failed"));
       setBusy(false);
     }
   };
@@ -60,28 +62,31 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </div>
         <div className="login__quote">
           <span className="section-index">MUAT TAK?</span>
-          <p>See it fit before you buy it.</p>
+          <p>{t("auth.tagline")}</p>
         </div>
       </section>
 
       <section className="login__main">
         <form className="login__form" onSubmit={submit} noValidate>
-          <span className="eyebrow">{signup ? "Get started" : "Welcome back"}</span>
-          <h1>{signup ? "Create your Muat account" : "Sign in to Muat"}</h1>
-          <p className="login__lead">{signup ? "Your rooms stay private to your account." : "Pick up your rooms where you left off."}</p>
+          <div className="login__lang">
+            <LanguageSwitch />
+          </div>
+          <span className="eyebrow">{signup ? t("auth.signup.eyebrow") : t("auth.welcome")}</span>
+          <h1>{signup ? t("auth.signup.title") : t("auth.signin.title")}</h1>
+          <p className="login__lead">{signup ? t("auth.signup.lead") : t("auth.signin.lead")}</p>
 
           {signup && (
             <label>
-              <span>Name</span>
+              <span>{t("auth.name")}</span>
               <input type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required autoFocus />
             </label>
           )}
           <label>
-            <span>Email</span>
+            <span>{t("auth.email")}</span>
             <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus={!signup} />
           </label>
           <label>
-            <span>Password</span>
+            <span>{t("auth.password")}</span>
             <div className="login__password">
               <input
                 type={showPassword ? "text" : "password"}
@@ -92,10 +97,10 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
                 required
               />
               <button type="button" onClick={() => setShowPassword((s) => !s)} aria-pressed={showPassword}>
-                {showPassword ? "Hide" : "Show"}
+                {showPassword ? t("auth.hide") : t("auth.show")}
               </button>
             </div>
-            {signup && <small className="login__fineprint">At least {MIN_PASSWORD_LENGTH} characters.</small>}
+            {signup && <small className="login__fineprint">{t("auth.passwordHint", { n: MIN_PASSWORD_LENGTH })}</small>}
           </label>
 
           {error && (
@@ -105,12 +110,12 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
           )}
 
           <button className="app-button app-button--primary login__submit" type="submit" disabled={busy || !email || !password || (signup && !name.trim())}>
-            {busy ? (signup ? "Creating account…" : "Signing in…") : signup ? "Create account" : "Sign in"} <Icon name="arrow" size={16} />
+            {busy ? (signup ? t("auth.signup.busy") : t("auth.signin.busy")) : signup ? t("auth.signup.submit") : t("auth.signin.submit")} <Icon name="arrow" size={16} />
           </button>
 
           <p className="login__fineprint">
-            {signup ? "Already have an account? " : "New to Muat? "}
-            <Link href={other}>{signup ? "Sign in" : "Create an account"}</Link> · <Link href="/">Back to the website</Link>
+            {signup ? t("auth.haveAccount") : t("auth.newHere")}{" "}
+            <Link href={other}>{signup ? t("auth.signin.submit") : t("auth.createLink")}</Link> · <Link href="/">{t("auth.backToSite")}</Link>
           </p>
         </form>
       </section>

@@ -4746,3 +4746,62 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
     max-height: calc(100dvh - 24px);
   }
 }
+
+/* ---------- Language, transitions and motion (landing + sign-in) ---------- */
+
+/* Chinese text: the Latin display and body fonts have no glyphs, so lead with the CJK font and loosen the tight display tracking. */
+:lang(zh-Hans) {
+  --display: var(--font-cjk), "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --body: var(--font-cjk), "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+:lang(zh-Hans) h1,
+:lang(zh-Hans) h2,
+:lang(zh-Hans) h3,
+:lang(zh-Hans) .quote-main blockquote,
+:lang(zh-Hans) .plan-card__price { letter-spacing: 0; line-height: 1.2; word-break: keep-all; overflow-wrap: anywhere; }
+:lang(zh-Hans) .hero h1 { font-size: clamp(44px, 5vw, 72px); line-height: 1.12; }
+:lang(zh-Hans) .section-index, :lang(zh-Hans) .eyebrow { letter-spacing: .08em; text-transform: none; }
+
+.language button { cursor: pointer; transition: color .16s ease, background-color .16s ease, box-shadow .16s ease; }
+.language button:hover:not(.language__active) { color: var(--ink); }
+.language button:focus-visible, a:focus-visible, .faq-item button:focus-visible { outline: 2px solid var(--teal, #1f6f5e); outline-offset: 3px; border-radius: 6px; }
+.login__lang { display: flex; justify-content: flex-end; margin: -12px -12px 0 0; }
+
+/* Header: soft shadow once the page has scrolled. */
+.header { transition: box-shadow .2s ease, background-color .2s ease; }
+.header--scrolled { box-shadow: 0 6px 24px -14px rgb(20 40 34 / 28%); }
+
+/* Hero entrance: copy lines rise in one after another, the editor preview follows. */
+@keyframes rise-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.hero__in { animation: rise-in .7s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 60ms); }
+.hero__note-free { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+.hero__note-free svg { color: var(--teal, #1f6f5e); }
+
+/* Scroll reveal: content is visible unless this page armed it after load (see reveal.tsx). */
+.reveal { transition: opacity .7s cubic-bezier(.2, .7, .2, 1), transform .7s cubic-bezier(.2, .7, .2, 1); }
+.reveal--hidden { opacity: 0; transform: translateY(24px); }
+.reveal--shown { opacity: 1; transform: none; }
+
+/* Hover lift on cards and buttons. */
+.plan-card, .seller-steps article, .quote-grid article { transition: transform .22s ease, box-shadow .22s ease; }
+.plan-card:hover, .seller-steps article:hover, .quote-grid article:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -24px rgb(20 40 34 / 35%); }
+.button, .header__cta, .plan-card__button { transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease, color .16s ease; }
+.button:hover, .header__cta:hover, .plan-card__button:hover { transform: translateY(-1px); }
+.button:active, .header__cta:active, .plan-card__button:active { transform: translateY(0); }
+
+/* FAQ answers fade down when opened. */
+.faq-item p { animation: rise-in .28s ease both; }
+
+/* Mobile menu slides in. */
+@keyframes menu-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.mobile-menu { animation: menu-in .2s ease both; }
+
+/* Nothing moves for people who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .hero__in, .faq-item p, .mobile-menu { animation: none; }
+  .reveal, .reveal--hidden { opacity: 1; transform: none; transition: none; }
+  .logos__track { animation: none; }
+  .plan-card, .seller-steps article, .quote-grid article, .button, .header__cta, .plan-card__button { transition: none; }
+  .plan-card:hover, .seller-steps article:hover, .quote-grid article:hover, .button:hover { transform: none; }
+}

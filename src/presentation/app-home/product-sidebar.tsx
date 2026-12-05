@@ -5,15 +5,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { catalogueApi } from "../catalogue/catalogue-api";
 import { resetCurrentUser, useCurrentUser } from "../auth/current-user";
+import { useT } from "../i18n/provider";
 import { api } from "../editor/api";
 import { Icon } from "../ui/icon";
-import { Brand } from "../ui/primitives";
+import { Brand, LanguageSwitch } from "../ui/primitives";
 import styles from "./product-sidebar.module.css";
 
 export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses" | "imagine" | "catalogue" | "settings" }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   // Only the administrator sees the catalogue tools; everyone else gets admin: false.
+  const t = useT();
   const user = useCurrentUser();
   const [admin, setAdmin] = useState(false);
   useEffect(() => {
@@ -38,21 +40,21 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
   return (
     <aside className="product-sidebar">
       <Brand href="/app" />
-      <nav aria-label="Muat application">
+      <nav aria-label={t("app.nav.aria")}>
         <Link className={active === "home" ? "active" : ""} href="/app">
-          <span>⌂</span>Home
+          <span>⌂</span>{t("app.nav.home")}
         </Link>
         <Link className={active === "rooms" ? "active" : ""} href="/app#rooms">
           <Icon name="layers" size={18} />
-          Rooms
+          {t("app.nav.rooms")}
         </Link>
         <Link className={active === "houses" ? "active" : ""} href="/app#houses">
           <Icon name="scan" size={18} />
-          Houses
+          {t("app.nav.houses")}
         </Link>
         <Link href="/app#furniture">
           <Icon name="move" size={18} />
-          Furniture
+          {t("app.nav.furniture")}
         </Link>
         <Link className={active === "imagine" ? "active" : ""} href="/app/imagine">
           <Icon name="chat" size={18} />
@@ -60,31 +62,32 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
         </Link>
         <Link className={active === "settings" ? "active" : ""} href="/app/settings">
           <Icon name="gear" size={18} />
-          Settings
+          {t("app.nav.settings")}
         </Link>
       </nav>
       {/* Administrator tools: their own subsection, shown only to the administrator. */}
       {admin && (
-        <nav className={styles.adminNav} aria-label="Administrator">
-          <span className={styles.adminLabel}>Administrator</span>
+        <nav className={styles.adminNav} aria-label={t("app.nav.admin")}>
+          <span className={styles.adminLabel}>{t("app.nav.admin")}</span>
           <Link className={active === "catalogue" ? "active" : ""} href="/app/catalogue">
             <Icon name="spark" size={18} />
-            Furniture catalogue
+            {t("app.nav.catalogue")}
           </Link>
         </nav>
       )}
       <div className="product-sidebar__bottom">
+        <LanguageSwitch />
         <Link href="/">
           <Icon name="chevron" size={18} />
-          Back to website
+          {t("app.nav.back")}
         </Link>
         <div className="sidebar-profile">
           <span>{user?.initials ?? ""}</span>
           <div>
             <b>{user?.name ?? " "}</b>
-            <small>{admin ? "Administrator" : (user?.email ?? " ")}</small>
+            <small>{admin ? t("app.nav.admin") : (user?.email ?? " ")}</small>
           </div>
-          <button type="button" onClick={signOut} disabled={signingOut} aria-label="Sign out" title="Sign out">
+          <button type="button" onClick={signOut} disabled={signingOut} aria-label={t("app.nav.signOut")} title={t("app.nav.signOut")}>
             <Icon name="arrow" size={16} />
           </button>
         </div>

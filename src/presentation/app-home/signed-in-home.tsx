@@ -6,8 +6,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { useCurrentUser } from "../auth/current-user";
+import { useI18n } from "../i18n/provider";
+import { LOCALE_LABELS } from "../i18n/locales";
 import { api, ApiError, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
 import { useServiceStatus } from "../editor/hooks";
+import { Lines } from "../i18n/lines";
 import { Icon } from "../ui/icon";
 import { AppLogo, Status } from "../ui/primitives";
 import { ProductSidebar } from "./product-sidebar";
@@ -26,11 +29,12 @@ const useNow = () =>
     () => null,
   );
 
-function greeting(hour: number) {
-  return hour < 12 ? "GOOD MORNING" : hour < 18 ? "GOOD AFTERNOON" : "GOOD EVENING";
+function greetingKey(hour: number) {
+  return hour < 12 ? "home.greet.morning" : hour < 18 ? "home.greet.afternoon" : "home.greet.evening";
 }
 
 export function SignedInHome() {
+  const { t, locale } = useI18n();
   const user = useCurrentUser();
   const router = useRouter();
   const status = useServiceStatus();
@@ -43,8 +47,8 @@ export function SignedInHome() {
     api
       .listProjects()
       .then(setProjects)
-      .catch((e) => setError(e instanceof ApiError ? e.message : "Couldn't load your rooms"));
-  }, []);
+      .catch((e) => setError(e instanceof ApiError ? e.message : t("home.loadFailed")));
+  }, [t]);
 
   const create = async (kind: ProjectKind) => {
     setCreating(true);
@@ -52,7 +56,7 @@ export function SignedInHome() {
       const project = await api.createProject(kind === "house" ? "My house" : "Living room", kind);
       router.push(`/planner/${project.id}`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : `Couldn't create a ${kind}`);
+      setError(e instanceof ApiError ? e.message : t("home.createFailed"));
       setCreating(false);
     }
   };
@@ -96,7 +100,7 @@ export function SignedInHome() {
           <div className="home-mobile-brand">
             <AppLogo />
           </div>
-          <p>{now?.toLocaleDateString("en-MY", { weekday: "long", day: "numeric", month: "long" }) ?? " "}</p>
+          <p>{now?.toLocaleDateString(LOCALE_LABELS[locale].dateLocale, { weekday: "long", day: "numeric", month: "long" }) ?? " "}</p>
           <div>
             <span className="app-avatar" title={user?.name}>
               {user?.initials}
@@ -107,15 +111,13 @@ export function SignedInHome() {
           <div className="home-greeting">
             <div>
               <span className="section-index">
-                {now ? greeting(now.getHours()) : "HELLO"}, {(user?.firstName ?? "").toUpperCase()}
+                {now ? t(greetingKey(now.getHours())) : t("home.greet.hello")}, {(user?.firstName ?? "").toUpperCase()}
               </span>
               <h1>
-                What are we
-                <br />
-                making fit today?
+                <Lines text={t("home.title")} />
               </h1>
             </div>
-            <p>Start with the shape of your room, or continue one you&apos;ve already been planning.</p>
+            <p>{t("home.lead")}</p>
           </div>
 
           {error && <p className="form-error home-error">{error}</p>}
@@ -131,11 +133,11 @@ export function SignedInHome() {
                 </div>
               </div>
               <div className="home-action__copy">
-                <span className="eyebrow">Start from the room</span>
-                <h2>Plan a new room</h2>
-                <p>Enter exact dimensions or draw the walls, then add furniture from a photo.</p>
+                <span className="eyebrow">{t("home.room.eyebrow")}</span>
+                <h2>{t("home.room.title")}</h2>
+                <p>{t("home.room.body")}</p>
                 <b>
-                  {creating ? "Creating…" : "Open room editor"} <Icon name="arrow" />
+                  {creating ? t("home.creating") : t("home.room.cta")} <Icon name="arrow" />
                 </b>
               </div>
             </button>
@@ -149,32 +151,32 @@ export function SignedInHome() {
                 </div>
               </div>
               <div className="home-action__copy">
-                <span className="eyebrow">Whole home</span>
-                <h2>Plan a house</h2>
-                <p>Add several rooms side by side, then arrange furniture across them in 2D, 3D or walk-through.</p>
+                <span className="eyebrow">{t("home.house.eyebrow")}</span>
+                <h2>{t("home.house.title")}</h2>
+                <p>{t("home.house.body")}</p>
                 <b>
-                  {creating ? "Creating…" : "Open house editor"} <Icon name="arrow" />
+                  {creating ? t("home.creating") : t("home.house.cta")} <Icon name="arrow" />
                 </b>
               </div>
             </button>
           </div>
 
-          <SectionHead index="YOUR SPACES" title="Rooms" id="rooms" addLabel="New room" onAdd={createRoom} disabled={creating} />
+          <SectionHead index={t("home.rooms.index")} title={t("home.rooms.title")} id="rooms" addLabel={t("home.rooms.new")} onAdd={createRoom} disabled={creating} />
           <div className="room-cards">
-            {projects === null && !error && <p className="home-loading">Loading your rooms…</p>}
+            {projects === null && !error && <p className="home-loading">{t("home.rooms.loading")}</p>}
             {rooms.map((p) => (
               <ProjectCard key={p.id} project={p} {...actions(p)} />
             ))}
             <button className="room-card room-card--new" type="button" onClick={createRoom} disabled={creating}>
               <div>
                 <span>+</span>
-                <h3>New room</h3>
-                <p>Enter its size or draw the walls</p>
+                <h3>{t("home.rooms.new")}</h3>
+                <p>{t("home.rooms.newHint")}</p>
               </div>
             </button>
           </div>
 
-          <SectionHead index="WHOLE HOMES" title="Houses" id="houses" addLabel="New house" onAdd={createHouse} disabled={creating} />
+          <SectionHead index={t("home.houses.index")} title={t("home.houses.title")} id="houses" addLabel={t("home.houses.new")} onAdd={createHouse} disabled={creating} />
           <div className="room-cards">
             {houses.map((p) => (
               <ProjectCard key={p.id} project={p} {...actions(p)} />
@@ -182,13 +184,13 @@ export function SignedInHome() {
             <button className="room-card room-card--new" type="button" onClick={createHouse} disabled={creating}>
               <div>
                 <span>+</span>
-                <h3>New house</h3>
-                <p>Several rooms in one plan</p>
+                <h3>{t("home.houses.new")}</h3>
+                <p>{t("home.houses.newHint")}</p>
               </div>
             </button>
           </div>
 
-          <SectionHead index="RECENTLY ADDED" title="Your furniture" id="furniture" addLabel="Add furniture" onAdd={addFurniture} disabled={creating} />
+          <SectionHead index={t("home.furniture.index")} title={t("home.furniture.title")} id="furniture" addLabel={t("home.furniture.add")} onAdd={addFurniture} disabled={creating} />
           <div className="room-cards">
             {furniture.map((f) => (
               <div className="project-card" key={`${f.projectId}-${f.id}`}>
@@ -209,10 +211,10 @@ export function SignedInHome() {
                       <h3>{f.name}</h3>
                       <p>
                         {f.room}
-                        {f.priceRM !== null ? ` · RM ${f.priceRM.toLocaleString("en-MY")}` : ""}
+                        {f.priceRM !== null ? ` · RM ${f.priceRM.toLocaleString(LOCALE_LABELS[locale].dateLocale)}` : ""}
                       </p>
                     </div>
-                    <Status type={f.modelUrl ? "fits" : "tight"}>{f.modelUrl ? "3D model" : "Box"}</Status>
+                    <Status type={f.modelUrl ? "fits" : "tight"}>{f.modelUrl ? t("home.furniture.model") : t("home.furniture.box")}</Status>
                   </div>
                 </Link>
               </div>
@@ -220,8 +222,8 @@ export function SignedInHome() {
             <button className="room-card room-card--new" type="button" onClick={addFurniture} disabled={creating}>
               <div>
                 <span>+</span>
-                <h3>Add furniture</h3>
-                <p>From a photo, screenshot or listing</p>
+                <h3>{t("home.furniture.add")}</h3>
+                <p>{t("home.furniture.addHint")}</p>
               </div>
             </button>
           </div>
@@ -236,23 +238,18 @@ export function SignedInHome() {
 }
 
 function Hi3dCard({ status, modelCount }: { status: ServiceStatusDto | null; modelCount: number }) {
+  const { t } = useI18n();
   return (
     <aside className="usage-card">
       <div className="usage-card__top">
         <Icon name="spark" />
-        <span>HI3D MODELS</span>
+        <span>{t("home.usage.label")}</span>
       </div>
-      <h3>
-        {modelCount} true-size {modelCount === 1 ? "model" : "models"} in your rooms
-      </h3>
+      <h3>{t("home.usage.models", { n: modelCount, unit: modelCount === 1 ? t("home.usage.model") : t("home.usage.modelsPlural") })}</h3>
       <p>
-        {status === null
-          ? "Checking services…"
-          : status.hi3d
-            ? "Hi3D is connected: photos become 3D models automatically."
-            : "Hi3D API isn't connected on this server. Generate in Hi3D Agent and upload the GLB."}
+        {status === null ? t("home.usage.checking") : status.hi3d ? t("home.usage.connected") : t("home.usage.off")}
       </p>
-      <p>{status && !status.llm ? "AI size reading is off: you'll type sizes in." : status ? "AI reads sizes from photos and listings." : ""}</p>
+      <p>{status && !status.llm ? t("home.usage.llmOff") : status ? t("home.usage.llmOn") : ""}</p>
     </aside>
   );
 }

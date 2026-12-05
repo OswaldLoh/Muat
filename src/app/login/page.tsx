@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { getT } from "@/presentation/i18n/server";
 import { LoginForm } from "@/presentation/login/login-form";
 
-export const metadata: Metadata = { title: "Sign in · Muat" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: `${(await getT())("auth.signin.title")} · Muat` };
+}
 
 export default function LoginPage() {
   return (

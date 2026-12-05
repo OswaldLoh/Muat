@@ -6,41 +6,44 @@ import { checkFit } from "@/domain/fit-check/fit-check";
 import { roomInterior } from "@/domain/plan/rooms";
 import { planBounds } from "@/domain/plan/snapping";
 import type { ProjectDto } from "../editor/api";
+import { useT } from "../i18n/provider";
+import type { Translate } from "../i18n/translate";
 import { PlanSvg } from "../editor/panels/plan-svg";
 import { Icon } from "../ui/icon";
 import { Status } from "../ui/primitives";
 
-export function edited(iso: string) {
+export function edited(iso: string, t: Translate) {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (minutes < 1) return "Edited just now";
-  if (minutes < 60) return `Edited ${minutes} min ago`;
+  if (minutes < 1) return t("card.edited.now");
+  if (minutes < 60) return t("card.edited.min", { n: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `Edited ${hours} h ago`;
+  if (hours < 24) return t("card.edited.hour", { n: hours });
   const days = Math.round(hours / 24);
-  return days === 1 ? "Edited yesterday" : `Edited ${days} days ago`;
+  return days === 1 ? t("card.edited.yesterday") : t("card.edited.days", { n: days });
 }
 
-function sizeLabel(p: ProjectDto) {
+function sizeLabel(p: ProjectDto, t: Translate) {
   const rooms = p.plan.rooms ?? [];
   if (p.kind === "house") {
     const area = rooms.reduce((sum, r) => {
       const b = roomInterior(p.plan, r);
       return sum + ((b.max.x - b.min.x) * (b.max.y - b.min.y)) / 10000;
     }, 0);
-    return rooms.length ? `${rooms.length} ${rooms.length === 1 ? "room" : "rooms"} · ${area.toFixed(1)} m²` : "No rooms yet";
+    return rooms.length ? `${t(rooms.length === 1 ? "card.rooms.one" : "card.rooms.many", { n: rooms.length })} · ${area.toFixed(1)} m²` : t("card.noRooms");
   }
   const b = planBounds(p.plan);
-  if (!b) return "No walls yet";
-  const t = p.plan.walls[0]?.thickness ?? 0;
-  return `${((b.max.x - b.min.x - t) / 100).toFixed(1)} × ${((b.max.y - b.min.y - t) / 100).toFixed(1)} m`;
+  if (!b) return t("card.noWalls");
+  const th = p.plan.walls[0]?.thickness ?? 0;
+  return `${((b.max.x - b.min.x - th) / 100).toFixed(1)} × ${((b.max.y - b.min.y - th) / 100).toFixed(1)} m`;
 }
 
 function FitChip({ project }: { project: ProjectDto }) {
-  if (project.plan.furniture.length === 0) return <Status type="tight">Empty</Status>;
+  const t = useT();
+  if (project.plan.furniture.length === 0) return <Status type="tight">{t("card.empty")}</Status>;
   const report = checkFit(project.plan);
-  if (report.status === "fits") return <Status type="fits">Fits</Status>;
+  if (report.status === "fits") return <Status type="fits">{t("card.fits")}</Status>;
   const n = report.issues.length;
-  return <Status type={report.status === "tight" ? "tight" : "fail"}>{`${n} ${n === 1 ? "issue" : "issues"}`}</Status>;
+  return <Status type={report.status === "tight" ? "tight" : "fail"}>{t(n === 1 ? "card.issue.one" : "card.issue.many", { n })}</Status>;
 }
 
 /** Project card with a ⋯ menu: open, rename, duplicate, delete. */
@@ -55,6 +58,7 @@ export function ProjectCard({
   onDuplicate: () => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
+  const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,27 +86,27 @@ export function ProjectCard({
       await action();
       setDialog(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      setError(e instanceof Error ? e.message : t("card.error"));
     } finally {
       setBusy(false);
     }
   };
 
   const href = `/planner/${project.id}`;
-  const noun = project.kind === "house" ? "house" : "room";
+  const noun = project.kind === "house" ? t("card.noun.house") : t("card.noun.room");
 
   return (
     <div className="project-card">
       <Link href={href} className="room-card">
         <div className="room-card__preview room-card__preview--plan">
-          <PlanSvg plan={project.plan} className="room-card__svg" label={`Plan of ${project.name}`} />
-          <small>{sizeLabel(project)}</small>
+          <PlanSvg plan={project.plan} className="room-card__svg" label={t("card.planOf", { name: project.name })} />
+          <small>{sizeLabel(project, t)}</small>
         </div>
         <div className="room-card__copy">
           <div>
             <h3>{project.name}</h3>
             <p>
-              {project.plan.furniture.length} items · {edited(project.updatedAt)}
+              {t("card.items", { n: project.plan.furniture.length })} · {edited(project.updatedAt, t)}
             </p>
           </div>
           <FitChip project={project} />
@@ -113,7 +117,7 @@ export function ProjectCard({
         <button
           type="button"
           className="card-menu__trigger"
-          aria-label={`Options for ${project.name}`}
+          aria-label={t("card.options", { name: project.name })}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((o) => !o)}
@@ -123,10 +127,10 @@ export function ProjectCard({
         {menuOpen && (
           <div className="card-menu__list" role="menu">
             <Link role="menuitem" href={href}>
-              Open
+              {t("card.open")}
             </Link>
             <button role="menuitem" type="button" onClick={() => (setMenuOpen(false), setDialog("rename"))}>
-              Rename
+              {t("card.rename")}
             </button>
             <button
               role="menuitem"
@@ -137,10 +141,10 @@ export function ProjectCard({
                 void run(onDuplicate);
               }}
             >
-              Duplicate
+              {t("card.duplicate")}
             </button>
             <button role="menuitem" type="button" className="card-menu__danger" onClick={() => (setMenuOpen(false), setDialog("delete"))}>
-              Delete {noun}
+              {t("card.delete", { noun })}
             </button>
           </div>
         )}
@@ -157,21 +161,18 @@ export function ProjectCard({
         />
       )}
       {dialog === "delete" && (
-        <div className="flow-overlay" role="dialog" aria-modal="true" aria-label={`Delete ${project.name}`} onKeyDown={(e) => e.key === "Escape" && setDialog(null)}>
+        <div className="flow-overlay" role="dialog" aria-modal="true" aria-label={t("card.delete", { noun })} onKeyDown={(e) => e.key === "Escape" && setDialog(null)}>
           <div className="confirm-panel">
-            <span className="eyebrow">Delete {noun}</span>
-            <h2>Delete “{project.name}”?</h2>
-            <p>
-              This removes the {noun}, its furniture and its share link. Anyone with the link will no longer be able to open it. This
-              can&apos;t be undone.
-            </p>
+            <span className="eyebrow">{t("card.delete", { noun })}</span>
+            <h2>{t("card.delete.title", { name: project.name })}</h2>
+            <p>{t("card.delete.body", { noun })}</p>
             {error && <p className="form-error">{error}</p>}
             <div className="confirm-panel__actions">
               <button className="app-button app-button--secondary" type="button" onClick={() => setDialog(null)} autoFocus>
-                Cancel
+                {t("card.cancel")}
               </button>
               <button className="app-button app-button--danger" type="button" disabled={busy} onClick={() => run(onDelete)}>
-                {busy ? "Deleting…" : `Delete ${noun}`}
+                {busy ? t("card.deleting") : t("card.delete", { noun })}
               </button>
             </div>
           </div>
@@ -196,27 +197,28 @@ function RenameDialog({
   onCancel: () => void;
   onSave: (name: string) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState(initial);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (name.trim()) onSave(name.trim());
   };
   return (
-    <div className="flow-overlay" role="dialog" aria-modal="true" aria-label={`Rename ${noun}`} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
+    <div className="flow-overlay" role="dialog" aria-modal="true" aria-label={t("card.rename.eyebrow", { noun })} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
       <form className="confirm-panel" onSubmit={submit}>
-        <span className="eyebrow">Rename {noun}</span>
-        <h2>New name</h2>
+        <span className="eyebrow">{t("card.rename.eyebrow", { noun })}</span>
+        <h2>{t("card.rename.title")}</h2>
         <label className="confirm-panel__field">
-          <span>Name</span>
+          <span>{t("card.rename.field")}</span>
           <input value={name} maxLength={120} autoFocus onChange={(e) => setName(e.target.value)} />
         </label>
         {error && <p className="form-error">{error}</p>}
         <div className="confirm-panel__actions">
           <button className="app-button app-button--secondary" type="button" onClick={onCancel}>
-            Cancel
+            {t("card.cancel")}
           </button>
           <button className="app-button app-button--primary" type="submit" disabled={busy || !name.trim()}>
-            {busy ? "Saving…" : "Save"} <Icon name="arrow" size={16} />
+            {busy ? t("card.saving") : t("card.save")} <Icon name="arrow" size={16} />
           </button>
         </div>
       </form>

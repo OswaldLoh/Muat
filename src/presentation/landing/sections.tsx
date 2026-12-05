@@ -1,77 +1,78 @@
 import Link from "next/link";
+import { getT } from "../i18n/server";
+import { Lines } from "../i18n/lines";
 import { Icon } from "../ui/icon";
 import { Brand, Button, PoweredByHi3D } from "../ui/primitives";
 import { FitDiagram, ModelDiagram, RoomDiagram } from "./diagrams";
+import { Reveal } from "./reveal";
 import { RoomEditorPreview } from "./room-editor-preview";
 
-export function Hero() {
+export async function Hero() {
+  const t = await getT();
   return (
     <>
       <section className="hero ruled">
         <div className="shell hero__inner">
           <div className="hero__copy">
-            <div className="kicker">
-              <span>01</span> Furniture that fits your life
+            <div className="kicker hero__in" style={{ "--i": 0 } as React.CSSProperties}>
+              <span>01</span> {t("hero.kicker")}
             </div>
-            <h1>See it fit before you buy it.</h1>
-            <p className="hero__body">
-              Snap any sofa, table or wardrobe — in store or from a listing. Muat turns it into a true-to-size 3D model
-              and places it in your room, so you know it fits before you pay.
+            <h1 className="hero__in" style={{ "--i": 1 } as React.CSSProperties}>
+              {t("hero.title")}
+            </h1>
+            <p className="hero__body hero__in" style={{ "--i": 2 } as React.CSSProperties}>
+              {t("hero.body")}
             </p>
-            <div className="hero__buttons">
-              <Button href="/app">Try the room planner</Button>
+            <div className="hero__buttons hero__in" style={{ "--i": 3 } as React.CSSProperties}>
+              <Button href="/signup">{t("hero.cta")}</Button>
               <Button href="#sellers" variant="secondary">
-                For furniture sellers
+                {t("hero.ctaSellers")}
               </Button>
             </div>
-            <div className="powered">
-              <Icon name="spark" size={15} /> Powered by <b>Hi3D</b>
-              <span /> Used by 40+ Malaysian sellers
+            <p className="hero__note-free hero__in" style={{ "--i": 4 } as React.CSSProperties}>
+              <Icon name="check" size={14} /> {t("hero.note")}
+            </p>
+            <div className="powered hero__in" style={{ "--i": 5 } as React.CSSProperties}>
+              <Icon name="spark" size={15} /> {t("hero.powered")} <b>Hi3D</b>
+              <span /> {t("hero.used")}
             </div>
           </div>
-          <div className="hero__visual">
+          <div className="hero__visual hero__in hero__in--visual" style={{ "--i": 2 } as React.CSSProperties}>
             <div className="browser">
               <div className="browser__top">
                 <i />
                 <i />
                 <i />
-                <span>app.muat.my/rooms/living-room</span>
+                <span>{t("preview.url")}</span>
               </div>
               <RoomEditorPreview />
             </div>
             <div className="hero__note">
-              Your room. The real dimensions.
-              <br />A confident yes.
+              <Lines text={t("hero.caption")} />
             </div>
           </div>
         </div>
       </section>
       <section className="metrics">
         <div className="shell metrics__grid">
-          <div>
+          <Reveal>
             <strong>32%</strong>
             <span>
-              fewer returns for
-              <br />
-              pilot sellers
+              <Lines text={t("metrics.returns")} />
             </span>
-          </div>
-          <div>
-            <strong>1 in 3</strong>
+          </Reveal>
+          <Reveal delay={90}>
+            <strong>{t("metrics.caught.value")}</strong>
             <span>
-              buyers caught a fit problem
-              <br />
-              before paying
+              <Lines text={t("metrics.caught")} />
             </span>
-          </div>
-          <div>
-            <strong>~60 s</strong>
+          </Reveal>
+          <Reveal delay={180}>
+            <strong>{t("metrics.time.value")}</strong>
             <span>
-              from photo to
-              <br />
-              3D model
+              <Lines text={t("metrics.time")} />
             </span>
-          </div>
+          </Reveal>
         </div>
       </section>
     </>
@@ -80,11 +81,12 @@ export function Hero() {
 
 const sellerNames = ["Jati Muar Living", "Rumah Rotan Co.", "Seri Perabot", "Teak & Tenun", "Lantai Home", "Perabot Ah Seng"];
 
-export function LogoCloud() {
+export async function LogoCloud() {
+  const t = await getT();
   return (
     <section className="logos ruled">
       <div className="logos__label-wrap">
-        <p className="section-label">Trusted by furniture sellers from Muar to Penang</p>
+        <p className="section-label">{t("logos.label")}</p>
       </div>
       <div className="logos__ticker">
         <div className="logos__track">
@@ -102,67 +104,48 @@ export function LogoCloud() {
   );
 }
 
-const features = [
-  {
-    n: "01",
-    eyebrow: "Create your space",
-    title: "Bring your real room.",
-    body: "Scan with LiDAR, import a KIRI Engine model, or draw it wall by wall. One real-world measurement keeps everything true to scale.",
-    points: ["Doors, windows and fixtures detected", "Calibrated to exact centimetres", "Works without a LiDAR device"],
-    visual: <RoomDiagram />,
-  },
-  {
-    n: "02",
-    eyebrow: "From photo to model",
-    title: "Snap it, Hi3D builds it.",
-    body: "Use a store photo or marketplace screenshot. AI reads the product details, then Hi3D builds and scales your model to the exact size.",
-    points: ["Shopee, Lazada, IKEA and more", "AI-filled dimensions you can verify", "Accurate texture and colour"],
-    visual: <ModelDiagram />,
-  },
-  {
-    n: "03",
-    eyebrow: "Know before checkout",
-    title: "Fit check before you pay.",
-    body: "Muat checks more than the wall. See tight walkways, blocked door swings, furniture overlaps and delivery access before money changes hands.",
-    points: ["Clear, explainable fit results", "Compare options side by side", "Share with the seller to confirm"],
-    visual: <FitDiagram />,
-  },
-];
-
-export function Features() {
+export async function Features() {
+  const t = await getT();
+  const features = [
+    { n: "01", key: "feature1", visual: <RoomDiagram /> },
+    { n: "02", key: "feature2", visual: <ModelDiagram /> },
+    { n: "03", key: "feature3", visual: <FitDiagram /> },
+  ] as const;
   return (
     <section className="features ruled" id="how">
       <div className="shell">
-        <div className="section-head">
-          <div>
-            <span className="section-index">02 / HOW IT WORKS</span>
-            <h2>
-              Made for real homes,
-              <br />
-              not perfect floor plans.
-            </h2>
+        <Reveal>
+          <div className="section-head">
+            <div>
+              <span className="section-index">{t("features.index")}</span>
+              <h2>
+                <Lines text={t("features.title")} />
+              </h2>
+            </div>
+            <p>{t("features.intro")}</p>
           </div>
-          <p>From a Cheras condo to a rented room in Bukit Jalil, Muat brings confidence to every centimetre.</p>
-        </div>
+        </Reveal>
         <div className="feature-list">
           {features.map((feature, index) => (
-            <article className={`feature ${index % 2 ? "feature--reverse" : ""}`} key={feature.title}>
-              <div className="feature__visual">{feature.visual}</div>
-              <div className="feature__copy">
-                <span className="feature__number">{feature.n}</span>
-                <p className="eyebrow">{feature.eyebrow}</p>
-                <h3>{feature.title}</h3>
-                <p>{feature.body}</p>
-                <ul>
-                  {feature.points.map((point) => (
-                    <li key={point}>
-                      <Icon name="check" size={15} />
-                      {point}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </article>
+            <Reveal key={feature.key}>
+              <article className={`feature ${index % 2 ? "feature--reverse" : ""}`}>
+                <div className="feature__visual">{feature.visual}</div>
+                <div className="feature__copy">
+                  <span className="feature__number">{feature.n}</span>
+                  <p className="eyebrow">{t(`${feature.key}.eyebrow`)}</p>
+                  <h3>{t(`${feature.key}.title`)}</h3>
+                  <p>{t(`${feature.key}.body`)}</p>
+                  <ul>
+                    {(["p1", "p2", "p3"] as const).map((p) => (
+                      <li key={p}>
+                        <Icon name="check" size={15} />
+                        {t(`${feature.key}.${p}`)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </article>
+            </Reveal>
           ))}
         </div>
       </div>
@@ -170,169 +153,38 @@ export function Features() {
   );
 }
 
-export function SellerProcess() {
+export async function SellerProcess() {
+  const t = await getT();
+  const steps = [
+    { n: "01", icon: "layers", key: "sellers.step1" },
+    { n: "02", icon: "spark", key: "sellers.step2" },
+    { n: "03", icon: "scan", key: "sellers.step3" },
+  ] as const;
   return (
     <section className="seller-process" id="sellers">
       <div className="shell">
-        <div className="seller-process__intro">
-          <span className="section-index">03 / FOR SELLERS</span>
+        <Reveal className="seller-process__intro">
+          <span className="section-index">{t("sellers.index")}</span>
           <h2>
-            Fewer returns in
-            <br />
-            three simple steps.
+            <Lines text={t("sellers.title")} />
           </h2>
-          <p>Turn product photos into an interactive showroom. Give buyers the confidence to say yes.</p>
+          <p>{t("sellers.intro")}</p>
           <Button href="#pricing" variant="light">
-            Explore Muat for sellers
+            {t("sellers.cta")}
           </Button>
-        </div>
+        </Reveal>
         <div className="seller-steps">
-          <article>
-            <span>01</span>
-            <div className="step-icon">
-              <Icon name="layers" size={28} />
-            </div>
-            <h3>Add your product</h3>
-            <p>Upload photos, price and exact W × D × H dimensions.</p>
-          </article>
-          <article>
-            <span>02</span>
-            <div className="step-icon">
-              <Icon name="spark" size={28} />
-            </div>
-            <h3>Hi3D builds the model</h3>
-            <p>A polished, true-to-scale 3D model is ready in your catalogue.</p>
-          </article>
-          <article>
-            <span>03</span>
-            <div className="step-icon">
-              <Icon name="scan" size={28} />
-            </div>
-            <h3>Put a QR tag in store</h3>
-            <p>Buyers try the exact item at home and send you a room snapshot.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function Testimonials() {
-  return (
-    <section className="testimonials ruled">
-      <div className="shell">
-        <span className="section-index">04 / STORIES</span>
-        <div className="quote-main">
-          <div className="quote-mark">“</div>
-          <blockquote>
-            I measured my condo wall wrong by 15 cm. Muat caught it before I paid for the sofa — that&apos;s RM 1,300 I
-            didn&apos;t have to fight to refund.
-          </blockquote>
-          <div className="person">
-            <span>AR</span>
-            <p>
-              <b>Aina Rahman</b>
-              <small>Homeowner, Cheras</small>
-            </p>
-          </div>
-        </div>
-        <div className="quote-grid">
-          <article>
-            <blockquote>
-              “Planned my whole rented room in Bukit Jalil on my phone. The desk and wardrobe fit on the first try.”
-            </blockquote>
-            <div className="person">
-              <span>DT</span>
-              <p>
-                <b>Daniel Tan</b>
-                <small>Student, Bukit Jalil</small>
-              </p>
-            </div>
-          </article>
-          <article>
-            <blockquote>“Exchange requests dropped by a third after we added Muat QR tags to our showroom.”</blockquote>
-            <div className="person">
-              <span>HO</span>
-              <p>
-                <b>Encik Hafiz Osman</b>
-                <small>Owner, Jati Muar Living</small>
-              </p>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const plans = [
-  {
-    name: "Buyer",
-    price: "Free",
-    desc: "For anyone planning a room.",
-    cta: "Start planning",
-    href: "/app",
-    features: ["Unlimited rooms", "5 AI furniture models / month", "Full fit check", "Share to WhatsApp"],
-  },
-  {
-    name: "Seller",
-    price: "RM 99",
-    suffix: "/ month",
-    desc: "For independent furniture sellers.",
-    cta: "Start 14-day trial",
-    href: "#top",
-    featured: true,
-    features: ["50 product models / month", "Hosted catalogue page", "Printable QR tags", "Customer room confirmations"],
-  },
-  {
-    name: "Showroom",
-    price: "RM 299",
-    suffix: "/ month",
-    desc: "For teams with multiple outlets.",
-    cta: "Talk to us",
-    href: "mailto:hello@muat.my",
-    features: ["Unlimited product models", "Multiple outlets and teams", "Fit-issue analytics", "Priority support"],
-  },
-];
-
-export function Pricing() {
-  return (
-    <section className="pricing ruled" id="pricing">
-      <div className="shell">
-        <div className="section-head section-head--pricing">
-          <div>
-            <span className="section-index">05 / PRICING</span>
-            <h2>
-              Start with a room.
-              <br />
-              Grow into a showroom.
-            </h2>
-          </div>
-          <p>No setup fees. Seller plans include a 14-day trial. All prices in Malaysian Ringgit.</p>
-        </div>
-        <div className="plans">
-          {plans.map((plan) => (
-            <article className={`plan-card ${plan.featured ? "plan-card--featured" : ""}`} key={plan.name}>
-              {plan.featured && <div className="recommended">Recommended</div>}
-              <p className="eyebrow">{plan.name}</p>
-              <div className="plan-card__price">
-                {plan.price}
-                <small>{plan.suffix}</small>
-              </div>
-              <p className="plan-card__desc">{plan.desc}</p>
-              <Link href={plan.href} className="plan-card__button">
-                {plan.cta}
-                <Icon name="arrow" />
-              </Link>
-              <ul>
-                {plan.features.map((feature) => (
-                  <li key={feature}>
-                    <Icon name="check" size={15} />
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-            </article>
+          {steps.map((step, i) => (
+            <Reveal key={step.n} delay={i * 110}>
+              <article>
+                <span>{step.n}</span>
+                <div className="step-icon">
+                  <Icon name={step.icon} size={28} />
+                </div>
+                <h3>{t(`${step.key}.title`)}</h3>
+                <p>{t(`${step.key}.body`)}</p>
+              </article>
+            </Reveal>
           ))}
         </div>
       </div>
@@ -340,33 +192,136 @@ export function Pricing() {
   );
 }
 
-export function Closing() {
+export async function Testimonials() {
+  const t = await getT();
   return (
-    <section className="closing">
-      <div className="closing__lines" />
-      <div className="shell closing__inner">
-        <div className="kicker kicker--inverse">
-          <span>07</span> Ready when your room is
-        </div>
-        <h2>
-          Muat tak?
-          <br />
-          Find out before you pay.
-        </h2>
-        <div className="closing__actions">
-          <Button href="/app" variant="light">
-            Try the room planner
-          </Button>
-          <Button href="#sellers" variant="secondary">
-            For furniture sellers
-          </Button>
+    <section className="testimonials ruled">
+      <div className="shell">
+        <span className="section-index">{t("stories.index")}</span>
+        <Reveal>
+          <div className="quote-main">
+            <div className="quote-mark">“</div>
+            <blockquote>{t("stories.main")}</blockquote>
+            <div className="person">
+              <span>AR</span>
+              <p>
+                <b>Aina Rahman</b>
+                <small>{t("stories.main.role")}</small>
+              </p>
+            </div>
+          </div>
+        </Reveal>
+        <div className="quote-grid">
+          <Reveal>
+            <article>
+              <blockquote>{t("stories.q2")}</blockquote>
+              <div className="person">
+                <span>DT</span>
+                <p>
+                  <b>{t("stories.q2.name")}</b>
+                  <small>{t("stories.q2.role")}</small>
+                </p>
+              </div>
+            </article>
+          </Reveal>
+          <Reveal delay={110}>
+            <article>
+              <blockquote>{t("stories.q3")}</blockquote>
+              <div className="person">
+                <span>HO</span>
+                <p>
+                  <b>{t("stories.q3.name")}</b>
+                  <small>{t("stories.q3.role")}</small>
+                </p>
+              </div>
+            </article>
+          </Reveal>
         </div>
       </div>
     </section>
   );
 }
 
-export function Footer() {
+export async function Pricing() {
+  const t = await getT();
+  const plans = [
+    { key: "plan.buyer", price: t("plan.buyer.price"), suffix: "", href: "/signup", featured: false },
+    { key: "plan.seller", price: "RM 99", suffix: t("pricing.month"), href: "/signup", featured: true },
+    { key: "plan.showroom", price: "RM 299", suffix: t("pricing.month"), href: "mailto:hello@muat.my", featured: false },
+  ] as const;
+  return (
+    <section className="pricing ruled" id="pricing">
+      <div className="shell">
+        <Reveal>
+          <div className="section-head section-head--pricing">
+            <div>
+              <span className="section-index">{t("pricing.index")}</span>
+              <h2>
+                <Lines text={t("pricing.title")} />
+              </h2>
+            </div>
+            <p>{t("pricing.intro")}</p>
+          </div>
+        </Reveal>
+        <div className="plans">
+          {plans.map((plan, i) => (
+            <Reveal key={plan.key} delay={i * 100}>
+              <article className={`plan-card ${plan.featured ? "plan-card--featured" : ""}`}>
+                {plan.featured && <div className="recommended">{t("pricing.recommended")}</div>}
+                <p className="eyebrow">{t(`${plan.key}.name`)}</p>
+                <div className="plan-card__price">
+                  {plan.price}
+                  <small>{plan.suffix}</small>
+                </div>
+                <p className="plan-card__desc">{t(`${plan.key}.desc`)}</p>
+                <Link href={plan.href} className="plan-card__button">
+                  {t(`${plan.key}.cta`)}
+                  <Icon name="arrow" />
+                </Link>
+                <ul>
+                  {(["f1", "f2", "f3", "f4"] as const).map((f) => (
+                    <li key={f}>
+                      <Icon name="check" size={15} />
+                      {t(`${plan.key}.${f}`)}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export async function Closing() {
+  const t = await getT();
+  return (
+    <section className="closing">
+      <div className="closing__lines" />
+      <Reveal className="shell closing__inner">
+        <div className="kicker kicker--inverse">
+          <span>07</span> {t("closing.kicker")}
+        </div>
+        <h2>
+          <Lines text={t("closing.title")} />
+        </h2>
+        <div className="closing__actions">
+          <Button href="/signup" variant="light">
+            {t("hero.cta")}
+          </Button>
+          <Button href="#sellers" variant="secondary">
+            {t("hero.ctaSellers")}
+          </Button>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+export async function Footer() {
+  const t = await getT();
   return (
     <footer className="footer">
       <div className="shell">
@@ -374,42 +329,32 @@ export function Footer() {
           <div className="footer__brand">
             <Brand href="#top" />
             <p>
-              Muat Technologies
-              <br />
-              Kuala Lumpur, Malaysia
+              <Lines text={t("footer.company")} />
             </p>
             <a href="mailto:hello@muat.my">hello@muat.my</a>
             <PoweredByHi3D className="powered powered--footer" size={14} />
           </div>
           <div className="footer__links">
             <div>
-              <b>Product</b>
-              <Link href="/app">Room planner</Link>
-              <a href="#how">Fit check</a>
-              <a href="#top">Languages</a>
+              <b>{t("footer.product")}</b>
+              <Link href="/signup">{t("footer.planner")}</Link>
+              <a href="#how">{t("footer.fit")}</a>
             </div>
             <div>
-              <b>Sellers</b>
-              <a href="#sellers">Catalogue</a>
-              <a href="#sellers">QR tags</a>
-              <a href="#pricing">Pricing</a>
+              <b>{t("footer.sellers")}</b>
+              <a href="#sellers">{t("footer.catalogue")}</a>
+              <a href="#sellers">{t("footer.qr")}</a>
+              <a href="#pricing">{t("nav.pricing")}</a>
             </div>
             <div>
-              <b>Resources</b>
-              <a href="#faq">FAQ</a>
-              <a href="#top">Privacy</a>
-              <a href="#top">Terms</a>
+              <b>{t("footer.resources")}</b>
+              <a href="#faq">{t("footer.faq")}</a>
             </div>
           </div>
         </div>
         <div className="footer__bottom">
-          <span>© 2026 Muat Technologies</span>
-          <span>Made in Malaysia for Malaysian homes.</span>
-          <div>
-            <a href="#top">Instagram</a>
-            <a href="#top">TikTok</a>
-            <a href="#top">LinkedIn</a>
-          </div>
+          <span>{t("footer.copyright")}</span>
+          <span>{t("footer.made")}</span>
         </div>
       </div>
     </footer>

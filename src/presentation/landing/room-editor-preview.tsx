@@ -1,46 +1,48 @@
+import { getT } from "../i18n/server";
 import { Icon } from "../ui/icon";
 import { Status } from "../ui/primitives";
 
 /** Static editor screenshot used in the landing hero (screen D1 from the design). */
-export function RoomEditorPreview() {
+export async function RoomEditorPreview() {
+  const t = await getT();
   return (
-    <div className="editor" id="demo" aria-label="Muat room editor preview">
+    <div className="editor" id="demo" aria-label={t("preview.aria")}>
       <div className="editor__bar">
         <div className="editor__brand">M</div>
-        <span>Living room — Condo, Cheras</span>
+        <span>{t("preview.title")}</span>
         <div className="editor__view">
           <b>3D</b>
           <span>2D</span>
         </div>
         <button type="button" tabIndex={-1}>
-          <Icon name="measure" size={15} /> Measure
+          <Icon name="measure" size={15} /> {t("preview.measure")}
         </button>
         <button className="editor__share" type="button" tabIndex={-1}>
-          Share
+          {t("preview.share")}
         </button>
       </div>
       <div className="editor__body">
         <aside className="editor__left">
-          <p className="eyebrow">Room layers</p>
+          <p className="eyebrow">{t("preview.layers")}</p>
           <div className="layer">
             <Icon name="scan" size={15} />
-            <span>Walls</span>
+            <span>{t("preview.walls")}</span>
             <small>✓</small>
           </div>
           <div className="layer">
             <Icon name="door" size={15} />
-            <span>Doors &amp; windows</span>
+            <span>{t("preview.doors")}</span>
             <small>3</small>
           </div>
           <div className="layer">
             <Icon name="layers" size={15} />
-            <span>Furniture</span>
+            <span>{t("preview.furniture")}</span>
             <small>4</small>
           </div>
           <div className="item-row item-row--active">
             <div className="item-thumb item-thumb--sofa" />
             <div>
-              <b>3-seater sofa</b>
+              <b>{t("preview.sofa")}</b>
               <span>200 × 88 × 82 cm</span>
             </div>
           </div>
@@ -49,8 +51,8 @@ export function RoomEditorPreview() {
               <Icon name="spark" size={14} />
             </div>
             <div>
-              <b>Rattan armchair</b>
-              <span>Generating 3D model…</span>
+              <b>{t("preview.armchair")}</b>
+              <span>{t("preview.generating")}</span>
             </div>
           </div>
         </aside>
@@ -97,43 +99,43 @@ export function RoomEditorPreview() {
           </div>
           <div className="viewport__caption">
             <span>4.2 × 3.4 m</span>
-            <span>4 items</span>
+            <span>{t("preview.items")}</span>
           </div>
         </div>
         <aside className="editor__right">
           <div className="fit-heading">
             <div>
-              <span className="eyebrow">Room analysis</span>
-              <h3>Fit check</h3>
+              <span className="eyebrow">{t("preview.analysis")}</span>
+              <h3>{t("preview.fitCheck")}</h3>
             </div>
-            <b>3 checks</b>
+            <b>{t("preview.checks")}</b>
           </div>
           <div className="fit-row">
-            <Status type="fits">Fits</Status>
-            <p>Sofa fits the wall</p>
-            <span>12 cm to spare</span>
+            <Status type="fits">{t("diagram.fit.fits")}</Status>
+            <p>{t("preview.row1")}</p>
+            <span>{t("preview.row1.note")}</span>
           </div>
           <div className="fit-row">
-            <Status type="tight">Tight</Status>
-            <p>Walkway is 45 cm</p>
-            <span>60 cm recommended</span>
+            <Status type="tight">{t("diagram.fit.tight")}</Status>
+            <p>{t("preview.row2")}</p>
+            <span>{t("preview.row2.note")}</span>
           </div>
           <div className="fit-row">
-            <Status type="fail">Doesn&apos;t fit</Status>
-            <p>Wardrobe blocks door swing</p>
-            <span>Move it at least 32 cm</span>
+            <Status type="fail">{t("diagram.fit.fail")}</Status>
+            <p>{t("preview.row3")}</p>
+            <span>{t("preview.row3.note")}</span>
           </div>
           <button className="fit-button" type="button" tabIndex={-1}>
-            View full report <Icon name="arrow" />
+            {t("preview.report")} <Icon name="arrow" />
           </button>
         </aside>
       </div>
       <div className="editor__status">
         <span className="saved">
-          <Icon name="check" size={13} /> All changes saved
+          <Icon name="check" size={13} /> {t("preview.saved")}
         </span>
-        <span>Area 14.2 m²</span>
-        <span>Ceiling 2.7 m</span>
+        <span>{t("preview.area")}</span>
+        <span>{t("preview.ceiling")}</span>
       </div>
     </div>
   );
