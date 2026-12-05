@@ -1,7 +1,7 @@
 "use client";
 
 import { Grid } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, events } from "@react-three/fiber";
 import { useMemo } from "react";
 import type { Plan } from "@/domain/plan/plan";
 import { planBounds } from "@/domain/plan/snapping";
@@ -9,6 +9,7 @@ import { fitFor, useEditor, usePlan } from "../store";
 import { OrbitCamera, TopDownCamera } from "./cameras";
 import { FurnitureLayer } from "./furniture";
 import { InteractionLayer } from "./interaction";
+import { gizmoFirst } from "./move-gizmo";
 import { Labels } from "./labels";
 import { RoomFloors } from "./rooms";
 import { COLORS, m } from "./units";
@@ -51,6 +52,8 @@ export function PlanCanvas({ mode, interactive, lockSelector = "#walk-lock" }: {
       // Render only when something changes (camera, plan, model loaded). Walk mode moves every frame.
       frameloop={mode === "walk" ? "always" : "demand"}
       dpr={[1, 1.5]}
+      // Move-arrow hits go first, so they stay grabbable through furniture and walls.
+      events={(store) => ({ ...events(store), filter: gizmoFirst })}
       data-mode={mode}
     >
       <color attach="background" args={[flat ? "#f4f7f5" : mode === "walk" ? "#dfe5e2" : "#e6ebe9"]} />
