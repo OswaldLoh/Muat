@@ -287,13 +287,14 @@ function Stage({ mode }: { mode: Mode }) {
             </div>
             <div className="editor-view" data-label="3D">
               <PlanCanvas mode="3d" interactive />
+              <ResetViewButton />
             </div>
           </>
         ) : (
           // In walk mode a click anywhere on the view captures the mouse and starts walking.
           <div className="editor-view" id={viewMode === "walk" ? LOCK_ID : undefined}>
             <PlanCanvas mode={viewMode} interactive lockSelector={`#${LOCK_ID}`} />
-            {viewMode === "walk" && <WalkOverlay />}
+            {viewMode === "walk" ? <WalkOverlay /> : <ResetViewButton />}
           </div>
         )}
       </div>
@@ -314,6 +315,15 @@ function Stage({ mode }: { mode: Mode }) {
         </div>
       )}
     </>
+  );
+}
+
+/** Round button at the top right of a view: puts the camera back to its default framing of the room. */
+function ResetViewButton() {
+  return (
+    <button type="button" className="view-reset" aria-label="Reset view" title="Reset view" onClick={() => viewEvents.getState().requestFit()}>
+      <Icon name="reset" size={18} />
+    </button>
   );
 }
 

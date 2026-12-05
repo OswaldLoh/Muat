@@ -138,9 +138,53 @@ export function OrbitCamera({ plan }: { plan: Plan }) {
     invalidate(); // on-demand rendering: start the glide
   }, [focus, invalidate]);
 
+  // W A S D (held) move the camera and its orbit target together across the floor, relative to
+  // where the camera faces; Shift moves faster. 3D view only: in Split they pan the 2D plan.
+  const held = useRef(new Set<string>());
+  useEffect(() => {
+    const keys = new Set(["w", "a", "s", "d"]);
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && Boolean(t.closest("input, textarea, select, [contenteditable], [role=dialog]"));
+    const down = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (key === "shift") held.current.add("shift");
+      if (!keys.has(key) || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      if (editorStore.getState().viewMode !== "3d") return;
+      e.preventDefault();
+      held.current.add(key);
+      invalidate();
+    };
+    const up = (e: KeyboardEvent) => held.current.delete(e.key.toLowerCase());
+    const clear = () => held.current.clear();
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+    };
+  }, [invalidate]);
+  const forward = useRef(new Vector3());
+  const right = useRef(new Vector3());
+
   // Glide the orbit target to a focused issue.
-  useFrame(() => {
+  useFrame((_, delta) => {
     const ctl = controls.current;
+    const keys = held.current;
+    if (ctl && (keys.has("w") || keys.has("a") || keys.has("s") || keys.has("d"))) {
+      const f = forward.current.subVectors(ctl.target, ctl.object.position).setY(0);
+      if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+      f.normalize();
+      const r = right.current.set(-f.z, 0, f.x);
+      // Faster when zoomed out, so a big house is as quick to cross as a small room.
+      const speed = (1 + ctl.object.position.distanceTo(ctl.target) * 0.45) * (keys.has("shift") ? 2.5 : 1);
+      const step = speed * Math.min(delta, 0.05);
+      const move = f.multiplyScalar(((keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0)) * step).add(r.multiplyScalar(((keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0)) * step));
+      ctl.object.position.add(move);
+      ctl.target.add(move);
+      ctl.update();
+      invalidate(); // on-demand rendering: keep drawing while a key is held
+    }
     if (!ctl || !target.current) return;
     ctl.target.lerp(target.current, 0.15);
     if (ctl.target.distanceTo(target.current) < 0.01) target.current = null;
