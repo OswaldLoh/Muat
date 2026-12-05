@@ -228,9 +228,9 @@ export async function Pricing() {
 
 const TEAM = [
   { id: "casper", name: "Casper", github: "CasperNg-2004", linkedin: "https://www.linkedin.com/in/ng-yin-hern-02b629391/" },
-  { id: "oswald", name: "Oswald", github: "OswaldLoh", linkedin: null },
-  { id: "gyapxun", name: "Gyap Xun", github: "gx040502", linkedin: null },
-  { id: "sinyen", name: "Sin Yen", github: null, linkedin: null },
+  { id: "oswald", name: "Oswald", github: "OswaldLoh", linkedin: "https://www.linkedin.com/in/oswald-loh-490272229" },
+  { id: "gyapxun", name: "Gyap Xun", github: "gx040502", linkedin: "https://www.linkedin.com/in/tan-gyap-xun-23506536b" },
+  { id: "sinyen", name: "Sin Yen", github: "sinyen04", linkedin: "https://www.linkedin.com/in/yee-sin-yen-832207372/" },
 ] as const;
 
 export async function About() {
