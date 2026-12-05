@@ -5,7 +5,7 @@ import { MAX_MESSAGE_CHARS } from "@/domain/imagine/chat";
 import { ProductSidebar } from "../app-home/product-sidebar";
 import { Icon } from "../ui/icon";
 import { streamImagineReply } from "./imagine-api";
-import { latestOffer, toModelHistory, WorkflowCard, type CardState, type ImagineMessage } from "./imagine-workflow";
+import { latestOffer, newMessageId, toModelHistory, WorkflowCard, type CardState, type ImagineMessage } from "./imagine-workflow";
 
 const EXAMPLES = [
   "A walnut mid-century armchair with a cream boucle seat",
@@ -34,48 +34,63 @@ export function ImagineChat() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  /** Replaces the workflow card of message `index` (Hi3D finished, failed, or was saved). */
-  const updateCard = (index: number, card: CardState) =>
-    setMessages((current) => current.map((m, i) => (i === index ? { ...m, workflow: card } : m)));
+  const replyIdRef = useRef<string | null>(null);
 
-  /** A reply that ended early can leave a "drawing" card spinning: mark it stopped instead. */
-  const settleLast = (current: ImagineMessage[]) => {
-    const last = current.at(-1);
-    if (last?.workflow?.kind !== "drawing") return current;
-    return [...current.slice(0, -1), { ...last, workflow: { kind: "drawFailed" as const, name: last.workflow.name, message: "Drawing was stopped." } }];
+  const patch = (id: string, change: (m: ImagineMessage) => ImagineMessage) =>
+    setMessages((current) => current.map((m) => (m.id === id ? change(m) : m)));
+
+  /**
+   * A card's step changed (Hi3D finished, failed, or the item was saved). A finished model is
+   * announced in a new message at the bottom, so it is seen even if the shopper kept chatting; the
+   * original card shrinks to a one-line pointer.
+   */
+  const updateCard = (id: string, card: CardState) => {
+    if (card.kind !== "ready") return patch(id, (m) => ({ ...m, workflow: card }));
+    stickToBottom.current = true;
+    setMessages((current) => [
+      ...current.map((m) => (m.id === id ? { ...m, workflow: { kind: "built" as const, name: card.name } } : m)),
+      {
+        id: newMessageId(),
+        role: "assistant",
+        content: card.itemId
+          ? `Your 3D model of “${card.name}” is ready and saved to My furniture. Drag it to look around, or scroll to zoom.`
+          : `Your 3D model of “${card.name}” is ready, but saving it to My furniture failed: ${card.saveError}`,
+        workflow: card,
+      },
+    ]);
   };
 
-  const run = async (history: ImagineMessage[]) => {
+  /** A reply that ended early can leave a "drawing" card spinning: mark it stopped instead. */
+  const settle = (m: ImagineMessage): ImagineMessage =>
+    m.workflow?.kind === "drawing" ? { ...m, workflow: { kind: "drawFailed", name: m.workflow.name, message: "Drawing was stopped." } } : m;
+
+  /** Streams the next reply to `history` into its own message, found by id while other cards keep updating. */
+  const run = async (history: ImagineMessage[], appended: ImagineMessage | null) => {
     const controller = new AbortController();
+    const replyId = newMessageId();
     abortRef.current = controller;
+    replyIdRef.current = replyId;
     stickToBottom.current = true;
     setError(null);
     setStatus("streaming");
-    setMessages([...history, { role: "assistant", content: "" }]);
+    setMessages((current) => [...current, ...(appended ? [appended] : []), { id: replyId, role: "assistant", content: "" }]);
     try {
       await streamImagineReply(toModelHistory(history), latestOffer(history), {
         signal: controller.signal,
-        onDelta: (text) =>
-          setMessages((current) => {
-            const last = current.at(-1)!;
-            return [...current.slice(0, -1), { ...last, content: last.content + text }];
-          }),
-        onWorkflow: (workflow) =>
-          setMessages((current) => {
-            const last = current.at(-1)!;
-            return [...current.slice(0, -1), { ...last, workflow }];
-          }),
+        onDelta: (text) => patch(replyId, (m) => ({ ...m, content: m.content + text })),
+        onWorkflow: (workflow) => patch(replyId, (m) => ({ ...m, workflow })),
       });
       setStatus("idle");
     } catch (err) {
       // Drop the empty or partial reply so Retry sends the same history again, unless it already
       // started a workflow step (a Hi3D job must keep its card).
-      setMessages((current) => (current.at(-1)?.workflow ? settleLast(current) : history));
+      setMessages((current) => current.flatMap((m) => (m.id !== replyId ? [m] : m.workflow ? [settle(m)] : [])));
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
       setStatus("error");
     } finally {
-      if (controller.signal.aborted) setMessages(settleLast);
+      if (controller.signal.aborted) patch(replyId, settle);
       if (abortRef.current === controller) abortRef.current = null;
+      if (replyIdRef.current === replyId) replyIdRef.current = null;
       inputRef.current?.focus();
     }
   };
@@ -84,7 +99,8 @@ export function ImagineChat() {
     const content = text.trim();
     if (!content || status === "streaming") return;
     setDraft("");
-    void run([...messages, { role: "user", content }]);
+    const message: ImagineMessage = { id: newMessageId(), role: "user", content };
+    void run([...messages, message], message);
   };
 
   const submit = (event: FormEvent) => {
@@ -100,13 +116,11 @@ export function ImagineChat() {
   };
 
   const stop = () => {
+    const replyId = replyIdRef.current;
     abortRef.current?.abort();
     setStatus("idle");
     // Keep whatever streamed so far; drop the bubble if nothing arrived.
-    setMessages((current) => {
-      const last = current.at(-1);
-      return last?.role === "assistant" && !last.content && !last.workflow ? current.slice(0, -1) : settleLast(current);
-    });
+    if (replyId) setMessages((current) => current.flatMap((m) => (m.id !== replyId ? [m] : !m.content && !m.workflow ? [] : [settle(m)])));
   };
 
   const newChat = () => {
@@ -120,7 +134,7 @@ export function ImagineChat() {
   };
 
   const retry = () => {
-    if (messages.at(-1)?.role === "user") void run(messages);
+    if (messages.at(-1)?.role === "user") void run(messages, null);
   };
 
   const building = messages.some((m) => m.workflow?.kind === "building");
@@ -173,7 +187,7 @@ export function ImagineChat() {
               const pending = streaming && i === messages.length - 1 && message.role === "assistant";
               const bubble = message.content || (pending && !message.workflow);
               return (
-                <Fragment key={i}>
+                <Fragment key={message.id}>
                   {bubble && (
                     <div
                       className={`imagine__msg imagine__msg--${message.role}`}
@@ -183,7 +197,7 @@ export function ImagineChat() {
                       {message.content || <span className="imagine__typing" aria-label="MuatImagine is typing"><i /><i /><i /></span>}
                     </div>
                   )}
-                  {message.workflow && <WorkflowCard card={message.workflow} onChange={(card) => updateCard(i, card)} />}
+                  {message.workflow && <WorkflowCard card={message.workflow} onChange={(card) => updateCard(message.id, card)} />}
                 </Fragment>
               );
             })
