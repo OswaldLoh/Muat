@@ -126,9 +126,9 @@ function RoomFloor({
       >
         <planeGeometry args={[m(w), m(d)]} />
         {flat ? (
-          <meshBasicMaterial color={selected ? "#e3f0f2" : "#fbfaf7"} />
+          <meshBasicMaterial color={selected ? "#cfe7e4" : "#fbfaf7"} />
         ) : (
-          <meshStandardMaterial color={selected ? "#d9ebe6" : COLORS.floor} roughness={0.95} />
+          <meshStandardMaterial color={selected ? "#bfdcd5" : COLORS.floor} roughness={0.95} />
         )}
       </mesh>
       {labelled && flat && (

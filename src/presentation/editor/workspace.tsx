@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { Plan } from "@/domain/plan/plan";
 import { roomInterior } from "@/domain/plan/rooms";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
+import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
 import { AppLogo, Status } from "../ui/primitives";
 import { api, ApiError, type ServiceStatusDto } from "./api";
@@ -16,7 +17,7 @@ import { FitPanel } from "./panels/fit-panel";
 import { floorArea, Inspector } from "./panels/inspector";
 import { ShareDialog } from "./panels/share-dialog";
 import { WalkOverlay } from "./panels/walk-overlay";
-import { viewEvents } from "./scene/view-events";
+import { useViewEvents, viewEvents } from "./scene/view-events";
 import { editorStore, useEditor, useFit, useHistory, usePlan, type Tool, type ViewMode } from "./store";
 
 // WebGL only runs in the browser.
@@ -160,7 +161,7 @@ function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updated
               Fit check {fit.issues.length > 0 && <b>{fit.issues.length}</b>}
             </button>
           </div>
-          {panel === "properties" ? <Inspector status={status} /> : <FitPanel />}
+          <div className="right-panel-body">{panel === "properties" ? <Inspector status={status} /> : <FitPanel />}</div>
         </aside>
       </div>
       {adding && <AddFurnitureFlow status={status} onClose={closeAdd} />}
@@ -270,6 +271,8 @@ const toolHints: Record<Tool, string> = {
 
 function Stage({ mode }: { mode: Mode }) {
   const viewMode = useEditor((s) => s.viewMode);
+  // Split view: the pane that W A S D move (the one last clicked into).
+  const keyView = useViewEvents((s) => s.keyView);
   const tool = useEditor((s) => s.tool);
   const plan = usePlan();
   const stats = roomStats(plan);
@@ -281,17 +284,28 @@ function Stage({ mode }: { mode: Mode }) {
       <div className={`editor-views editor-views--${viewMode}`}>
         {viewMode === "split" ? (
           <>
-            <div className="editor-view" data-label="2D plan">
+            {/* Capture phase: the scene stops some pointer events, but any click into a pane focuses it for W A S D. */}
+            <div
+              className={`editor-view ${keyView === "2d" ? "editor-view--keys" : ""}`}
+              data-label="2D plan"
+              onPointerDownCapture={() => viewEvents.getState().setKeyView("2d")}
+            >
               <PlanCanvas mode="2d" interactive />
             </div>
-            <div className="editor-view" data-label="3D">
+            <div
+              className={`editor-view ${keyView === "3d" ? "editor-view--keys" : ""}`}
+              data-label="3D"
+              onPointerDownCapture={() => viewEvents.getState().setKeyView("3d")}
+            >
               <PlanCanvas mode="3d" interactive />
+              <ResetViewButton />
             </div>
           </>
         ) : (
-          <div className="editor-view">
+          // In walk mode a click anywhere on the view captures the mouse and starts walking.
+          <div className="editor-view" id={viewMode === "walk" ? LOCK_ID : undefined}>
             <PlanCanvas mode={viewMode} interactive lockSelector={`#${LOCK_ID}`} />
-            {viewMode === "walk" && <WalkOverlay lockId={LOCK_ID} />}
+            {viewMode === "walk" ? <WalkOverlay /> : <ResetViewButton />}
           </div>
         )}
       </div>
@@ -308,10 +322,23 @@ function Stage({ mode }: { mode: Mode }) {
               <b>{(stats.ceiling / 100).toFixed(2)} m</b> ceiling
             </span>
           )}
-          {editable && (viewMode === "2d" || viewMode === "split" || tool === "select") && <span className="canvas-hint">{toolHints[tool]}</span>}
+          {editable && (viewMode === "2d" || viewMode === "split" || tool === "select") && (
+            <span className="canvas-hint">
+              {viewMode === "3d" ? "Arrows move the selected item · W A S D to move the camera · R to rotate" : toolHints[tool]}
+            </span>
+          )}
         </div>
       )}
     </>
+  );
+}
+
+/** Round button at the top right of a view: puts the camera back to its default framing of the room. */
+function ResetViewButton() {
+  return (
+    <button type="button" className="view-reset" aria-label="Reset view" title="Reset view" onClick={() => viewEvents.getState().requestFit()}>
+      <Icon name="reset" size={18} />
+    </button>
   );
 }
 
@@ -325,8 +352,8 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
   const drawing = viewMode === "2d" || viewMode === "split";
   const tools: { id: Tool; label: string; key: string; icon: React.ReactNode }[] = [
     { id: "select", label: "Select and move", key: "V", icon: <Icon name="move" size={16} /> },
-    { id: "wall", label: "Draw walls", key: "W", icon: <span aria-hidden="true">▬</span> },
-    { id: "door", label: "Add door", key: "D", icon: <Icon name="door" size={16} /> },
+    { id: "wall", label: "Draw walls", key: "L", icon: <span aria-hidden="true">▬</span> },
+    { id: "door", label: "Add door", key: "E", icon: <Icon name="door" size={16} /> },
     { id: "window", label: "Add window", key: "N", icon: <span aria-hidden="true">▭</span> },
     { id: "opening", label: "Add opening", key: "O", icon: <span aria-hidden="true">┊</span> },
   ];
@@ -404,11 +431,9 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
       <div className="workspace-left__head">
         <span className="eyebrow">Room layers</span>
       </div>
+      <div className="left-panel-body">
       {kind === "house" && (
-        <div className="layer-group editor-layers">
-          <b className="layer-title">
-            Rooms <small>{rooms.length}</small>
-          </b>
+        <LayerGroup title="Rooms" count={rooms.length}>
           {rooms.length === 0 && <p className="layer-empty">No rooms yet. Add the first one on the right.</p>}
           {rooms.map((r) => {
             const b = roomInterior(plan, r);
@@ -443,10 +468,9 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
           >
             + Add room
           </button>
-        </div>
+        </LayerGroup>
       )}
-      <div className="layer-group editor-layers">
-        <b className="layer-title">{kind === "house" ? "Walls and openings" : "Room shell"}</b>
+      <LayerGroup title={kind === "house" ? "Walls and openings" : "Room shell"}>
         <button type="button" onClick={() => plan.walls[0] && store.select({ kind: "wall", id: plan.walls[0].id })}>
           Walls <small>{plan.walls.length}</small>
         </button>
@@ -456,11 +480,8 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
         <button type="button" onClick={() => windows[0] && store.select({ kind: "opening", id: windows[0].id })}>
           Windows <small>{windows.length}</small>
         </button>
-      </div>
-      <div className="layer-group editor-layers">
-        <b className="layer-title">
-          Furniture <small>{plan.furniture.length}</small>
-        </b>
+      </LayerGroup>
+      <LayerGroup title="Furniture" count={plan.furniture.length}>
         {plan.furniture.length === 0 && <p className="layer-empty">No furniture yet.</p>}
         {plan.furniture.map((f) => {
           const sev = severity(f.id);
@@ -510,7 +531,7 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
             </button>
           );
         })}
-      </div>
+      </LayerGroup>
       <button className="add-furniture" type="button" onClick={onAdd} disabled={plan.walls.length === 0} title={plan.walls.length ? undefined : "Add a room first"}>
         <span>+</span> Add furniture
       </button>
@@ -522,7 +543,17 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
           {!status.llm && <span>AI size reading off: type sizes in</span>}
         </div>
       )}
+      </div>
     </>
+  );
+}
+
+/** A collapsible section of the layers list: click the header to hide or show its rows. */
+function LayerGroup({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+  return (
+    <CollapsibleSection title={title} count={count} className="layer-group editor-layers">
+      {children}
+    </CollapsibleSection>
   );
 }
 

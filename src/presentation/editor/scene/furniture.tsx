@@ -2,7 +2,7 @@
 
 import { Edges, Html, useGLTF } from "@react-three/drei";
 import { type ThreeEvent, useThree } from "@react-three/fiber";
-import { Component, memo, Suspense, useMemo, useRef, type ReactNode } from "react";
+import { Component, Fragment, memo, Suspense, useMemo, useRef, type ReactNode } from "react";
 import { Box3, BoxGeometry, EdgesGeometry, type LineSegments, Plane, Vector3 } from "three";
 import type { FitIssue } from "@/domain/fit-check/fit-check";
 import type { Furniture, Plan } from "@/domain/plan/plan";
@@ -10,19 +10,12 @@ import { moveFurniture } from "@/domain/plan/plan-operations";
 import { snapToWalls } from "@/domain/plan/snapping";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { editorStore, useEditor } from "../store";
+import { MoveGizmo } from "./move-gizmo";
 import { isClick } from "./walls";
 import { COLORS, fromWorld, m, toWorld, yawOf } from "./units";
 
 const floorPlane = new Plane(new Vector3(0, 1, 0), 0);
 const hit = new Vector3();
-const wallPlane = new Plane(new Vector3(0, 1, 0), 0);
-
-/** A wall item is grabbed on a horizontal plane through its centre, so the cursor stays on the item as it slides along walls. */
-function dragPlane(item: Furniture) {
-  if (item.placement !== "wall") return floorPlane;
-  wallPlane.constant = -m(item.elevation + item.dims.h / 2);
-  return wallPlane;
-}
 
 type Severity = FitIssue["severity"] | null;
 
@@ -38,6 +31,8 @@ export function FurnitureLayer({
   flat: boolean;
 }) {
   const selection = useEditor((s) => s.selection);
+  const tool = useEditor((s) => s.tool);
+  const readOnly = useEditor((s) => s.readOnly);
   // One pass over the issues instead of a filter per item on every render.
   const severities = useMemo(() => {
     const byId = new Map<string, Exclude<Severity, null>>();
@@ -51,16 +46,16 @@ export function FurnitureLayer({
   const severityOf = (id: string): Severity => severities.get(id) ?? null;
   return (
     <group>
-      {plan.furniture.map((item) => (
-        <FurnitureItem
-          key={item.id}
-          item={item}
-          severity={severityOf(item.id)}
-          selected={selection?.kind === "furniture" && selection.id === item.id}
-          interactive={interactive}
-          flat={flat}
-        />
-      ))}
+      {plan.furniture.map((item) => {
+        const selected = selection?.kind === "furniture" && selection.id === item.id;
+        return (
+          <Fragment key={item.id}>
+            <FurnitureItem item={item} severity={severityOf(item.id)} selected={selected} interactive={interactive} flat={flat} />
+            {/* Items move only by their arrows (3D view only); dragging the item itself caught stray clicks and pushed items into each other. */}
+            {selected && !flat && interactive && tool === "select" && !readOnly && !item.locked && <MoveGizmo item={item} />}
+          </Fragment>
+        );
+      })}
     </group>
   );
 }
@@ -94,16 +89,16 @@ const FurnitureItem = memo(function FurnitureItem({
   const edgeColor = severity === "doesnt-fit" ? COLORS.fail : severity === "tight" ? COLORS.tight : selected ? COLORS.teal : "#5b6b66";
   const canEdit = interactive && tool === "select";
 
+  // Clicking selects. In 2D the item is dragged across the floor; in 3D it moves only by the arrows of MoveGizmo.
   const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
     if (!canEdit) return;
     e.stopPropagation();
     const store = editorStore.getState();
     store.select({ kind: "furniture", id: item.id });
-    if (readOnly || item.locked || e.button !== 0) return;
-    if (!e.ray.intersectPlane(dragPlane(item), hit)) return;
+    if (!flat || readOnly || item.locked || e.button !== 0) return;
+    if (!e.ray.intersectPlane(floorPlane, hit)) return;
     const p = fromWorld(hit.x, hit.z);
-    const onWall = item.placement === "wall";
-    grab.current = { dx: onWall ? 0 : item.position.x - p.x, dy: onWall ? 0 : item.position.y - p.y, pointerId: e.pointerId };
+    grab.current = { dx: item.position.x - p.x, dy: item.position.y - p.y, pointerId: e.pointerId };
     (e.target as unknown as Element).setPointerCapture(e.pointerId);
     setControls(false);
     store.setDragging(true);
@@ -113,7 +108,7 @@ const FurnitureItem = memo(function FurnitureItem({
     const g = grab.current;
     if (!g || g.pointerId !== e.pointerId) return;
     e.stopPropagation();
-    if (!e.ray.intersectPlane(dragPlane(item), hit)) return;
+    if (!e.ray.intersectPlane(floorPlane, hit)) return;
     const p = fromWorld(hit.x, hit.z);
     const store = editorStore.getState();
     let position = { x: Math.round(p.x + g.dx), y: Math.round(p.y + g.dy) };

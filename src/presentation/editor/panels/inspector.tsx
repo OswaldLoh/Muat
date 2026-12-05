@@ -1,13 +1,14 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Furniture, Opening, Plan, Room, Wall } from "@/domain/plan/plan";
-import { moveFurniture, resizeFurniture, rotateFurniture, setFurnitureElevation } from "@/domain/plan/plan-operations";
-import { moveRoom, roomInterior } from "@/domain/plan/rooms";
+import { moveFurniture, resizeFurniture, rotateFurniture, setFurnitureElevation, updateWall } from "@/domain/plan/plan-operations";
+import { moveRoom, resizeRoom, roomInterior, roomSize } from "@/domain/plan/rooms";
 import { wallDirection, wallLength } from "@/domain/plan/plan-geometry";
 import { planBounds } from "@/domain/plan/snapping";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { add, scale } from "@/domain/shared/vec2";
+import { CollapsibleSection } from "../../ui/collapsible";
 import { Icon } from "../../ui/icon";
 import { PlacementPicker } from "./placement-picker";
 import { Status } from "../../ui/primitives";
@@ -216,8 +217,7 @@ function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readO
       </div>
 
       {!readOnly && (
-        <div className="property-section">
-          <b>Name and price</b>
+        <CollapsibleSection title="Name and price" className="property-section">
           <div className="inspector-stack">
             <label>
               <span>Name</span>
@@ -234,22 +234,20 @@ function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readO
               onCommit={(v) => store.renameItem(item.id, { priceRM: v > 0 ? v : null })}
             />
           </div>
-        </div>
+        </CollapsibleSection>
       )}
 
       <PlacementSection item={item} locked={locked} readOnly={readOnly} />
 
-      <div className="property-section">
-        <b>Dimensions</b>
+      <CollapsibleSection title="Dimensions" className="property-section">
         <div className="property-grid">
           <NumberField label="W · cm" value={item.dims.w} min={1} disabled={locked} live={(w) => (p) => resizeFurniture(p, item.id, { ...item.dims, w })} />
           <NumberField label="D · cm" value={item.dims.d} min={1} disabled={locked} live={(d) => (p) => resizeFurniture(p, item.id, { ...item.dims, d })} />
           <NumberField label="H · cm" value={item.dims.h} min={1} disabled={locked} live={(h) => (p) => resizeFurniture(p, item.id, { ...item.dims, h })} />
         </div>
-      </div>
+      </CollapsibleSection>
 
-      <div className="property-section">
-        <b>Position</b>
+      <CollapsibleSection title="Position" className="property-section">
         <div className="property-grid">
           <NumberField label="X · cm" value={item.position.x} disabled={locked} live={(x) => (p) => moveFurniture(p, item.id, { ...item.position, x })} />
           <NumberField label="Y · cm" value={item.position.y} disabled={locked} live={(y) => (p) => moveFurniture(p, item.id, { ...item.position, y })} />
@@ -279,7 +277,7 @@ function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readO
         </div>
         )}
         {!readOnly && !wallItem && <SnapToggle />}
-      </div>
+      </CollapsibleSection>
 
       {!readOnly && (
         <div className="property-actions">
@@ -311,8 +309,7 @@ function SnapToggle() {
 function PlacementSection({ item, locked, readOnly }: { item: Furniture; locked: boolean; readOnly: boolean }) {
   const placement = item.placement ?? "floor";
   return (
-    <div className="property-section">
-      <b>Placement</b>
+    <CollapsibleSection title="Placement" className="property-section">
       <PlacementPicker
         placement={placement}
         kind={item.mountKind ?? "other"}
@@ -322,7 +319,7 @@ function PlacementSection({ item, locked, readOnly }: { item: Furniture; locked:
           editorStore.getState().setPlacement(item.id, next, kind);
         }}
       />
-    </div>
+    </CollapsibleSection>
   );
 }
 
@@ -343,19 +340,18 @@ function WallInspector({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readO
           {openings.length ? `${openings.length} ${openings.length === 1 ? "opening" : "openings"}` : "No doors or windows"}
         </p>
       </div>
-      <div className="property-section">
-        <b>Wall</b>
+      <CollapsibleSection title="Wall" className="property-section">
         <div className="property-grid">
           <NumberField label="Length · cm" value={len} min={10} disabled={readOnly} onCommit={setLength} />
           <NumberField label="Thick · cm" value={wall.thickness} min={1} disabled={readOnly} onCommit={(t) => store.changeWall({ ...wall, thickness: t })} />
           <NumberField label="Height · cm" value={wall.height} min={100} disabled={readOnly} onCommit={(h) => store.changeWall({ ...wall, height: h })} />
         </div>
         <p className="inspector-hint">Length is measured along the wall centre, from its start point.</p>
-      </div>
+      </CollapsibleSection>
+      <WallColour plan={plan} wall={wall} readOnly={readOnly} />
       {!readOnly && (
         <>
-          <div className="property-section">
-            <b>Add to this wall</b>
+          <CollapsibleSection title="Add to this wall" className="property-section">
             <div className="wall-tools">
               <button type="button" onClick={() => store.setTool("door")}>
                 <Icon name="door" size={18} /> Door
@@ -368,7 +364,7 @@ function WallInspector({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readO
               </button>
             </div>
             <p className="inspector-hint">Then click the spot on the wall.</p>
-          </div>
+          </CollapsibleSection>
           <div className="inspector-footer">
             <button className="app-button app-button--danger" type="button" onClick={() => store.removeSelected()}>
               Delete wall
@@ -377,6 +373,85 @@ function WallInspector({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readO
         </>
       )}
     </div>
+  );
+}
+
+const DEFAULT_WALL_COLOUR = "#f3f4f1";
+const WALL_PAINTS: { name: string; hex: string }[] = [
+  { name: "Off-white", hex: DEFAULT_WALL_COLOUR },
+  { name: "Warm white", hex: "#f4ede1" },
+  { name: "Greige", hex: "#d8d0c3" },
+  { name: "Light grey", hex: "#cfd3d1" },
+  { name: "Sage", hex: "#b9c8b4" },
+  { name: "Sky", hex: "#bcd3df" },
+  { name: "Terracotta", hex: "#c98b6b" },
+  { name: "Charcoal", hex: "#4a4f4d" },
+];
+
+/** Paint colour for a wall: preset swatches, a custom picker, and "apply to the whole room". */
+function WallColour({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readOnly: boolean }) {
+  const store = editorStore.getState();
+  const current = (wall.color ?? DEFAULT_WALL_COLOUR).toLowerCase();
+  const room = (plan.rooms ?? []).find((r) => r.wallIds.includes(wall.id));
+  const paint = (color: string) => store.changeWall({ ...wall, color });
+  const pickerRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const el = pickerRef.current;
+    if (!el) return;
+    const commit = () => editorStore.getState().commitPreview();
+    el.addEventListener("change", commit);
+    return () => {
+      el.removeEventListener("change", commit);
+      commit(); // leaving the wall mid-pick keeps what was picked
+    };
+  }, []);
+  const paintRoom = () => {
+    if (!room) return;
+    store.previewEdit((p) => room.wallIds.reduce((next, id) => {
+      const w = next.walls.find((x) => x.id === id);
+      return w ? updateWall(next, { ...w, color: current }) : next;
+    }, p));
+    store.commitPreview();
+  };
+  return (
+    <CollapsibleSection title="Colour" className="property-section">
+      <div className="colour-swatches" role="radiogroup" aria-label="Wall colour">
+        {WALL_PAINTS.map((c) => (
+          <button
+            key={c.hex}
+            type="button"
+            role="radio"
+            aria-checked={current === c.hex}
+            aria-label={c.name}
+            title={c.name}
+            disabled={readOnly}
+            style={{ background: c.hex }}
+            onClick={() => paint(c.hex)}
+          />
+        ))}
+      </div>
+      <div className="colour-custom">
+        <label>
+          <span>Custom</span>
+          {/* Dragging in the picker previews live (React onChange = input event); the native change
+              event fires when the picker closes and keeps the colour as one undo step. */}
+          <input
+            ref={pickerRef}
+            type="color"
+            value={current}
+            disabled={readOnly}
+            onChange={(e) => store.previewEdit((p) => updateWall(p, { ...wall, color: e.target.value }))}
+          />
+          <code>{current}</code>
+        </label>
+        {room && !readOnly && (
+          <button type="button" className="app-button app-button--secondary" onClick={paintRoom}>
+            Apply to all walls of {room.name}
+          </button>
+        )}
+      </div>
+      <p className="inspector-hint">Shown in 3D and walk-through; the 2D plan keeps dark walls.</p>
+    </CollapsibleSection>
   );
 }
 
@@ -394,8 +469,7 @@ function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: b
         </h2>
         <p>{opening.kind === "window" ? `Sill at ${opening.sill} cm` : `${opening.height} cm high`}</p>
       </div>
-      <div className="property-section">
-        <b>Size and position</b>
+      <CollapsibleSection title="Size and position" className="property-section">
         <div className="property-grid">
           <NumberField label="Width · cm" value={opening.width} min={30} disabled={readOnly} onCommit={(width) => change({ width })} />
           <NumberField label="Height · cm" value={opening.height} min={30} disabled={readOnly} onCommit={(height) => change({ height })} />
@@ -406,10 +480,9 @@ function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: b
             <NumberField label="Sill · cm" value={opening.sill} min={0} disabled={readOnly} onCommit={(sill) => change({ sill })} />
           </div>
         )}
-      </div>
+      </CollapsibleSection>
       {opening.kind === "door" && opening.swing && !readOnly && (
-        <div className="property-section">
-          <b>Door swing</b>
+        <CollapsibleSection title="Door swing" className="property-section">
           <div className="segmented">
             {(["in", "out"] as const).map((side) => (
               <button key={side} type="button" aria-pressed={opening.swing?.side === side} onClick={() => change({ swing: { ...opening.swing!, side } })}>
@@ -424,7 +497,7 @@ function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: b
               </button>
             ))}
           </div>
-        </div>
+        </CollapsibleSection>
       )}
       {!readOnly && (
         <div className="inspector-footer">
@@ -519,6 +592,7 @@ function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readO
   const w = b.max.x - b.min.x;
   const d = b.max.y - b.min.y;
   const openings = plan.openings.filter((o) => room.wallIds.includes(o.wallId));
+  const size = roomSize(plan, room);
   return (
     <div className="properties-panel">
       <div className="inspector-head">
@@ -530,8 +604,7 @@ function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readO
         </p>
       </div>
       {!readOnly && (
-        <div className="property-section">
-          <b>Name</b>
+        <CollapsibleSection title="Name" className="property-section">
           <div className="inspector-stack">
             <label>
               <span>Room name</span>
@@ -543,20 +616,26 @@ function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readO
               />
             </label>
           </div>
-        </div>
+        </CollapsibleSection>
       )}
-      <div className="property-section">
-        <b>Position (inside corner)</b>
+      <CollapsibleSection title="Dimensions" className="property-section">
+        <div className="property-grid">
+          <NumberField label="W · cm" value={size.width} min={100} disabled={readOnly} live={(width) => (p) => resizeRoom(p, room.id, { width })} />
+          <NumberField label="D · cm" value={size.depth} min={100} disabled={readOnly} live={(depth) => (p) => resizeRoom(p, room.id, { depth })} />
+          <NumberField label="H · cm" value={size.height} min={180} disabled={readOnly} live={(height) => (p) => resizeRoom(p, room.id, { height })} />
+        </div>
+        <p className="inspector-hint">Inside measurements, wall face to wall face. The top-left corner stays put; the right and bottom walls move.</p>
+      </CollapsibleSection>
+      <CollapsibleSection title="Position (inside corner)" className="property-section">
         <div className="property-grid property-grid--two-even">
           <NumberField label="X · cm" value={b.min.x} disabled={readOnly} live={(x) => (p) => moveRoom(p, room.id, { x: x - b.min.x, y: 0 })} />
           <NumberField label="Y · cm" value={b.min.y} disabled={readOnly} live={(y) => (p) => moveRoom(p, room.id, { x: 0, y: y - b.min.y })} />
         </div>
-        <p className="inspector-hint">Or drag the room in the plan; furniture inside moves with it. Select a wall to change its length.</p>
-      </div>
+        <p className="inspector-hint">Or drag the room in the plan; furniture inside moves with it. Double-click any wall to select its room.</p>
+      </CollapsibleSection>
       {!readOnly && (
         <>
-          <div className="property-section">
-            <b>Add to this room</b>
+          <CollapsibleSection title="Add to this room" className="property-section">
             <div className="wall-tools">
               <button type="button" onClick={() => store.setTool("door")}>
                 <Icon name="door" size={18} /> Door
@@ -569,7 +648,7 @@ function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readO
               </button>
             </div>
             <p className="inspector-hint">Then click the spot on one of its walls.</p>
-          </div>
+          </CollapsibleSection>
           <div className="inspector-footer">
             <button className="app-button app-button--danger" type="button" onClick={() => store.removeSelected()}>
               Delete room
@@ -596,17 +675,15 @@ function RoomSummary({ plan, readOnly, compact = false }: { plan: Plan; readOnly
       </div>
       {compact ? null : !readOnly ? (
         <>
-          <div className="property-section">
-            <b>Next</b>
+          <CollapsibleSection title="Next" className="property-section">
             <ul className="inspector-steps">
               <li>Add furniture from a photo or screenshot: AI reads the size, Hi3D builds the model.</li>
-              <li>Drag items in 2D or 3D; press R to turn them 15°.</li>
+              <li>Drag items in 2D, or use the arrows in 3D; press R to turn them 15°.</li>
               <li>Open the Fit check tab, then walk through the room.</li>
             </ul>
             <SnapToggle />
-          </div>
-          <div className="property-section">
-            <b>Shortcuts</b>
+          </CollapsibleSection>
+          <CollapsibleSection title="Shortcuts" className="property-section">
             <dl className="shortcut-list">
               <dt>Ctrl Z / Ctrl ⇧ Z</dt>
               <dd>Undo / redo</dd>
@@ -616,12 +693,16 @@ function RoomSummary({ plan, readOnly, compact = false }: { plan: Plan; readOnly
               <dd>Nudge 1 cm (⇧ 10 cm)</dd>
               <dt>Delete</dt>
               <dd>Remove selected</dd>
-              <dt>W · D · N · O</dt>
+              <dt>L · E · N · O</dt>
               <dd>Wall · door · window · opening tool</dd>
+              <dt>W A S D</dt>
+              <dd>Move around the 2D plan</dd>
+              <dt>Right-click</dt>
+              <dd>Stop drawing walls</dd>
               <dt>Esc</dt>
               <dd>Finish wall / back to select</dd>
             </dl>
-          </div>
+          </CollapsibleSection>
         </>
       ) : (
         <div className="property-section">

@@ -2,15 +2,28 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { catalogueApi } from "../catalogue/catalogue-api";
 import { DEMO_USER } from "../auth/demo-user";
 import { api } from "../editor/api";
 import { Icon } from "../ui/icon";
 import { Brand } from "../ui/primitives";
 
-export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses" | "settings" }) {
+export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses" | "catalogue" | "settings" }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
+  // Only the administrator sees the catalogue tools; everyone else gets admin: false.
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    let live = true;
+    catalogueApi
+      .me()
+      .then((me) => live && setAdmin(me.admin))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const signOut = async () => {
     setSigningOut(true);
@@ -42,6 +55,12 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
           <Icon name="gear" size={18} />
           Settings
         </Link>
+        {admin && (
+          <Link className={active === "catalogue" ? "active" : ""} href="/app/catalogue">
+            <Icon name="spark" size={18} />
+            Catalogue
+          </Link>
+        )}
       </nav>
       <div className="product-sidebar__bottom">
         <Link href="/">
@@ -52,7 +71,7 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
           <span>{DEMO_USER.initials}</span>
           <div>
             <b>{DEMO_USER.name}</b>
-            <small>Demo account</small>
+            <small>{admin ? "Administrator" : "Demo account"}</small>
           </div>
           <button type="button" onClick={signOut} disabled={signingOut} aria-label="Sign out" title="Sign out">
             <Icon name="arrow" size={16} />

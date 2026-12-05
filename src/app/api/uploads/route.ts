@@ -1,16 +1,16 @@
-import { ValidationError } from '@/domain/shared/errors'
+import { z } from 'zod'
 import { getContainer } from '@/infrastructure/container'
 import { handle } from '@/presentation/http/handle'
 
-/** Multipart upload with a single `file` field (photo or marketplace screenshot). */
+const body = z.object({ contentType: z.string(), size: z.number() })
+
+/**
+ * `{ contentType, size }` of a photo or marketplace screenshot. Returns `{ upload, url }`: the
+ * browser PUTs the image to `upload` itself, and it is then served at `url`.
+ */
 export async function POST(request: Request) {
   return handle(async () => {
-    const file = (await request.formData()).get('file')
-    if (!(file instanceof File)) throw new ValidationError('Expected a `file` field with an image')
-    const result = await getContainer().uploadImage.execute({
-      bytes: new Uint8Array(await file.arrayBuffer()),
-      contentType: file.type,
-    })
-    return Response.json(result, { status: 201 })
+    const input = body.parse(await request.json())
+    return Response.json(await getContainer().uploadImage.execute(input), { status: 201 })
   })
 }

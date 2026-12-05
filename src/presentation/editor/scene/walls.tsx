@@ -14,9 +14,19 @@ import { COLORS, m, toWorld } from "./units";
 
 type Piece = { from: number; to: number; bottom: number; top: number };
 
-/** True when another wall starts or ends at this point, so the wall should run into the corner. */
-const joined = (plan: Plan, wall: Wall, p: Vec2) =>
-  plan.walls.some((w) => w.id !== wall.id && (distance(w.a, p) < 1 || distance(w.b, p) < 1));
+/**
+ * Half-thickness extension for `wall` at corner point `p`, or 0 if `wall` does not own that
+ * corner. A single wall's extension already fills the whole corner square, so letting every wall
+ * meeting there extend would stack identical, exactly-coplanar boxes on top of each other —
+ * solid z-fighting, worst where the walls have different colours. Only the wall with the
+ * lexicographically smallest id at that point extends; the rest stop exactly at the vertex.
+ */
+function cornerExtension(plan: Plan, wall: Wall, p: Vec2): number {
+  const atPoint = plan.walls.filter((w) => distance(w.a, p) < 1 || distance(w.b, p) < 1);
+  if (atPoint.length < 2) return 0;
+  const owner = atPoint.reduce((a, b) => (a.id < b.id ? a : b));
+  return owner.id === wall.id ? wall.thickness / 2 : 0;
+}
 
 /**
  * Solid boxes that make up a wall: full-height stretches between openings, plus a lintel above
@@ -25,8 +35,8 @@ const joined = (plan: Plan, wall: Wall, p: Vec2) =>
  */
 function wallPieces(plan: Plan, wall: Wall, openings: readonly Opening[], flat: boolean): Piece[] {
   const len = wallLength(wall);
-  const startExt = joined(plan, wall, wall.a) ? wall.thickness / 2 : 0;
-  const endExt = joined(plan, wall, wall.b) ? wall.thickness / 2 : 0;
+  const startExt = cornerExtension(plan, wall, wall.a);
+  const endExt = cornerExtension(plan, wall, wall.b);
   const pieces: Piece[] = [];
   let cursor = -startExt;
   for (const o of [...openings].sort((x, y) => x.offset - y.offset)) {
@@ -55,7 +65,10 @@ export function Walls({ plan, flat, interactive, cutaway = false }: { plan: Plan
     <group>
       {plan.walls.map((wall) => {
         const openings = plan.openings.filter((o) => o.wallId === wall.id);
-        const selected = selection?.kind === "wall" && selection.id === wall.id;
+        // A selected room colours all of its walls, so it reads as one selection, not a single wall.
+        const selected =
+          (selection?.kind === "wall" && selection.id === wall.id) ||
+          (selection?.kind === "room" && (plan.rooms ?? []).some((r) => r.id === selection.id && r.wallIds.includes(wall.id)));
         return (
           <WallMesh
             key={wall.id}
@@ -71,6 +84,17 @@ export function Walls({ plan, flat, interactive, cutaway = false }: { plan: Plan
                     if (!isClick(e)) return;
                     e.stopPropagation();
                     editorStore.getState().select({ kind: "wall", id: wall.id });
+                  }
+                : undefined
+            }
+            onSelectRoom={
+              interactive && tool === "select"
+                ? (e) => {
+                    // Double-click selects the whole room the wall belongs to (the first click already selected the wall).
+                    const room = (plan.rooms ?? []).find((r) => r.wallIds.includes(wall.id));
+                    if (!room) return;
+                    e.stopPropagation();
+                    editorStore.getState().select({ kind: "room", id: room.id });
                   }
                 : undefined
             }
@@ -112,6 +136,7 @@ function WallMesh({
   selected,
   cutawayFrom,
   onSelect,
+  onSelectRoom,
 }: {
   plan: Plan;
   wall: Wall;
@@ -121,11 +146,14 @@ function WallMesh({
   /** Room centre; when set, the wall fades out while the camera looks at it from outside. */
   cutawayFrom: Vec2 | null;
   onSelect?: (e: ThreeEvent<MouseEvent>) => void;
+  onSelectRoom?: (e: ThreeEvent<MouseEvent>) => void;
 }) {
   const pieces = useMemo(() => wallPieces(plan, wall, openings, flat), [plan, wall, openings, flat]);
   const u = wallDirection(wall);
   const yaw = -Math.atan2(u.y, u.x);
-  const color = selected ? (flat ? COLORS.teal : COLORS.tealLight) : flat ? COLORS.wall2d : COLORS.wall3d;
+  // 2D keeps the dark plan style for readability. In 3D the wall keeps its paint colour, and a
+  // selection shows as a teal glow, so the colour stays visible while it is being picked.
+  const color = flat ? (selected ? COLORS.teal : COLORS.wall2d) : (wall.color ?? COLORS.wall3d);
   const group = useRef<Group>(null);
 
   // Dollhouse view: a wall between the camera and the room would hide the whole interior, so it
@@ -148,14 +176,18 @@ function WallMesh({
   });
 
   return (
-    <group ref={group} onClick={onSelect}>
+    <group ref={group} onClick={onSelect} onDoubleClick={onSelectRoom}>
       {pieces.map((p, i) => {
         const centre = add(wall.a, scale(u, (p.from + p.to) / 2));
         const [x, , z] = toWorld(centre);
         return (
           <mesh key={i} position={[x, m((p.bottom + p.top) / 2), z]} rotation-y={yaw}>
             <boxGeometry args={[m(p.to - p.from), m(p.top - p.bottom), m(wall.thickness)]} />
-            {flat ? <meshBasicMaterial color={color} /> : <meshStandardMaterial color={color} roughness={0.92} />}
+            {flat ? (
+              <meshBasicMaterial color={color} />
+            ) : (
+              <meshStandardMaterial color={color} roughness={0.92} emissive={selected ? COLORS.teal : "#000000"} emissiveIntensity={selected ? 0.45 : 0} />
+            )}
           </mesh>
         );
       })}

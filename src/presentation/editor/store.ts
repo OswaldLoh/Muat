@@ -6,6 +6,7 @@ import type { Furniture, MountKind, Opening, Placement, Plan, Wall } from '@/dom
 import {
   addFurniture,
   addOpening,
+  addRoomRecord,
   addWall,
   attachModel,
   emptyPlan,
@@ -30,7 +31,6 @@ import { DomainError } from '@/domain/shared/errors'
 import type { Vec2 } from '@/domain/shared/vec2'
 import { defaultMountElevation, findWallSpot } from '@/domain/plan/wall-mount'
 import { newId } from './ids'
-import { syncLibraryItem } from './library-sync'
 
 /**
  * Editor state. The plan is the single source of truth and every edit goes through a pure
@@ -81,6 +81,11 @@ export type EditorState = {
    */
   previewEdit: (op: (plan: Plan) => Plan) => void
   addWallSegment: (a: Vec2, b: Vec2) => string | null
+  /**
+   * Draws the wall that closes a chain back to its first point and turns the chain's walls into a
+   * named room, as one undo step. Selects the new room.
+   */
+  closeWallChain: (a: Vec2, b: Vec2, chainWallIds: readonly string[]) => boolean
   placeOpening: (kind: Opening['kind'], wallId: string, offset: number) => void
   changeWall: (wall: Wall) => void
   changeOpening: (opening: Opening) => void
@@ -120,13 +125,14 @@ export type NewFurniture = {
   priceRM?: number | null
   sellerUrl?: string | null
   generationJobId?: string | null
+  /** Library entry being reused (My furniture); omitted for a brand-new item. */
+  itemId?: string | null
   position?: Vec2
   rotationDeg?: number
   placement?: Placement
   mountKind?: MountKind | null
   /** Height of the base above the floor; wall items default to their kind's usual height. */
   elevation?: number
-  libraryId?: string | null
 }
 
 const DEFAULT_WALL = { thickness: 10, height: 270 }
@@ -237,6 +243,19 @@ export const editorStore = createStore<EditorState>()(
           return apply(plan => addWall(plan, { id, a, b, thickness: DEFAULT_WALL.thickness, height })) ? id : null
         },
 
+        closeWallChain: (a, b, chainWallIds) => {
+          const wallId = newId()
+          const roomId = newId()
+          const height = get().plan.walls[0]?.height ?? DEFAULT_WALL.height
+          const ok = apply(plan => {
+            const walled = addWall(plan, { id: wallId, a, b, thickness: DEFAULT_WALL.thickness, height })
+            const name = `Room ${(plan.rooms ?? []).length + 1}`
+            return addRoomRecord(walled, { id: roomId, name, wallIds: [...chainWallIds, wallId] })
+          })
+          if (ok) set({ selection: { kind: 'room', id: roomId }, tool: 'select' })
+          return ok
+        },
+
         placeOpening: (kind, wallId, offset) => {
           const d = OPENING_DEFAULTS[kind]
           const id = newId()
@@ -289,12 +308,11 @@ export const editorStore = createStore<EditorState>()(
               sellerUrl: input.sellerUrl ?? null,
               placement: wall ? 'wall' : 'floor',
               mountKind: kind,
-              libraryId: input.libraryId ?? null,
+              ...(input.itemId ? { itemId: input.itemId } : {}),
             })
           })
           if (!ok) return null
           set({ selection: { kind: 'furniture', id } })
-          syncLibraryItem(get().plan.furniture.find(f => f.id === id))
           return id
         },
 
@@ -318,7 +336,6 @@ export const editorStore = createStore<EditorState>()(
         resizeItem: (id, dims) => void apply(plan => resizeFurniture(plan, id, dims)),
         setPlacement: (id, placement, kind) => {
           void apply(plan => setFurniturePlacement(plan, id, placement, { kind }))
-          syncLibraryItem(furniture(id))
         },
         setElevation: (id, elevation) => void apply(plan => setFurnitureElevation(plan, id, elevation)),
         toggleLock: id => {
@@ -338,7 +355,6 @@ export const editorStore = createStore<EditorState>()(
         attachItemModel: (id, modelUrl) => {
           // Allowed on shared/read-only plans too would be wrong; normal apply keeps that rule.
           void apply(plan => (plan.furniture.some(f => f.id === id) ? attachModel(plan, id, modelUrl) : plan))
-          syncLibraryItem(furniture(id))
         },
         setItemJob: (id, generationJobId) =>
           void apply(plan => ({

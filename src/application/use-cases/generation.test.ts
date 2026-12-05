@@ -70,6 +70,13 @@ const processor: ModelProcessor = {
 const storage: FileStorage = {
   upload: async ({ bucket, path }) => ({ url: `https://storage/${bucket}/${path}` }),
   read: async () => ({ bytes: new Uint8Array(), contentType: 'image/png' }),
+  createUploadTarget: async () => {
+    throw new Error('not used')
+  },
+  readObject: async () => {
+    throw new Error('not used')
+  },
+  remove: async () => {},
 }
 
 describe('furniture generation use cases', () => {

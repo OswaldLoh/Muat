@@ -2452,7 +2452,7 @@
   .workspace-left { width: 100%; height: 152px; position: absolute; z-index: 7; left: 0; bottom: 0; overflow: hidden; border: 0; border-top: 1px solid var(--line); }
   .workspace-left__head, .layer-group:first-of-type, .workspace-library { display: none; }
   .layer-group { height: 91px; padding: 8px; display: flex; gap: 7px; overflow-x: auto; }
-  .layer-group > button { display: none; }
+  .layer-group > button, .layer-group .collapsible__body > button { display: none; }
   .workspace-item { min-width: 150px; height: 70px; margin: 0; }
   .workspace-item .status { display: none; }
   .add-furniture { height: 45px; margin: 7px 8px; width: calc(100% - 16px); }
@@ -4137,11 +4137,13 @@
 
 /* Left panel layers */
 .editor-layers { padding: 12px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; border-bottom: 1px solid #eceeed; }
-.editor-layers .layer-title { padding: 4px 4px 6px; display: flex; justify-content: space-between; font-size: var(--type-micro); letter-spacing: .8px; text-transform: uppercase; }
-.editor-layers .layer-title small, .editor-layers > button small { color: var(--muted); }
-.editor-layers > button:not(.workspace-item) {
+.editor-layers .collapsible__body > button small { color: var(--muted); }
+/* Rows sit inside the collapsible body (display: contents), so match them there, not as direct children. */
+.editor-layers .collapsible__body > button:not(.workspace-item) {
+  width: 100%;
   min-height: 36px;
   padding: 0 8px;
+  font-size: var(--type-label);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -4150,7 +4152,7 @@
   color: var(--text);
   text-align: left;
 }
-.editor-layers > button:not(.workspace-item):hover { background: var(--surface); }
+.editor-layers .collapsible__body > button:not(.workspace-item):hover { background: var(--surface); }
 .editor-layers .workspace-item {
   width: 100%;
   min-height: 52px;
@@ -4178,8 +4180,53 @@
 .service-note b { font-size: var(--type-caption); }
 .shared-total { margin: 12px; padding: 14px; display: flex; justify-content: space-between; border-radius: var(--app-radius-md); background: var(--surface); font-variant-numeric: tabular-nums; }
 
-/* Right panel: inspector */
-.editor-right .properties-panel, .editor-right .fit-panel, .editor-right .quick-room-form { overflow-y: auto; }
+/* Right panel: inspector
+   The tabs stay put and only the panel under them scrolls, so the scrollbar starts below the tabs. */
+.editor-right { overflow: hidden; }
+.editor-right .right-tabs { flex: none; }
+.editor-right .right-panel-body { flex: 1; min-height: 0; overflow-y: auto; }
+/* Layers: the head stays put and only the list scrolls, inside the panel's rounded corners. */
+.editor-left { display: flex; flex-direction: column; overflow: hidden; }
+.editor-left .workspace-left__head { flex: none; }
+.editor-left .left-panel-body { flex: 1; min-height: 0; overflow-y: auto; }
+/* Collapsible sections (ui/collapsible.tsx): layer groups and Properties sections share this header. Selectors are .workspace .collapsible > .section-toggle so they beat the older .layer-group > button rules. */
+.collapsible__body { display: contents; }
+.workspace .collapsible > .section-toggle {
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--app-radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--type-micro);
+  font-weight: 700;
+  letter-spacing: .8px;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.workspace .collapsible > .section-toggle:hover { background: var(--surface); }
+.workspace .collapsible > .section-toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.section-toggle__title { flex: 1; min-width: 0; }
+.section-toggle small { color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.section-toggle__chevron { display: inline-flex; flex: none; color: #8a948f; transition: transform 160ms ease; }
+.collapsible--closed > .section-toggle .section-toggle__chevron { transform: rotate(-90deg); }
+/* In Properties the header sits flush with the fields: pull it out by its own padding. */
+.property-section.collapsible > .section-toggle { width: calc(100% + 16px); margin: -6px -8px 0; }
+.property-section.collapsible:not(.collapsible--closed) > .section-toggle { margin-bottom: 8px; }
+.property-section.collapsible--closed { padding-bottom: 11px; }
+
+/* A checkbox row inside the add-room form: a normal-size box beside a sentence-case label,
+   not the full-width 44px input and uppercase field caption the form gives other fields. */
+.quick-room-form .snap-toggle { margin-top: 16px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.quick-room-form .snap-toggle input { width: 16px; height: 16px; flex: none; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--teal); cursor: pointer; }
+.quick-room-form .snap-toggle > span { margin: 0; display: inline; color: var(--ink); font-size: var(--type-caption); font-weight: 500; letter-spacing: 0; text-transform: none; }
 .inspector-head { padding-bottom: 16px; border-bottom: 1px solid #eceeed; }
 .inspector-head h2 { margin: 6px 0 4px; font: 500 var(--type-section) var(--display); letter-spacing: -.4px; }
 .inspector-head p, .inspector-hint { margin: 0; color: var(--muted); }
@@ -4308,24 +4355,6 @@
 .walk-overlay { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .walk-overlay > * { pointer-events: auto; }
 .walk-look-zone { position: absolute; inset: 0; touch-action: none; }
-.walk-start {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(420px, calc(100% - 32px));
-  padding: 24px;
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  transform: translate(-50%, -50%);
-  border-radius: var(--app-radius-lg);
-  background: rgb(255 255 255 / 94%);
-  box-shadow: var(--app-shadow-md);
-  text-align: center;
-}
-.walk-start[hidden] { display: none; }
-.walk-start b { font: 500 var(--type-section) var(--display); }
-.walk-start p { margin: 0 0 6px; color: var(--muted); line-height: 1.5; }
 .walk-hint { position: absolute; left: 50%; top: 14px; padding: 6px 12px; transform: translateX(-50%); border-radius: 999px; background: rgb(32 31 32 / 72%); color: var(--white); font-size: var(--type-micro); pointer-events: none; }
 .walk-joystick { position: absolute; left: 20px; bottom: 20px; width: 150px; height: 150px; }
 .walk-minimap { position: absolute; right: 14px; bottom: 14px; width: 200px; padding: 8px; border-radius: var(--app-radius-md); background: rgb(255 255 255 / 92%); box-shadow: var(--app-shadow-md); pointer-events: none; }
@@ -4497,3 +4526,114 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 .library-delete:hover { background: #fee2e2; color: #b91c1c; }
 .settings__card select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #d9dedc; border-radius: var(--app-radius-sm); background: #f7f9f8; font: inherit; font-size: var(--type-caption); }
 .settings__card label > small { display: block; margin-top: 6px; }
+/* Add furniture: four compact square tiles in one row (two per row on narrow screens). */
+.method-grid--tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.method-grid--tiles > button {
+  min-height: 0;
+  aspect-ratio: 1;
+  padding: 14px 12px;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  text-align: center;
+}
+.method-grid--tiles > button > span { width: 44px; height: 44px; flex: none; }
+.method-grid--tiles > button > b { margin-top: 12px; font-size: 15px; line-height: 1.25; }
+.method-grid--tiles > button > small { max-width: 150px; margin-top: 5px; font-size: var(--type-micro); line-height: 1.35; }
+@media (max-width: 760px) {
+  .method-grid--tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Add furniture: describe it (text to image) */
+.method-grid--tiles.method-grid--five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .method-grid--tiles.method-grid--five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.describe-step { min-height: 520px; display: grid; grid-template-columns: 42% 58%; }
+.describe-form { padding: 25px; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
+.describe-form label { position: relative; display: block; }
+.describe-form label > span { display: block; margin-bottom: 8px; font: 500 15px var(--display); }
+.describe-form textarea { width: 100%; padding: 10px 10px 22px; resize: vertical; border: 1px solid var(--line); border-radius: var(--app-radius-sm, 0); background: var(--paper); color: var(--ink); font: inherit; font-size: 12px; line-height: 1.5; }
+.describe-form textarea:focus { outline: 2px solid var(--teal); outline-offset: -1px; }
+.describe-count { position: absolute; right: 9px; bottom: 8px; color: var(--muted); font-size: var(--type-micro); font-variant-numeric: tabular-nums; }
+.describe-examples { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.describe-examples button { padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--text, var(--ink)); font-size: var(--type-micro); text-align: left; }
+.describe-examples button:hover:not(:disabled) { border-color: var(--teal); }
+.concept-panel { padding: 25px; display: flex; flex-direction: column; background-color: var(--surface); }
+.concept-options { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
+.concept-option { position: relative; padding: 0; aspect-ratio: 1; overflow: hidden; border: 2px solid var(--line); border-radius: var(--app-radius-md, 0); background: white; }
+.concept-option:hover { border-color: var(--teal); }
+.concept-option[aria-checked="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+.concept-option img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.concept-option > span { position: absolute; left: 10px; top: 10px; min-width: 24px; height: 24px; padding: 0 6px; display: grid; place-items: center; border-radius: 999px; background: var(--ink); color: var(--white); font-size: 11px; font-weight: 600; }
+.concept-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); text-align: center; }
+.concept-empty b { color: var(--ink); font: 500 16px var(--display); font-variant-numeric: tabular-nums; }
+.concept-empty p { max-width: 280px; margin: 0; font-size: var(--type-caption); line-height: 1.45; }
+@media (max-width: 860px) {
+  .describe-step { grid-template-columns: 1fr; }
+  .describe-form { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+
+/* Reset view: round button at the top right of the 2D / 3D view. */
+.view-reset {
+  position: absolute;
+  z-index: 6;
+  top: 15px;
+  right: 15px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e0e5e3;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 7px 20px rgb(22 23 24 / 11%);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.view-reset:hover { background: #e3f0f2; color: var(--teal); }
+.view-reset:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+/* Split view: the pane that receives W A S D (last clicked into) gets a thin teal frame. */
+.editor-views--split .editor-view--keys::after { content: ""; position: absolute; inset: 0; z-index: 4; border: 2px solid rgb(36 95 80 / 55%); pointer-events: none; }
+
+/* Wall colour picker (Properties > Colour). */
+.colour-swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.colour-swatches button { aspect-ratio: 1; padding: 0; border: 1px solid rgb(32 31 32 / 18%); border-radius: 50%; cursor: pointer; }
+.colour-swatches button:hover:not(:disabled) { transform: scale(1.08); }
+.colour-swatches button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--teal); }
+.colour-swatches button:disabled { cursor: not-allowed; opacity: .5; }
+.colour-custom { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.colour-custom label { display: flex; align-items: center; gap: 10px; font-size: var(--type-caption); }
+.colour-custom label > span { color: var(--muted); }
+.colour-custom input[type="color"] { width: 36px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: var(--app-radius-sm); background: none; cursor: pointer; }
+.colour-custom code { color: var(--muted); font-size: var(--type-micro); }
+
+/* Preset catalogue: admin page (/app/catalogue) and the Catalogue step in Add furniture. */
+.catalogue-admin { padding-bottom: 40px; }
+.catalogue-admin__head { padding: 32px 0 20px; }
+.catalogue-admin__head h1 { margin: 6px 0 8px; font: 500 30px var(--display); }
+.catalogue-admin__head p { margin: 0; max-width: 560px; color: var(--muted); line-height: 1.5; }
+.catalogue-admin__body { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 24px; align-items: start; }
+.catalogue-form, .catalogue-list { padding: 22px; border-radius: var(--app-radius-lg); background: var(--paper); box-shadow: var(--app-shadow-sm); }
+.catalogue-form { display: flex; flex-direction: column; gap: 12px; }
+.catalogue-form h2, .catalogue-list h2 { margin: 0 0 4px; font: 500 18px var(--display); }
+.catalogue-list h2 small { margin-left: 6px; color: var(--muted); font: 600 var(--type-caption) var(--sans, inherit); }
+.catalogue-form label > span, .catalogue-form__dims > span { display: block; margin-bottom: 5px; color: var(--muted); font-size: var(--type-micro); font-weight: 600; letter-spacing: .4px; }
+.catalogue-form input:not([type="file"]), .catalogue-form select { width: 100%; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--app-radius-sm); background: var(--paper); color: var(--ink); font: inherit; font-size: var(--type-caption); }
+.catalogue-form__dims > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.catalogue-file input { width: 100%; font-size: var(--type-micro); }
+.catalogue-notice { margin: 0; color: var(--teal); font-size: var(--type-caption); }
+.catalogue-card { padding: 12px; display: grid; justify-items: start; gap: 6px; border: 1px solid #e0e5e3; border-radius: var(--app-radius-md); }
+.catalogue-card small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.catalogue-card .app-button { margin-top: 4px; min-height: 32px; padding: 0 12px; font-size: var(--type-micro); }
+.catalogue-filters { margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.catalogue-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.catalogue-chips button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: var(--type-micro); cursor: pointer; }
+.catalogue-chips button[aria-checked="true"] { border-color: var(--teal); background: #e3f0f2; color: var(--teal); }
+.catalogue-filters input[type="search"] { min-width: 220px; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--type-caption); }
+@media (max-width: 900px) { .catalogue-admin__body { grid-template-columns: 1fr; } }
+/* Five or more Add furniture tiles share one row while they fit. */
+.method-grid--tiles { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }

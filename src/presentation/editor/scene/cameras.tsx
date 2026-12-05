@@ -10,7 +10,25 @@ import type { Plan } from "@/domain/plan/plan";
 import { planBounds } from "@/domain/plan/snapping";
 import { editorStore, useEditor } from "../store";
 import { m } from "./units";
-import { useViewEvents } from "./view-events";
+import { useViewEvents, viewEvents } from "./view-events";
+
+/**
+ * W A S D by physical key position (e.code), so movement works on any keyboard layout and while an
+ * input method is active (e.key is then "Process" or a different letter). Falls back to e.key.
+ */
+const MOVE_CODES: Record<string, "w" | "a" | "s" | "d"> = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" };
+function moveKey(e: KeyboardEvent): "w" | "a" | "s" | "d" | null {
+  if (MOVE_CODES[e.code]) return MOVE_CODES[e.code];
+  const k = e.key.toLowerCase();
+  return k === "w" || k === "a" || k === "s" || k === "d" ? k : null;
+}
+
+/** Whether W A S D drive this view: always in its own mode; in Split, only the pane last clicked into. */
+function keysGoTo(view: "2d" | "3d"): boolean {
+  const mode = editorStore.getState().viewMode;
+  if (mode === view) return true;
+  return mode === "split" && viewEvents.getState().keyView === view;
+}
 
 function roomFrame(plan: Plan) {
   const b = planBounds(plan);
@@ -70,6 +88,44 @@ export function TopDownCamera({ plan }: { plan: Plan }) {
     return () => el.removeEventListener("wheel", onWheel);
   }, [gl, invalidate]);
 
+  // W A S D (held) move the 2D view; speed is constant on screen, whatever the zoom.
+  const held = useRef(new Set<string>());
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && Boolean(t.closest("input, textarea, select, [contenteditable], [role=dialog]"));
+    const down = (e: KeyboardEvent) => {
+      const key = moveKey(e);
+      if (!key || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      if (!keysGoTo("2d")) return;
+      e.preventDefault();
+      held.current.add(key);
+      invalidate();
+    };
+    const up = (e: KeyboardEvent) => {
+      const key = moveKey(e);
+      if (key) held.current.delete(key);
+      if (e.key === "Shift") held.current.delete("shift");
+    };
+    const clear = () => held.current.clear();
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+    };
+  }, [invalidate]);
+  useFrame((_, delta) => {
+    const cam = ref.current;
+    const keys = held.current;
+    if (!cam || keys.size === 0) return;
+    const step = (600 * Math.min(delta, 0.05)) / cam.zoom; // 600 screen px per second
+    cam.position.x += ((keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0)) * step;
+    cam.position.z += ((keys.has("s") ? 1 : 0) - (keys.has("w") ? 1 : 0)) * step;
+    cam.updateMatrixWorld();
+    invalidate(); // on-demand rendering: keep drawing while a key is held
+  });
+
   return <OrthographicCamera ref={ref} makeDefault rotation={[-Math.PI / 2, 0, 0]} near={0.1} far={200} position={[2, 60, 2]} zoom={80} />;
 }
 
@@ -104,9 +160,56 @@ export function OrbitCamera({ plan }: { plan: Plan }) {
     invalidate(); // on-demand rendering: start the glide
   }, [focus, invalidate]);
 
+  // W A S D (held) move the camera and its orbit target together across the floor, relative to
+  // where the camera faces; Shift moves faster. In Split only while the 3D pane has focus.
+  const held = useRef(new Set<string>());
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && Boolean(t.closest("input, textarea, select, [contenteditable], [role=dialog]"));
+    const down = (e: KeyboardEvent) => {
+      if (e.key === "Shift") held.current.add("shift");
+      const key = moveKey(e);
+      if (!key || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      if (!keysGoTo("3d")) return;
+      e.preventDefault();
+      held.current.add(key);
+      invalidate();
+    };
+    const up = (e: KeyboardEvent) => {
+      const key = moveKey(e);
+      if (key) held.current.delete(key);
+      if (e.key === "Shift") held.current.delete("shift");
+    };
+    const clear = () => held.current.clear();
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+    };
+  }, [invalidate]);
+  const forward = useRef(new Vector3());
+  const right = useRef(new Vector3());
+
   // Glide the orbit target to a focused issue.
-  useFrame(() => {
+  useFrame((_, delta) => {
     const ctl = controls.current;
+    const keys = held.current;
+    if (ctl && (keys.has("w") || keys.has("a") || keys.has("s") || keys.has("d"))) {
+      const f = forward.current.subVectors(ctl.target, ctl.object.position).setY(0);
+      if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+      f.normalize();
+      const r = right.current.set(-f.z, 0, f.x);
+      // Faster when zoomed out, so a big house is as quick to cross as a small room.
+      const speed = (1 + ctl.object.position.distanceTo(ctl.target) * 0.45) * (keys.has("shift") ? 2.5 : 1);
+      const step = speed * Math.min(delta, 0.05);
+      const move = f.multiplyScalar(((keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0)) * step).add(r.multiplyScalar(((keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0)) * step));
+      ctl.object.position.add(move);
+      ctl.target.add(move);
+      ctl.update();
+      invalidate(); // on-demand rendering: keep drawing while a key is held
+    }
     if (!ctl || !target.current) return;
     ctl.target.lerp(target.current, 0.15);
     if (ctl.target.distanceTo(target.current) < 0.01) target.current = null;

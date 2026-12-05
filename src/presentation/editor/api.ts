@@ -1,4 +1,4 @@
-import type { MountKind, Placement, Plan } from '@/domain/plan/plan'
+import type { Plan } from '@/domain/plan/plan'
 import type { Dimensions } from '@/domain/shared/dimensions'
 
 /** Thin typed client for the Muat API. Every failure throws ApiError with the server's message. */
@@ -35,15 +35,12 @@ export type LibraryItemDto = {
   dims: Dimensions
   modelUrl: string | null
   sourceImageUrl: string | null
-  priceRM: number | null
   sellerUrl: string | null
-  placement: Placement
-  mountKind: MountKind | null
+  priceRM: number | null
+  generationJobId: string | null
+  usedIn: string | null
   createdAt: string
-  updatedAt: string
 }
-
-export type LibraryItemInputDto = Omit<LibraryItemDto, 'id' | 'createdAt' | 'updatedAt'>
 
 export type ServiceStatusDto = { storage: 'supabase' | 'local'; hi3d: boolean; llm: boolean }
 
@@ -83,15 +80,52 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 
-const upload = (file: File): RequestInit => {
-  const form = new FormData()
-  form.set('file', file)
-  return { method: 'POST', body: form }
+/** Where the server tells the browser to send a file: PUT the raw bytes there. */
+type UploadTarget = { url: string; headers: Record<string, string> }
+
+/**
+ * Sends a file straight to storage (Supabase, or the local dev route), never through an API
+ * route: Vercel refuses request bodies over 4.5 MB with HTTP 413.
+ */
+async function putFile(target: UploadTarget, file: Blob): Promise<void> {
+  let response: Response
+  try {
+    response = await fetch(target.url, { method: 'PUT', headers: target.headers, body: file })
+  } catch {
+    throw new ApiError('The upload did not finish. Check your connection and try again.', 0)
+  }
+  if (response.ok) return
+  const body = (await response.json().catch(() => null)) as { message?: string; error?: string; statusCode?: string } | null
+  const message = body?.message ?? body?.error
+  // Supabase reports a file over the bucket or project limit as 413, sometimes only in the body.
+  if (response.status === 413 || body?.statusCode === '413' || /maximum allowed size/i.test(message ?? '')) {
+    throw new ApiError('The file is larger than storage accepts.', 413)
+  }
+  throw new ApiError(message ?? `Upload failed (HTTP ${response.status})`, response.status)
+}
+
+async function uploadImage(file: File): Promise<{ url: string }> {
+  const { upload, url } = await request<{ upload: UploadTarget; url: string }>(
+    '/api/uploads',
+    json('POST', { contentType: file.type, size: file.size }),
+  )
+  await putFile(upload, file)
+  return { url }
+}
+
+async function uploadModel(file: File): Promise<{ modelUrl: string; nativeSize: Dimensions }> {
+  const { path, upload } = await request<{ path: string; upload: UploadTarget }>(
+    '/api/models/uploads',
+    json('POST', { size: file.size }),
+  )
+  await putFile(upload, file)
+  return request<{ modelUrl: string; nativeSize: Dimensions }>('/api/models', json('POST', { path }))
 }
 
 export const api = {
   status: () => request<ServiceStatusDto>('/api/status'),
   listProjects: () => request<ProjectDto[]>('/api/projects'),
+  listFurniture: () => request<LibraryItemDto[]>('/api/furniture'),
   createProject: (name: string, kind: ProjectKind = 'room') => request<ProjectDto>('/api/projects', json('POST', { name, kind })),
   deleteProject: (id: string) => request<void>(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   getProject: (id: string) => request<ProjectDto>(`/api/projects/${encodeURIComponent(id)}`),
@@ -100,16 +134,12 @@ export const api = {
   shareProject: (id: string) =>
     request<{ shareToken: string }>(`/api/projects/${encodeURIComponent(id)}/share`, { method: 'POST' }),
   getShared: (token: string) => request<SharedProjectDto>(`/api/shared/${encodeURIComponent(token)}`),
-  uploadImage: (file: File) => request<{ url: string }>('/api/uploads', upload(file)),
+  uploadImage,
   extractListing: (imageUrl: string) => request<ListingDetailsDto>('/api/listings/extract', json('POST', { imageUrl })),
   requestGeneration: (projectId: string, imageUrls: string[]) =>
     request<GenerationJobDto>('/api/generations', json('POST', { projectId, imageUrls })),
   getGeneration: (id: string) => request<GenerationJobDto>(`/api/generations/${encodeURIComponent(id)}`),
-  uploadModel: (file: File) => request<{ modelUrl: string; nativeSize: Dimensions }>('/api/models', upload(file)),
-  listLibrary: () => request<LibraryItemDto[]>('/api/library'),
-  saveLibraryItem: (id: string, item: LibraryItemInputDto) =>
-    request<LibraryItemDto>(`/api/library/${encodeURIComponent(id)}`, json('PUT', item)),
-  deleteLibraryItem: (id: string) => request<void>(`/api/library/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  uploadModel,
   login: (email: string, password: string) => request<{ ok: true }>('/api/auth/login', json('POST', { email, password })),
   logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
 }

@@ -10,6 +10,7 @@ export type IconName =
   | "measure"
   | "menu"
   | "move"
+  | "reset"
   | "scan"
   | "spark"
   | "x";
@@ -18,6 +19,12 @@ const paths: Record<IconName, ReactNode> = {
   arrow: <path d="M5 12h14M14 7l5 5-5 5" />,
   check: <path d="m5 12 4 4L19 7" />,
   chevron: <path d="m7 10 5 5 5-5" />,
+  reset: (
+    <>
+      <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+      <path d="M4.5 3.5v4h4" />
+    </>
+  ),
   door: (
     <>
       <path d="M5 20V4h11v16" />

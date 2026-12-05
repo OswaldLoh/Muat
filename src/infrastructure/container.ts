@@ -1,11 +1,13 @@
 import 'server-only'
 import type { AssetGenerator } from '@/application/ports/asset-generator'
 import type { FileStorage } from '@/application/ports/file-storage'
-import type { FurnitureLibraryRepository } from '@/application/ports/furniture-library-repository'
+import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
 import type { ListingExtractor } from '@/application/ports/listing-extractor'
+import type { PresetCatalogue } from '@/application/ports/preset-catalogue'
 import type { ProjectRepository } from '@/application/ports/project-repository'
 import { ExtractListingDetails } from '@/application/use-cases/extract-listing-details'
+import { ListFurnitureLibrary } from '@/application/use-cases/furniture-library'
 import { RequestFurnitureGeneration, SyncGenerationJob } from '@/application/use-cases/generation'
 import { ImportModel } from '@/application/use-cases/import-model'
 import {
@@ -17,17 +19,18 @@ import {
   SaveProject,
   ShareProject,
 } from '@/application/use-cases/projects'
-import { DeleteLibraryItem, ListLibrary, SaveLibraryItem } from '@/application/use-cases/library'
+import { AddPreset, ListPresets, RetirePreset } from '@/application/use-cases/preset-catalogue'
 import { UploadImage } from '@/application/use-cases/upload-image'
 import { GltfTransformModelProcessor } from './gltf/gltf-transform-model-processor'
 import { Hi3DAssetGenerator, hi3dQuality, UnavailableAssetGenerator } from './hi3d/hi3d-asset-generator'
 import { UnavailableListingExtractor, VisionListingExtractor } from './llm/vision-listing-extractor'
-import { LocalFileStorage, LocalFurnitureLibraryRepository, LocalGenerationJobRepository, LocalProjectRepository } from './local/local-store'
+import { LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalProjectRepository } from './local/local-store'
+import { LocalPresetCatalogue } from './local/local-presets'
 import { createSupabaseServerClient } from './supabase/client'
 import { SupabaseFileStorage } from './supabase/file-storage'
-import { SupabaseFurnitureLibraryRepository } from './supabase/furniture-library-repository'
 import { SupabaseGenerationJobRepository } from './supabase/generation-job-repository'
-import { SupabaseProjectRepository } from './supabase/project-repository'
+import { SupabasePresetCatalogue } from './supabase/preset-catalogue'
+import { SupabaseFurnitureLibrary, SupabaseProjectRepository } from './supabase/project-repository'
 import { systemClock, uuidGenerator } from './system/system'
 
 const env = (name: string) => process.env[name]?.trim() || undefined
@@ -58,19 +61,23 @@ function buildContainer() {
   const status = serviceStatus()
   let projects: ProjectRepository
   let jobs: GenerationJobRepository
-  let library: FurnitureLibraryRepository
   let storage: FileStorage
+  let library: FurnitureLibrary
+  let catalogue: PresetCatalogue
   if (status.storage === 'supabase') {
     const db = createSupabaseServerClient()
     projects = new SupabaseProjectRepository(db)
     jobs = new SupabaseGenerationJobRepository(db)
-    library = new SupabaseFurnitureLibraryRepository(db)
     storage = new SupabaseFileStorage(db)
+    library = new SupabaseFurnitureLibrary(db)
+    catalogue = new SupabasePresetCatalogue(db)
   } else {
     console.warn('[muat] Supabase is not configured: storing projects and files under .data/ (development only)')
-    projects = new LocalProjectRepository()
+    const local = new LocalProjectRepository()
+    projects = local
+    library = new LocalFurnitureLibrary(local)
+    catalogue = new LocalPresetCatalogue()
     jobs = new LocalGenerationJobRepository()
-    library = new LocalFurnitureLibraryRepository()
     storage = new LocalFileStorage()
   }
 
@@ -96,12 +103,13 @@ function buildContainer() {
     listProjects: new ListProjects(projects),
     getProject: new GetProject(projects),
     deleteProject: new DeleteProject(projects),
+    listFurnitureLibrary: new ListFurnitureLibrary(library),
+    listPresets: new ListPresets(catalogue),
+    addPreset: new AddPreset(catalogue, uuidGenerator, systemClock),
+    retirePreset: new RetirePreset(catalogue),
     saveProject: new SaveProject(projects, systemClock),
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),
     getSharedProject: new GetSharedProject(projects),
-    listLibrary: new ListLibrary(library),
-    saveLibraryItem: new SaveLibraryItem(library, systemClock),
-    deleteLibraryItem: new DeleteLibraryItem(library),
     uploadImage: new UploadImage(storage, uuidGenerator),
     extractListingDetails: new ExtractListingDetails(storage, extractor),
     importModel: new ImportModel(processor, storage, uuidGenerator),

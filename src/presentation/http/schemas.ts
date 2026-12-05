@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PRESET_CATEGORIES } from '@/domain/furniture/preset'
 
 /** Request shapes for the API. Validation of domain rules happens in the domain layer. */
 
@@ -8,7 +9,14 @@ const fileUrl = z.union([z.url(), z.string().regex(/^\/(?![/\\])/, 'Expected a U
 const vec2 = z.object({ x: z.number(), y: z.number() })
 const dims = z.object({ w: z.number(), d: z.number(), h: z.number() })
 
-const wall = z.object({ id: z.string(), a: vec2, b: vec2, thickness: z.number(), height: z.number() })
+const wall = z.object({
+  id: z.string(),
+  a: vec2,
+  b: vec2,
+  thickness: z.number(),
+  height: z.number(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+})
 
 const opening = z.object({
   id: z.string(),
@@ -39,7 +47,7 @@ const furniture = z.object({
   sellerUrl: z.url().nullable(),
   placement: placement.optional(),
   mountKind: mountKind.nullable().optional(),
-  libraryId: z.string().nullable().optional(),
+  itemId: z.string().min(1).max(100).nullable().optional(),
 })
 
 const room = z.object({ id: z.string(), name: z.string(), wallIds: z.array(z.string()) })
@@ -60,15 +68,14 @@ export const requestGenerationSchema = z.object({
   imageUrls: z.array(fileUrl).min(1).max(4),
 })
 
-export const libraryItemSchema = z.object({
-  name: z.string(),
+export const presetSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  category: z.enum(PRESET_CATEGORIES),
   dims,
   modelUrl: fileUrl.nullable(),
   sourceImageUrl: fileUrl.nullable(),
-  priceRM: z.number().nonnegative().nullable(),
   sellerUrl: z.url().nullable(),
-  placement,
-  mountKind: mountKind.nullable(),
+  priceRM: z.number().nonnegative().nullable(),
 })
 
 export const loginSchema = z.object({ email: z.string().trim().toLowerCase(), password: z.string() })

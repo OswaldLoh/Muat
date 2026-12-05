@@ -2,17 +2,16 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { Furniture, MountKind, Placement } from "@/domain/plan/plan";
-import { MOUNT_PRESETS } from "@/domain/plan/wall-mount";
-import { newId } from "../ids";
 import { PlacementPicker } from "./placement-picker";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { Icon } from "../../ui/icon";
 import { PoweredByHi3D, Status } from "../../ui/primitives";
 import { api, ApiError, type LibraryItemDto, type ServiceStatusDto } from "../api";
 import { ModelPreview } from "../scene/model-preview";
+import { CatalogueStep } from "./catalogue-step";
 import { editorStore, useEditor, type ItemGen } from "../store";
 
-type Step = "methods" | "upload" | "details" | "glb" | "library" | "generating" | "review";
+type Step = "methods" | "upload" | "details" | "glb" | "library" | "catalogue" | "generating" | "review";
 
 const titles: Record<Step, string> = {
   methods: "Add furniture",
@@ -20,6 +19,7 @@ const titles: Record<Step, string> = {
   details: "Check the item details",
   glb: "Upload a 3D model",
   library: "From your furniture",
+  catalogue: "From the catalogue",
   generating: "Building your 3D model",
   review: "Your model is ready",
 };
@@ -157,7 +157,6 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
       sourceImageUrl: url,
       placement: form.placement,
       mountKind: form.placement === "wall" ? form.mountKind : null,
-      libraryId: newId(),
     });
     if (!id) return;
     setPlacedId(id);
@@ -192,14 +191,13 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
         </header>
 
         {step === "methods" && (
-          <div className="method-grid">
+          <div className="method-grid method-grid--tiles">
             <button type="button" onClick={() => setStep("upload")}>
               <span>
                 <Icon name="scan" size={25} />
               </span>
               <b>Photo or screenshot</b>
-              <small>A store photo, price tag or a Shopee, Lazada, IKEA or Facebook listing. AI reads the size.</small>
-              <Icon name="arrow" />
+              <small>AI reads the size from a listing or tag</small>
             </button>
             <button
               type="button"
@@ -214,24 +212,28 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
                 <Icon name="measure" size={25} />
               </span>
               <b>Enter the size</b>
-              <small>Type W × D × H and place a true-size box right away.</small>
-              <Icon name="arrow" />
+              <small>Type W × D × H for a true-size box</small>
             </button>
             <button type="button" onClick={() => setStep("glb")}>
               <span>
                 <Icon name="spark" size={25} />
               </span>
               <b>Upload a 3D model</b>
-              <small>A .glb from Hi3D Agent or the seller, scaled to the size you enter.</small>
-              <Icon name="arrow" />
+              <small>A .glb file, scaled to your size</small>
             </button>
             <button type="button" onClick={() => setStep("library")}>
               <span>
                 <Icon name="layers" size={25} />
               </span>
               <b>My furniture</b>
-              <small>Everything you add is saved here to reuse in any room.</small>
-              <Icon name="arrow" />
+              <small>Reuse items from your other rooms</small>
+            </button>
+            <button type="button" onClick={() => setStep("catalogue")}>
+              <span>
+                <Icon name="move" size={25} />
+              </span>
+              <b>Catalogue</b>
+              <small>Ready-made items, true to size</small>
             </button>
           </div>
         )}
@@ -395,6 +397,7 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
         {step === "glb" && <GlbStep attachTo={placed ?? null} initial={form} onDone={onClose} />}
 
         {step === "library" && <LibraryStep onDone={onClose} />}
+        {step === "catalogue" && <CatalogueStep onDone={onClose} />}
       </div>
     </div>
   );
@@ -526,8 +529,7 @@ function GlbStep({ attachTo, initial, onDone }: { attachTo: Furniture | null; in
           priceRM: Number.isFinite(price) ? price : null,
           placement: form.placement,
           mountKind: form.placement === "wall" ? form.mountKind : null,
-          libraryId: newId(),
-        });
+            });
       }
       store.notify("info", "3D model placed at its real size");
       onDone();
@@ -594,7 +596,8 @@ function GlbStep({ attachTo, initial, onDone }: { attachTo: Furniture | null; in
   );
 }
 
-/** "My furniture": every item the user has generated, uploaded or typed in, saved automatically. */
+
+/** The furniture library (items from all of the user's rooms), de-duplicated, ready to reuse. */
 function LibraryStep({ onDone }: { onDone: () => void }) {
   const [items, setItems] = useState<LibraryItemDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -603,22 +606,19 @@ function LibraryStep({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     if (loaded.current) return;
     loaded.current = true;
-    (async () => {
-      let list = await api.listLibrary();
-      if (list.length === 0) list = await importFromProjects();
-      setItems(list);
-    })().catch((e) => setError(message(e, "Couldn't load your furniture")));
+    api
+      .listFurniture()
+      .then((library) => {
+        // Older copies of one product (same model, or same name and size) show once.
+        const seen = new Map<string, LibraryItemDto>();
+        for (const item of library) {
+          const key = item.modelUrl ?? `${item.name}|${item.dims.w}|${item.dims.d}|${item.dims.h}`;
+          if (!seen.has(key)) seen.set(key, item);
+        }
+        setItems([...seen.values()].sort((a, b) => Number(Boolean(b.modelUrl)) - Number(Boolean(a.modelUrl))));
+      })
+      .catch((e) => setError(message(e, "Couldn't load your furniture")));
   }, []);
-
-  const remove = async (item: LibraryItemDto) => {
-    setError(null);
-    try {
-      await api.deleteLibraryItem(item.id);
-      setItems((list) => (list ? list.filter((i) => i.id !== item.id) : list));
-    } catch (e) {
-      setError(message(e, "Couldn't delete that item"));
-    }
-  };
 
   return (
     <div className="library-step">
@@ -627,66 +627,32 @@ function LibraryStep({ onDone }: { onDone: () => void }) {
       {items && items.length === 0 && <p className="flow-hint">No furniture yet. Every item you add is saved here automatically.</p>}
       <div className="library-grid">
         {(items ?? []).map((item) => (
-          <div className="library-card" key={item.id}>
-            <button
-              type="button"
-              onClick={() => {
-                editorStore.getState().addItem({ ...item, libraryId: item.id });
-                onDone();
-              }}
-            >
-              <div className="library-thumb">
-                {item.sourceImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.sourceImageUrl} alt="" />
-                ) : (
-                  <Icon name="layers" size={22} />
-                )}
-              </div>
-              <b>{item.name}</b>
-              <small>{formatDimensions(item.dims)}</small>
-              <Status type={item.modelUrl ? "fits" : "tight"}>{item.modelUrl ? "3D model" : "Box only"}</Status>
-              <small className="library-room">{item.placement === "wall" ? `Wall · ${MOUNT_PRESETS[item.mountKind ?? "other"].label}` : "Ground"}</small>
-            </button>
-            <button type="button" className="library-delete" onClick={() => void remove(item)} aria-label={`Delete ${item.name} from My furniture`}>
-              <Icon name="x" size={14} />
-            </button>
-          </div>
+          <button
+            type="button"
+            key={item.id}
+            onClick={() => {
+              const { name, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM } = item;
+              // itemId links the new placement to this library entry, so the 3D model is shared, not copied.
+              // The Hi3D job id is left out on purpose: without a model it would show as "generating".
+              editorStore.getState().addItem({ name, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM, itemId: item.id });
+              onDone();
+            }}
+          >
+            <div className="library-thumb">
+              {item.sourceImageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={item.sourceImageUrl} alt="" />
+              ) : (
+                <Icon name="layers" size={22} />
+              )}
+            </div>
+            <b>{item.name}</b>
+            <small>{formatDimensions(item.dims)}</small>
+            <Status type={item.modelUrl ? "fits" : "tight"}>{item.modelUrl ? "3D model" : "Box only"}</Status>
+            {item.usedIn && <small className="library-room">From {item.usedIn}</small>}
+          </button>
         ))}
       </div>
     </div>
   );
-}
-
-/** One-time: the first time My furniture opens empty, seed it from furniture already in the user's rooms. */
-async function importFromProjects(): Promise<LibraryItemDto[]> {
-  const projects = await api.listProjects();
-  const seen = new Map<string, Furniture>();
-  for (const p of projects) {
-    for (const f of p.plan.furniture) {
-      const key = f.libraryId ?? f.modelUrl ?? `${f.name}|${f.dims.w}|${f.dims.d}|${f.dims.h}`;
-      if (!seen.has(key)) seen.set(key, f);
-    }
-  }
-  const saved: LibraryItemDto[] = [];
-  for (const f of seen.values()) {
-    const placement = f.placement ?? "floor";
-    try {
-      saved.push(
-        await api.saveLibraryItem(f.libraryId ?? newId(), {
-          name: f.name,
-          dims: f.dims,
-          modelUrl: f.modelUrl,
-          sourceImageUrl: f.sourceImageUrl,
-          priceRM: f.priceRM,
-          sellerUrl: f.sellerUrl,
-          placement,
-          mountKind: placement === "wall" ? (f.mountKind ?? "other") : null,
-        }),
-      );
-    } catch {
-      // A bad old item must not block the rest.
-    }
-  }
-  return saved.sort((a, b) => Number(Boolean(b.modelUrl)) - Number(Boolean(a.modelUrl)));
 }

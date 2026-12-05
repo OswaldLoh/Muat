@@ -12,8 +12,14 @@ npm run dev
 ```
 
 Without Supabase keys the app stores projects, files and your furniture library under `.data/`
-(development only). To use Supabase, run the files in `supabase/migrations/` in order in the
-Supabase SQL editor (or `supabase db push`).
+(development only). Otherwise create the database tables and storage buckets by running every file in
+`supabase/migrations/`, in order, in the Supabase SQL editor (or `supabase db push`). CI applies new ones
+on each push to `main`. Give each new migration the next unused number: the CLI tracks migrations by number only.
+
+Tables: `projects` (rooms and houses, `kind` tells them apart; walls, openings and room outlines in `plan`),
+`furniture_items` (the furniture library: true size, 3D model, photo, seller), `project_furniture` (an item
+placed in a project, with that project's own name, size and price) and `generation_jobs` (Hi3D jobs).
+Saves go through the `save_project()` function in one transaction.
 
 | Script | What it does |
 |---|---|
@@ -45,8 +51,8 @@ mirror, shelf or bookshelf, TV, wall lamp). A wall item snaps flush to the neare
 and hangs at the usual height for its kind (editable with Z). It cannot be rotated; drag it to another
 wall instead. The fit check flags a wall item hung over a door or window.
 
-**My furniture** saves every item you generate, upload or type in automatically, so you can reuse it in any
-room. Delete entries from the add-furniture dialog.
+**My furniture** is the shared furniture library: every item you generate, upload or type in is saved automatically
+(main's `furniture_items` tables), so you can reuse it in any room. Wall mounting is stored with each room.
 
 Hi3D models are reduced after download to at most 30,000 triangles and 1024 px textures, which keeps rooms
 with many items smooth.
@@ -61,7 +67,6 @@ src/
 │  ├─ shared/       Vec2, Dimensions (cm), domain errors
 │  ├─ geometry/     Polygon maths, walk-mode collision
 │  ├─ plan/         Wall, Opening, Furniture, Plan, wall mounting + pure plan operations
-│  ├─ library/      Saved furniture ("My furniture")
 │  ├─ fit-check/    Overlap, wall, door-swing, doorway, walkway and wall-mount rules
 │  ├─ generation/   Hi3D generation job lifecycle
 │  └─ project/      Project entity
@@ -92,9 +97,7 @@ Conventions:
 | POST | `/api/listings/extract` | Read name, price, W × D × H from an image `{ imageUrl }` |
 | POST | `/api/generations` | Start Hi3D generation `{ projectId, imageUrls }` |
 | GET | `/api/generations/:id` | Poll a job until `ready` (with `modelUrl`, `nativeSize`) or `failed` |
-| GET | `/api/library` | List saved furniture |
-| PUT | `/api/library/:id` | Save or update an item (`placement` is `floor` or `wall`) |
-| DELETE | `/api/library/:id` | Remove an item from My furniture |
+| GET | `/api/furniture` | List the furniture library (My furniture) |
 
 ## Status
 

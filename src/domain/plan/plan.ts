@@ -8,6 +8,8 @@ export type Wall = Readonly<{
   b: Vec2
   thickness: number
   height: number
+  /** Paint colour as #rrggbb, shown in 3D and walk mode. Absent = the default off-white. */
+  color?: string
 }>
 
 /**
@@ -58,8 +60,11 @@ export type Furniture = Readonly<{
   placement?: Placement
   /** Only meaningful for wall items. */
   mountKind?: MountKind | null
-  /** The furniture-library entry this item came from, if any. */
-  libraryId?: string | null
+  /**
+   * The furniture library entry (3D model, photo, seller) this item uses. Absent for an item not yet
+   * saved, or one saved before the library existed: it then becomes its own library entry on save.
+   */
+  itemId?: string | null
 }>
 
 /** A named room made of some of the plan's walls (houses hold several). */
