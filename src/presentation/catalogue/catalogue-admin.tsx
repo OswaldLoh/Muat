@@ -4,10 +4,6 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  PRESET_CATEGORIES,
-  type PresetCategory,
-} from "@/domain/furniture/preset";
 import { ProductSidebar } from "../app-home/product-sidebar";
 import { api } from "../editor/api";
 import { FileDrop } from "../ui/file-drop";
@@ -15,6 +11,7 @@ import { Icon } from "../ui/icon";
 import { Status } from "../ui/primitives";
 import styles from "./catalogue-admin.module.css";
 import { catalogueApi, type PresetDto } from "./catalogue-api";
+import { RowMenu } from "./row-menu";
 
 /** One row of the report: a catalogue preset, or an item a user added in their rooms. */
 type Row = {
@@ -54,7 +51,7 @@ const noFilters: Filters = {
 const toPreset = (r: Row): PresetDto => ({
   id: r.id,
   name: r.name,
-  category: (r.category ?? "Other") as PresetCategory,
+  category: r.category ?? "Other",
   dims: r.dims,
   modelUrl: r.modelUrl,
   sourceImageUrl: r.sourceImageUrl,
@@ -97,8 +94,14 @@ export function CatalogueAdmin() {
   const [adding, setAdding] = useState(false);
   // Catalogue row being edited in the same dialog as "Add furniture".
   const [editing, setEditing] = useState<PresetDto | null>(null);
+  // Category names from the database (/app/categories), for the filter and the dialog.
+  const [categories, setCategories] = useState<string[]>([]);
 
   useEffect(() => {
+    catalogueApi
+      .categories()
+      .then((list) => setCategories(list.map((c) => c.name)))
+      .catch((e) => setError(errorText(e, "Couldn't load the categories")));
     Promise.all([catalogueApi.list(), api.listFurniture()])
       .then(([presets, library]) =>
         setRows([
@@ -258,7 +261,7 @@ export function CatalogueAdmin() {
                 onChange={(e) => set("category", e.target.value)}
               >
                 <option value="all">All</option>
-                {PRESET_CATEGORIES.map((c) => (
+                {categories.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
                 <option value="none">No category (user items)</option>
@@ -396,9 +399,11 @@ export function CatalogueAdmin() {
                       <td className={styles.actionsCell}>
                         <RowMenu
                           name={r.name}
-                          editable={r.source === "catalogue"}
-                          onEdit={() => setEditing(toPreset(r))}
-                          onDelete={() => remove(r)}
+                          items={[
+                            { label: "Edit", onSelect: () => setEditing(toPreset(r)), disabled: r.source !== "catalogue" },
+                            { label: "Delete", onSelect: () => remove(r), danger: true, disabled: r.source !== "catalogue" },
+                          ]}
+                          note={r.source === "catalogue" ? undefined : "Added by a user: edit it in their room."}
                         />
                       </td>
                     </tr>
@@ -419,6 +424,7 @@ export function CatalogueAdmin() {
 
       {adding && (
         <PresetDialog
+          categories={categories}
           onClose={() => setAdding(false)}
           onSaved={(p) => {
             setRows((list) => [fromPreset(p), ...(list ?? [])]);
@@ -429,6 +435,7 @@ export function CatalogueAdmin() {
       )}
       {editing && (
         <PresetDialog
+          categories={categories}
           initial={editing}
           onClose={() => setEditing(null)}
           onSaved={(p) => {
@@ -444,7 +451,7 @@ export function CatalogueAdmin() {
 
 type Form = {
   name: string;
-  category: PresetCategory;
+  category: string;
   w: string;
   d: string;
   h: string;
@@ -453,7 +460,7 @@ type Form = {
 };
 const emptyForm: Form = {
   name: "",
-  category: "Sofas & chairs",
+  category: "",
   w: "",
   d: "",
   h: "",
@@ -467,10 +474,12 @@ const emptyForm: Form = {
  * kept unless replaced or removed.
  */
 function PresetDialog({
+  categories,
   initial,
   onClose,
   onSaved,
 }: {
+  categories: string[];
   initial?: PresetDto;
   onClose: () => void;
   onSaved: (p: PresetDto) => void;
@@ -486,7 +495,7 @@ function PresetDialog({
           price: initial.priceRM === null ? "" : String(initial.priceRM),
           sellerUrl: initial.sellerUrl ?? "",
         }
-      : emptyForm,
+      : { ...emptyForm, category: categories[0] ?? "" },
   );
   // Files already on the preset (edit): kept until replaced by a new file or removed.
   const [keptPhoto, setKeptPhoto] = useState<string | null>(initial?.sourceImageUrl ?? null);
@@ -508,6 +517,7 @@ function PresetDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!form.category) return setError("Choose a category. Add one under Administrator → Categories.");
     const dims = { w: num(form.w), d: num(form.d), h: num(form.h) };
     if (![dims.w, dims.d, dims.h].every((v) => Number.isFinite(v) && v > 0))
       return setError("Enter the real width, depth and height in cm.");
@@ -579,8 +589,10 @@ function PresetDialog({
           </label>
           <label>
             <span>Category</span>
-            <select value={form.category} onChange={set("category")}>
-              {PRESET_CATEGORIES.map((c) => (
+            <select value={form.category} onChange={set("category")} required>
+              {/* A preset filed under a category that was since renamed elsewhere keeps showing it. */}
+              {form.category && !categories.includes(form.category) && <option>{form.category}</option>}
+              {categories.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
@@ -712,60 +724,5 @@ function RowThumb({ row }: { row: Row }) {
         <span className={styles.box} aria-hidden="true" />
       )}
     </span>
-  );
-}
-
-/** "⋯" button with Edit and Delete. Items users added are edited in their own room, so both are disabled. */
-function RowMenu({ name, editable, onEdit, onDelete }: { name: string; editable: boolean; onEdit: () => void; onDelete: () => void }) {
-  // Fixed position from the button, so the table's scroll box cannot clip the menu.
-  const [open, setOpen] = useState<{ top: number; right: number; up: boolean } | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  const toggle = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (open) return setOpen(null);
-    const r = e.currentTarget.getBoundingClientRect();
-    const up = window.innerHeight - r.bottom < 150;
-    setOpen({ top: up ? r.top - 4 : r.bottom + 4, right: window.innerWidth - r.right, up });
-  };
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(null);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
-    const dismiss = () => setOpen(null);
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
-    window.addEventListener("scroll", dismiss, true);
-    window.addEventListener("resize", dismiss);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", esc);
-      window.removeEventListener("scroll", dismiss, true);
-      window.removeEventListener("resize", dismiss);
-    };
-  }, [open]);
-  const pick = (action: () => void) => () => {
-    setOpen(null);
-    action();
-  };
-  return (
-    <div className={styles.menu} ref={ref}>
-      <button type="button" className={styles.menuButton} aria-label={`Actions for ${name}`} aria-haspopup="menu" aria-expanded={Boolean(open)} onClick={toggle}>
-        <span aria-hidden="true">⋯</span>
-      </button>
-      {open && (
-        <div
-          className={styles.menuList}
-          role="menu"
-          style={{ top: open.top, right: open.right, transform: open.up ? "translateY(-100%)" : undefined }}
-        >
-          <button type="button" role="menuitem" disabled={!editable} onClick={pick(onEdit)}>
-            Edit
-          </button>
-          <button type="button" role="menuitem" className={styles.menuDanger} disabled={!editable} onClick={pick(onDelete)}>
-            Delete
-          </button>
-          {!editable && <p className={styles.menuNote}>Added by a user: edit it in their room.</p>}
-        </div>
-      )}
-    </div>
   );
 }

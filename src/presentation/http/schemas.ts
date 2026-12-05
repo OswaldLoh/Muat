@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { PRESET_CATEGORIES } from '@/domain/furniture/preset'
 
 /** Request shapes for the API. Validation of domain rules happens in the domain layer. */
 
@@ -65,12 +64,14 @@ export const requestGenerationSchema = z.object({
 
 export const presetSchema = z.object({
   name: z.string().trim().min(1).max(200),
-  category: z.enum(PRESET_CATEGORIES),
+  category: z.string().trim().min(1).max(60),
   dims,
   modelUrl: fileUrl.nullable(),
   sourceImageUrl: fileUrl.nullable(),
   sellerUrl: z.url().nullable(),
   priceRM: z.number().nonnegative().nullable(),
 })
+
+export const categorySchema = z.object({ name: z.string().trim().min(1).max(60) })
 
 export const loginSchema = z.object({ email: z.string().trim().toLowerCase(), password: z.string() })

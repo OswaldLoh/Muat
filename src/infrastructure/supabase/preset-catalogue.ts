@@ -1,7 +1,7 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PresetCatalogue } from '@/application/ports/preset-catalogue'
-import type { Preset, PresetCategory } from '@/domain/furniture/preset'
+import type { Preset } from '@/domain/furniture/preset'
 import { NotFoundError } from '@/domain/shared/errors'
 import type { FurnitureItemRow } from './furniture-rows'
 
@@ -10,7 +10,7 @@ type PresetRow = FurnitureItemRow & { category: string | null; created_at: strin
 const toPreset = (r: PresetRow): Preset => ({
   id: r.id,
   name: r.name,
-  category: (r.category ?? 'Other') as PresetCategory,
+  category: r.category ?? 'Other',
   dims: { w: r.w, d: r.d, h: r.h },
   modelUrl: r.model_url,
   sourceImageUrl: r.source_image_url,

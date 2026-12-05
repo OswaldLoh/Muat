@@ -10,7 +10,7 @@ import { Icon } from "../ui/icon";
 import { Brand } from "../ui/primitives";
 import styles from "./product-sidebar.module.css";
 
-export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses" | "imagine" | "catalogue" }) {
+export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses" | "imagine" | "catalogue" | "categories" }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   // Only the administrator sees the catalogue tools; everyone else gets admin: false.
@@ -64,6 +64,10 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
           <Link className={active === "catalogue" ? "active" : ""} href="/app/catalogue">
             <Icon name="spark" size={18} />
             Furniture catalogue
+          </Link>
+          <Link className={active === "categories" ? "active" : ""} href="/app/categories">
+            <Icon name="layers" size={18} />
+            Categories
           </Link>
         </nav>
       )}

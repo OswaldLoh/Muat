@@ -8,6 +8,7 @@ import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
 import type { ImageGenerator } from '@/application/ports/image-generator'
 import type { ListingExtractor } from '@/application/ports/listing-extractor'
+import type { CategoryRepository } from '@/application/ports/category-repository'
 import type { PresetCatalogue } from '@/application/ports/preset-catalogue'
 import type { ProjectRepository } from '@/application/ports/project-repository'
 import { ExtractListingDetails } from '@/application/use-cases/extract-listing-details'
@@ -24,6 +25,7 @@ import {
   SaveProject,
   ShareProject,
 } from '@/application/use-cases/projects'
+import { AddCategory, ListCategories, RenameCategory } from '@/application/use-cases/categories'
 import { AddPreset, ListPresets, RetirePreset, UpdatePreset } from '@/application/use-cases/preset-catalogue'
 import { UploadImage } from '@/application/use-cases/upload-image'
 import { ChatWithImagine } from '@/application/use-cases/imagine-chat'
@@ -36,8 +38,10 @@ import { Hi3DAssetGenerator, hi3dQuality, UnavailableAssetGenerator } from './hi
 import { ClaudeChatModel, UnavailableChatModel } from './llm/claude-chat-model'
 import { UnavailableListingExtractor, VisionListingExtractor } from './llm/vision-listing-extractor'
 import { LocalConceptRepository, LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalProjectRepository } from './local/local-store'
+import { LocalCategoryRepository } from './local/local-categories'
 import { LocalPresetCatalogue } from './local/local-presets'
 import { createSupabaseServerClient } from './supabase/client'
+import { SupabaseCategoryRepository } from './supabase/category-repository'
 import { SupabaseConceptRepository } from './supabase/concept-repository'
 import { SupabaseFileStorage } from './supabase/file-storage'
 import { SupabaseGenerationJobRepository } from './supabase/generation-job-repository'
@@ -85,6 +89,7 @@ function buildContainer() {
   let concepts: ConceptRepository
   let library: FurnitureLibrary
   let catalogue: PresetCatalogue
+  let categories: CategoryRepository
   if (status.storage === 'supabase') {
     const db = createSupabaseServerClient()
     projects = new SupabaseProjectRepository(db)
@@ -93,12 +98,14 @@ function buildContainer() {
     concepts = new SupabaseConceptRepository(db)
     library = new SupabaseFurnitureLibrary(db)
     catalogue = new SupabasePresetCatalogue(db)
+    categories = new SupabaseCategoryRepository(db)
   } else {
     console.warn('[muat] Supabase is not configured: storing projects and files under .data/ (development only)')
     const local = new LocalProjectRepository()
     projects = local
     library = new LocalFurnitureLibrary(local)
     catalogue = new LocalPresetCatalogue()
+    categories = new LocalCategoryRepository()
     jobs = new LocalGenerationJobRepository()
     storage = new LocalFileStorage()
     concepts = new LocalConceptRepository()
@@ -135,8 +142,11 @@ function buildContainer() {
     deleteProject: new DeleteProject(projects),
     listFurnitureLibrary: new ListFurnitureLibrary(library),
     listPresets: new ListPresets(catalogue),
-    addPreset: new AddPreset(catalogue, uuidGenerator, systemClock),
-    updatePreset: new UpdatePreset(catalogue),
+    addPreset: new AddPreset(catalogue, categories, uuidGenerator, systemClock),
+    updatePreset: new UpdatePreset(catalogue, categories),
+    listCategories: new ListCategories(categories, catalogue),
+    addCategory: new AddCategory(categories, uuidGenerator, systemClock),
+    renameCategory: new RenameCategory(categories, catalogue, systemClock),
     retirePreset: new RetirePreset(catalogue),
     saveProject: new SaveProject(projects, systemClock),
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),
