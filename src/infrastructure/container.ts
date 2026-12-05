@@ -42,7 +42,7 @@ import { ChatWithImagine } from '@/application/use-cases/imagine-chat'
 import type { ChatModel } from '@/application/ports/chat-model'
 import { GeminiConceptBriefWriter } from './gemini/gemini-concept-brief-writer'
 import { GeminiChatModel } from './gemini/gemini-chat-model'
-import { GeminiImageGenerator } from './gemini/gemini-image-generator'
+import { DEFAULT_POLLINATIONS_IMAGE_MODEL, DEFAULT_POLLINATIONS_IMAGE_SIZE, PollinationsImageGenerator } from './pollinations/pollinations-image-generator'
 import { UnavailableChatModel, UnavailableConceptBriefWriter, UnavailableImageGenerator } from './gemini/unavailable'
 import { GltfTransformModelProcessor } from './gltf/gltf-transform-model-processor'
 import { Hi3DAssetGenerator, hi3dQuality, UnavailableAssetGenerator } from './hi3d/hi3d-asset-generator'
@@ -73,7 +73,7 @@ const env = (name: string) => process.env[name]?.trim() || undefined
 /** Most Hi3D generations started in any rolling 24 hours (each costs paid credits). */
 const DEFAULT_HI3D_DAILY_LIMIT = 20
 
-/** Most text-to-image requests (2 images each) in any rolling 24 hours. About US$8/day on Nano Banana Pro. */
+/** Most text-to-image requests (2 images each) in any rolling 24 hours. About US$0.24/day on Pollinations Z-Image Turbo. */
 const DEFAULT_IMAGE_DAILY_LIMIT = 30
 
 /** Most MuatImagine chat messages in any rolling 24 hours, across all users (counted in memory). */
@@ -87,6 +87,13 @@ function dailyLimit(name: string, fallback: number): number {
   return value
 }
 
+function imageSize(raw: string | undefined): number {
+  if (raw === undefined) return DEFAULT_POLLINATIONS_IMAGE_SIZE
+  const value = Number(raw)
+  if (!Number.isInteger(value) || value < 256) throw new Error(`POLLINATIONS_IMAGE_SIZE must be a whole number >= 256, got "${raw}"`)
+  return value
+}
+
 /** Which backends are live. Shown in the UI so missing keys are visible, never silent. */
 export type ServiceStatus = { storage: 'supabase' | 'local'; hi3d: boolean; llm: boolean; imageGen: boolean }
 
@@ -95,7 +102,8 @@ export function serviceStatus(): ServiceStatus {
     storage: env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY') ? 'supabase' : 'local',
     hi3d: Boolean(env('HI3D_ACCESS_KEY') && env('HI3D_SECRET_KEY')),
     llm: Boolean(env('LLM_API_KEY')),
-    imageGen: Boolean(env('GEMINI_API_KEY')),
+    // Gemini writes the brief, Pollinations draws it: text to 3D needs both.
+    imageGen: Boolean(env('GEMINI_API_KEY') && env('POLLINATIONS_API_KEY')),
   }
 }
 
@@ -152,11 +160,18 @@ function buildContainer() {
   const extractor: ListingExtractor = llmKey ? new VisionListingExtractor(llmKey) : new UnavailableListingExtractor()
   const processor = new GltfTransformModelProcessor()
 
-  // Text to 3D: a Gemini text model reads the description, Nano Banana draws it, Hi3D builds it.
+  // Text to 3D: a Gemini text model reads the description, Pollinations draws it, Hi3D builds it.
   const geminiKey = env('GEMINI_API_KEY')
   const gemini = geminiKey ? new GoogleGenAI({ apiKey: geminiKey }) : null
   const briefWriter: ConceptBriefWriter = gemini ? new GeminiConceptBriefWriter(gemini, env('GEMINI_TEXT_MODEL')) : new UnavailableConceptBriefWriter()
-  const imageGenerator: ImageGenerator = gemini ? new GeminiImageGenerator(gemini, env('GEMINI_IMAGE_MODEL')) : new UnavailableImageGenerator()
+  const pollinationsKey = env('POLLINATIONS_API_KEY')
+  const imageGenerator: ImageGenerator = pollinationsKey
+    ? new PollinationsImageGenerator(
+        pollinationsKey,
+        env('POLLINATIONS_IMAGE_MODEL') ?? DEFAULT_POLLINATIONS_IMAGE_MODEL,
+        imageSize(env('POLLINATIONS_IMAGE_SIZE')),
+      )
+    : new UnavailableImageGenerator()
   // MuatImagine chat: Gemini only (GEMINI_API_KEY from Google AI Studio).
   const chatModel: ChatModel = gemini ? new GeminiChatModel(gemini, env('GEMINI_CHAT_MODEL')) : new UnavailableChatModel()
 

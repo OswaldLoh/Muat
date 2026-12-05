@@ -14,7 +14,7 @@ export class UnavailableConceptBriefWriter implements ConceptBriefWriter {
 
 export class UnavailableImageGenerator implements ImageGenerator {
   async generate(): Promise<GeneratedImage> {
-    throw new ServiceUnavailableError(MESSAGE)
+    throw new ServiceUnavailableError('Text-to-3D is not configured on this server (set POLLINATIONS_API_KEY). Upload a photo instead.')
   }
 }
 

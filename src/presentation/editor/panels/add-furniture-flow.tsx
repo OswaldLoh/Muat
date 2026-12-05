@@ -517,7 +517,7 @@ function GeneratingStep({
 }
 
 /**
- * Text to image: the shopper describes the item, the server draws 2 product shots (Nano Banana),
+ * Text to image: the shopper describes the item, the server draws 2 product shots (Pollinations),
  * and the chosen one continues like an uploaded photo. Nothing goes to Hi3D until one is picked.
  */
 function DescribeStep({ hi3d, onUse }: { hi3d: boolean; onUse: (concept: ConceptDto, imageUrl: string) => void }) {
