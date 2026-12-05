@@ -154,6 +154,12 @@ export function useEditorShortcuts() {
       } else if (key === "escape") {
         if (store.tool !== "select") store.setTool("select");
         else store.select(null);
+      } else if (key === "m") {
+        e.preventDefault();
+        store.setTool(store.tool === "move" ? "select" : "move");
+      } else if (key === "s") {
+        e.preventDefault();
+        store.setTool(store.tool === "resize" ? "select" : "resize");
       } else if (store.viewMode === "2d" || store.viewMode === "split") {
         // W A S D pan the 2D view (cameras.tsx), so walls are L (line) and doors E (entrance).
         const tools = { l: "wall", e: "door", n: "window", o: "opening", v: "select" } as const;
