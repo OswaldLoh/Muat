@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { needsRemark } from "@/domain/furniture/preset";
 import { ProductSidebar } from "../app-home/product-sidebar";
 import { api } from "../editor/api";
+import { ConfirmDialog } from "../ui/confirm-dialog";
 import { FileDrop } from "../ui/file-drop";
 import { Icon } from "../ui/icon";
 import { Status } from "../ui/primitives";
@@ -191,20 +192,28 @@ export function CatalogueAdmin() {
     </th>
   );
 
-  const remove = async (r: Row) => {
-    if (
-      !window.confirm(
-        `Remove ${r.name} from the catalogue? Rooms that already use it keep it.`,
-      )
-    )
-      return;
-    setError(null);
+  // Delete asks first in a modal (ConfirmDialog), never with window.confirm.
+  const [deleting, setDeleting] = useState<Row | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const askDelete = (r: Row) => {
+    setDeleteError(null);
+    setDeleting(r);
+  };
+  const remove = async () => {
+    if (!deleting) return;
+    const r = deleting;
+    setDeleteBusy(true);
+    setDeleteError(null);
     try {
       await catalogueApi.remove(r.id);
       setRows((list) => (list ?? []).filter((x) => x.id !== r.id));
       setNotice(`${r.name} was removed from the catalogue.`);
+      setDeleting(null);
     } catch (err) {
-      setError(errorText(err, "Removing the item failed"));
+      setDeleteError(errorText(err, "Removing the item failed"));
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -407,7 +416,7 @@ export function CatalogueAdmin() {
                           name={r.name}
                           items={[
                             { label: "Edit", onSelect: () => setEditing(toPreset(r)), disabled: r.source !== "catalogue" },
-                            { label: "Delete", onSelect: () => remove(r), danger: true, disabled: r.source !== "catalogue" },
+                            { label: "Delete", onSelect: () => askDelete(r), danger: true, disabled: r.source !== "catalogue" },
                           ]}
                           note={r.source === "catalogue" ? undefined : "Added by a user: edit it in their room."}
                         />
@@ -438,6 +447,20 @@ export function CatalogueAdmin() {
             setAdding(false);
           }}
         />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          eyebrow="Delete from catalogue"
+          title={`Delete “${deleting.name}”?`}
+          confirmLabel="Delete item"
+          busyLabel="Deleting…"
+          busy={deleteBusy}
+          error={deleteError}
+          onConfirm={remove}
+          onCancel={() => setDeleting(null)}
+        >
+          It disappears from the catalogue, so users can no longer add it. Rooms that already use it keep it, with its size and 3D model.
+        </ConfirmDialog>
       )}
       {editing && (
         <PresetDialog
