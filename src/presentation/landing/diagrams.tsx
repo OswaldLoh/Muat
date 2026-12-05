@@ -1,10 +1,12 @@
+import { getT } from "../i18n/server";
 import { Icon } from "../ui/icon";
 import { Status } from "../ui/primitives";
 
-export function RoomDiagram() {
+export async function RoomDiagram() {
+  const t = await getT();
   return (
-    <div className="diagram diagram--room" aria-label="Technical room scanning diagram">
-      <div className="diagram__tag">Room scan · 94% complete</div>
+    <div className="diagram diagram--room" aria-label={t("diagram.room.aria")}>
+      <div className="diagram__tag">{t("diagram.room.tag")}</div>
       <div className="plan">
         <span className="plan__wall plan__wall--top">4.2 m</span>
         <span className="plan__wall plan__wall--side">3.4 m</span>
@@ -17,7 +19,7 @@ export function RoomDiagram() {
           <i />
         </div>
         <div className="plan__label">
-          Living room
+          {t("diagram.room.name")}
           <br />
           <small>14.2 m²</small>
         </div>
@@ -25,15 +27,16 @@ export function RoomDiagram() {
       <div className="diagram__footer">
         <span>LiDAR</span>
         <span>KIRI .glb</span>
-        <span>Manual</span>
+        <span>{t("diagram.room.manual")}</span>
       </div>
     </div>
   );
 }
 
-export function ModelDiagram() {
+export async function ModelDiagram() {
+  const t = await getT();
   return (
-    <div className="diagram diagram--model" aria-label="AI furniture modelling diagram">
+    <div className="diagram diagram--model" aria-label={t("diagram.model.aria")}>
       <div className="model-source">
         <div className="sofa-sketch">
           <i />
@@ -52,38 +55,39 @@ export function ModelDiagram() {
           <i />
           <i />
         </div>
-        <Status type="fits">Scaled</Status>
+        <Status type="fits">{t("diagram.model.scaled")}</Status>
       </div>
       <div className="dimension dimension--w">200 cm</div>
       <div className="dimension dimension--h">82 cm</div>
       <div className="hi3d">
-        <Icon name="spark" size={14} /> Hi3D generation
+        <Icon name="spark" size={14} /> {t("diagram.model.hi3d")}
       </div>
     </div>
   );
 }
 
-export function FitDiagram() {
+export async function FitDiagram() {
+  const t = await getT();
   return (
-    <div className="diagram diagram--fit" aria-label="Fit check diagram">
+    <div className="diagram diagram--fit" aria-label={t("diagram.fit.aria")}>
       <div className="fit-plan">
-        <div className="fit-plan__sofa">Sofa</div>
-        <div className="fit-plan__table">Table</div>
+        <div className="fit-plan__sofa">{t("diagram.fit.sofa")}</div>
+        <div className="fit-plan__table">{t("diagram.fit.table")}</div>
         <div className="fit-plan__door" />
-        <div className="fit-plan__walk">45 cm walkway</div>
+        <div className="fit-plan__walk">{t("diagram.fit.walkway45")}</div>
       </div>
       <div className="check-stack">
         <div>
-          <Status type="fits">Fits</Status>
-          <span>Wall clearance</span>
+          <Status type="fits">{t("diagram.fit.fits")}</Status>
+          <span>{t("diagram.fit.wall")}</span>
         </div>
         <div>
-          <Status type="tight">Tight</Status>
-          <span>Walkway</span>
+          <Status type="tight">{t("diagram.fit.tight")}</Status>
+          <span>{t("diagram.fit.walkway")}</span>
         </div>
         <div>
-          <Status type="fail">Doesn&apos;t fit</Status>
-          <span>Door swing</span>
+          <Status type="fail">{t("diagram.fit.fail")}</Status>
+          <span>{t("diagram.fit.door")}</span>
         </div>
       </div>
     </div>
