@@ -4661,6 +4661,31 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 .imagine__composer button { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--app-primary); color: var(--white); cursor: pointer; }
 .imagine__composer button:hover:not(:disabled) { background: var(--app-primary-hover); }
 .imagine__composer button:disabled { opacity: .35; cursor: default; }
+/* Text-to-3D steps MuatImagine starts by itself: drawing, images to pick, Hi3D building, the model. */
+.imagine-card { align-self: flex-start; width: min(620px, 85%); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: var(--app-radius-md); background: var(--paper); animation: item-in 160ms ease; }
+.imagine-card b { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 15px; font-weight: 600; }
+.imagine-card p { margin: 2px 0 0; color: var(--muted); font-size: var(--type-caption); line-height: 1.45; }
+.imagine-card--busy, .imagine-card--failed { flex-direction: row; align-items: center; gap: 12px; }
+.imagine-card--busy { background: var(--surface); }
+.imagine-card--failed { border-color: #efd0cc; background: var(--fail-bg); color: var(--fail); }
+.imagine-card--failed b { color: var(--fail); }
+.imagine-card__thumb { width: 56px; height: 56px; flex: none; object-fit: cover; border-radius: var(--app-radius-sm); border: 1px solid var(--line); background: var(--white); }
+.imagine-card__images { display: grid; gap: 10px; }
+.imagine-card__images--2 { grid-template-columns: 1fr 1fr; }
+.imagine-card__images figure { margin: 0; position: relative; }
+.imagine-card__images img { width: 100%; aspect-ratio: 1; display: block; object-fit: cover; border-radius: var(--app-radius-sm); border: 1px solid var(--line); background: var(--white); }
+.imagine-card__images figcaption { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 12px; font-weight: 600; box-shadow: var(--app-shadow-sm); }
+.imagine-card__hint { margin: 0; }
+.imagine-card--ready { padding: 0; overflow: hidden; gap: 0; }
+.imagine-card__model { height: 300px; background: var(--surface); }
+.imagine-card__copy { padding: 12px 16px 14px; border-top: 1px solid var(--line); }
+.imagine-card__copy b svg { color: var(--fits); }
+.imagine-card__copy a { color: var(--app-primary); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .imagine-card { animation: none; } }
+@media (max-width: 720px) {
+  .imagine-card { width: 100%; }
+  .imagine-card__model { height: 240px; }
+}
 @media (max-width: 720px) {
   .imagine { height: calc(100dvh - 62px); }
   .imagine__head { padding: 18px 16px 12px; }

@@ -1,19 +1,24 @@
-import type { ChatMessage } from '@/domain/imagine/chat'
+import type { ChatMessage, ImagineOffer, ImagineWorkflow } from '@/domain/imagine/chat'
 import { ApiError } from '../editor/api'
 
-type StreamEvent = { delta?: string; done?: boolean; error?: string }
+type StreamEvent = { delta?: string; workflow?: ImagineWorkflow; done?: boolean; error?: string }
 
 /**
- * Sends the conversation and calls `onDelta` with each piece of the assistant's reply as it streams.
- * Resolves when the reply is complete; rejects with ApiError on failure. An abort resolves quietly.
+ * Sends the conversation (and the images on offer, if any) and calls `onDelta` with each piece of the
+ * assistant's reply as it streams, and `onWorkflow` with each text-to-3D step it starts. Resolves when
+ * the reply is complete; rejects with ApiError on failure. An abort resolves quietly.
  */
-export async function streamImagineReply(messages: ChatMessage[], opts: { onDelta: (text: string) => void; signal?: AbortSignal }): Promise<void> {
+export async function streamImagineReply(
+  messages: ChatMessage[],
+  offer: ImagineOffer | null,
+  opts: { onDelta: (text: string) => void; onWorkflow: (workflow: ImagineWorkflow) => void; signal?: AbortSignal },
+): Promise<void> {
   let response: Response
   try {
     response = await fetch('/api/imagine/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages }),
+      body: JSON.stringify({ messages, offer }),
       signal: opts.signal,
     })
   } catch {
@@ -41,6 +46,7 @@ export async function streamImagineReply(messages: ChatMessage[], opts: { onDelt
         const event = JSON.parse(line.slice(5)) as StreamEvent
         if (event.error) throw new ApiError(event.error, 502)
         if (event.delta) opts.onDelta(event.delta)
+        if (event.workflow) opts.onWorkflow(event.workflow)
         if (event.done) return
       }
     }
