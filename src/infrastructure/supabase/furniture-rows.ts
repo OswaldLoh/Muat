@@ -18,6 +18,9 @@ export type FurnitureItemRow = {
   source_image_url: string | null
   model_url: string | null
   generation_job_id: string | null
+  /** Set on catalogue presets and on items added with a category (Upload a .glb). */
+  category?: string | null
+  remark?: string | null
   created_at?: string
 }
 
@@ -74,6 +77,8 @@ export function splitFurniture(furniture: readonly Furniture[]): { items: SavedI
       source_image_url: f.sourceImageUrl,
       model_url: f.modelUrl,
       generation_job_id: f.generationJobId,
+      category: f.category ?? null,
+      remark: f.remark ?? null,
       owned,
     }
     const seen = items.get(id)
@@ -107,6 +112,8 @@ function mergeMissing(base: SavedItemRow, other: SavedItemRow): SavedItemRow {
     source_image_url: base.source_image_url ?? other.source_image_url,
     model_url: base.model_url ?? other.model_url,
     generation_job_id: base.generation_job_id ?? other.generation_job_id,
+    category: base.category ?? other.category ?? null,
+    remark: base.remark ?? other.remark ?? null,
   }
 }
 
@@ -127,6 +134,8 @@ export function joinFurniture(placements: readonly PlacementWithItem[]): Furnitu
       sourceImageUrl: p.furniture_items?.source_image_url ?? null,
       priceRM: p.price_rm,
       sellerUrl: p.furniture_items?.seller_url ?? null,
+      // Only items with a category carry these keys, so older items keep their exact shape.
+      ...(p.furniture_items?.category ? { category: p.furniture_items.category, remark: p.furniture_items.remark ?? null } : {}),
       itemId: p.furniture_item_id,
     }))
 }

@@ -85,6 +85,8 @@ export class SupabaseFurnitureLibrary implements FurnitureLibrary {
         modelUrl: r.model_url,
         sourceImageUrl: r.source_image_url,
         sellerUrl: r.seller_url,
+        category: r.category ?? null,
+        remark: r.remark ?? null,
         priceRM: r.price_rm,
         generationJobId: r.generation_job_id,
         usedIn: placed?.projects?.name ?? null,

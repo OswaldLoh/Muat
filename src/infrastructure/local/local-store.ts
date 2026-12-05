@@ -113,6 +113,8 @@ export class LocalFurnitureLibrary implements FurnitureLibrary {
           modelUrl: f.modelUrl,
           sourceImageUrl: f.sourceImageUrl,
           sellerUrl: f.sellerUrl,
+          category: f.category ?? null,
+          remark: f.remark ?? null,
           priceRM: f.priceRM,
           generationJobId: f.generationJobId,
           usedIn: p.name,

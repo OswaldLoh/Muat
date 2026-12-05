@@ -4,15 +4,14 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { needsRemark } from "@/domain/furniture/preset";
 import { ProductSidebar } from "../app-home/product-sidebar";
 import { api } from "../editor/api";
 import { ConfirmDialog } from "../ui/confirm-dialog";
-import { FileDrop } from "../ui/file-drop";
 import { Icon } from "../ui/icon";
 import { Status } from "../ui/primitives";
 import styles from "./catalogue-admin.module.css";
 import { catalogueApi, type PresetDto } from "./catalogue-api";
+import { emptyFurnitureForm, FurnitureFormFields, readFurnitureForm, type FurnitureForm } from "./furniture-form";
 import { RowMenu } from "./row-menu";
 
 /** One row of the report: a catalogue preset, or an item a user added in their rooms. */
@@ -114,8 +113,6 @@ export function CatalogueAdmin() {
           ...library.map(({ usedAt, ...i }): Row => ({
             ...i,
             source: "user",
-            category: null,
-            remark: null,
             href: usedAt ? `/planner/${encodeURIComponent(usedAt.projectId)}/furniture/${encodeURIComponent(usedAt.furnitureId)}` : null,
           })),
         ]),
@@ -478,27 +475,6 @@ export function CatalogueAdmin() {
   );
 }
 
-type Form = {
-  name: string;
-  category: string;
-  w: string;
-  d: string;
-  h: string;
-  price: string;
-  sellerUrl: string;
-  remark: string;
-};
-const emptyForm: Form = {
-  name: "",
-  category: "",
-  w: "",
-  d: "",
-  h: "",
-  price: "",
-  sellerUrl: "",
-  remark: "",
-};
-
 /**
  * "Add furniture" for the catalogue: true size, category, optional price, seller link, photo and
  * .glb. With `initial` it edits that preset instead: fields prefilled, the current photo and model
@@ -515,7 +491,7 @@ function PresetDialog({
   onClose: () => void;
   onSaved: (p: PresetDto) => void;
 }) {
-  const [form, setForm] = useState<Form>(() =>
+  const [form, setForm] = useState<FurnitureForm>(() =>
     initial
       ? {
           name: initial.name,
@@ -527,7 +503,7 @@ function PresetDialog({
           sellerUrl: initial.sellerUrl ?? "",
           remark: initial.remark ?? "",
         }
-      : { ...emptyForm, category: categories[0] ?? "" },
+      : { ...emptyFurnitureForm, category: categories[0] ?? "" },
   );
   // Files already on the preset (edit): kept until replaced by a new file or removed.
   const [keptPhoto, setKeptPhoto] = useState<string | null>(initial?.sourceImageUrl ?? null);
@@ -536,8 +512,6 @@ function PresetDialog({
   const [model, setModel] = useState<File | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const set = (key: keyof Form) => (e: { target: { value: string } }) =>
-    setForm((f) => ({ ...f, [key]: e.target.value }));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) =>
@@ -549,15 +523,8 @@ function PresetDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!form.category) return setError("Choose a category. Add one under Administrator → Categories.");
-    const remarkNeeded = needsRemark(form.category);
-    if (remarkNeeded && !form.remark.trim()) return setError('Add a remark: say what this "Other" item is.');
-    const dims = { w: num(form.w), d: num(form.d), h: num(form.h) };
-    if (![dims.w, dims.d, dims.h].every((v) => Number.isFinite(v) && v > 0))
-      return setError("Enter the real width, depth and height in cm.");
-    const price = num(form.price);
-    if (form.price.trim() && !(price >= 0))
-      return setError("Price must be a number of ringgit.");
+    const read = readFurnitureForm(form);
+    if (!read.ok) return setError(read.error);
     try {
       let sourceImageUrl: string | null = keptPhoto;
       let modelUrl: string | null = keptModel;
@@ -569,16 +536,7 @@ function PresetDialog({
         setBusy("Uploading and preparing the 3D model…");
         modelUrl = (await api.uploadModel(model)).modelUrl;
       }
-      const details = {
-        name: form.name.trim(),
-        category: form.category,
-        dims,
-        modelUrl,
-        sourceImageUrl,
-        sellerUrl: form.sellerUrl.trim() || null,
-        priceRM: form.price.trim() ? price : null,
-        remark: remarkNeeded ? form.remark.trim() : null,
-      };
+      const details = { ...read.value, modelUrl, sourceImageUrl };
       setBusy(initial ? "Saving changes…" : "Adding to the catalogue…");
       onSaved(initial ? await catalogueApi.update(initial.id, details) : await catalogueApi.add(details));
     } catch (err) {
@@ -611,114 +569,15 @@ function PresetDialog({
           </button>
         </header>
         <div className={styles.form}>
-          <label className={styles.wide}>
-            <span>Name</span>
-            <input
-              value={form.name}
-              onChange={set("name")}
-              required
-              maxLength={200}
-              placeholder="Rattan armchair"
-              autoFocus
-            />
-          </label>
-          <label>
-            <span>Category</span>
-            <select value={form.category} onChange={set("category")} required>
-              {/* A preset filed under a category that was since renamed elsewhere keeps showing it. */}
-              {form.category && !categories.includes(form.category) && <option>{form.category}</option>}
-              {categories.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-          {/* "Other" says nothing about the item, so the administrator must describe it. */}
-          {needsRemark(form.category) && (
-            <label className={styles.wide}>
-              <span>
-                Remark <b className={styles.required}>Required</b>
-              </span>
-              <input
-                value={form.remark}
-                onChange={set("remark")}
-                required
-                maxLength={300}
-                placeholder="What is it? e.g. Bean bag, room divider, wall mirror"
-                autoFocus={!initial}
-              />
-            </label>
-          )}
-          <label>
-            <span>Price (RM, optional)</span>
-            <input
-              value={form.price}
-              onChange={set("price")}
-              inputMode="decimal"
-            />
-          </label>
-          <div className={`${styles.wide} ${styles.dims}`}>
-            <span>Real size (cm) · width × depth × height</span>
-            <div>
-              <input
-                value={form.w}
-                onChange={set("w")}
-                inputMode="decimal"
-                aria-label="Width in cm"
-                placeholder="W"
-                required
-              />
-              <input
-                value={form.d}
-                onChange={set("d")}
-                inputMode="decimal"
-                aria-label="Depth in cm"
-                placeholder="D"
-                required
-              />
-              <input
-                value={form.h}
-                onChange={set("h")}
-                inputMode="decimal"
-                aria-label="Height in cm"
-                placeholder="H"
-                required
-              />
-            </div>
-          </div>
-          <label className={styles.wide}>
-            <span>Seller link (optional)</span>
-            <input
-              value={form.sellerUrl}
-              onChange={set("sellerUrl")}
-              type="url"
-              placeholder="https://"
-            />
-          </label>
-          <FileDrop
-            label="Photo (optional)"
-            hint="JPG, PNG or WebP, up to 10 MB"
-            accept="image/jpeg,image/png,image/webp"
-            icon="scan"
-            file={photo}
-            onFile={setPhoto}
-            existing={keptPhoto ? { name: "Current photo", previewUrl: keptPhoto } : null}
-            onClearExisting={() => setKeptPhoto(null)}
+          <FurnitureFormFields
+            form={form}
+            onChange={setForm}
+            categories={categories}
+            autoFocus
             disabled={Boolean(busy)}
+            photo={{ file: photo, onFile: setPhoto, existing: keptPhoto ? { name: "Current photo", previewUrl: keptPhoto } : null, onClearExisting: () => setKeptPhoto(null) }}
+            model={{ file: model, onFile: setModel, existing: keptModel ? { name: "Current 3D model" } : null, onClearExisting: () => setKeptModel(null) }}
           />
-          <FileDrop
-            label="3D model (optional)"
-            hint=".glb from Hi3D Agent or the seller, up to 100 MB"
-            accept=".glb,model/gltf-binary"
-            icon="spark"
-            file={model}
-            onFile={setModel}
-            existing={keptModel ? { name: "Current 3D model" } : null}
-            onClearExisting={() => setKeptModel(null)}
-            disabled={Boolean(busy)}
-          />
-          <p className={`inspector-hint ${styles.wide}`}>
-            Without a model the item is placed as a true-size box.
-          </p>
           {error && (
             <p className={`form-error ${styles.wide}`} role="alert">
               {error}
