@@ -4864,3 +4864,18 @@ html { scroll-padding-top: 88px; }
 .plans.plans--single { grid-template-columns: minmax(0, 440px); justify-content: center; }
 @media (max-width: 860px) { .quote-band { padding: 48px 0; } .plans.plans--single { grid-template-columns: minmax(0, 1fr); } }
 .quote-grid { grid-template-columns: minmax(0, 1fr); }
+
+/* About us */
+.about { padding: 96px 0; }
+.about__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 40px; }
+.about__card { display: flex; flex-direction: column; gap: 14px; height: 100%; padding: 28px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.about__avatar { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--inverse); color: var(--white); font-family: var(--display); font-size: 22px; font-weight: 600; }
+.about__card h3 { margin: 0; font-family: var(--display); font-size: 22px; color: var(--ink); }
+.about__links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: auto; }
+.about__links a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; color: var(--teal); }
+.about__links a:hover { text-decoration: underline; }
+@media (max-width: 960px) { .about__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .about { padding: 64px 0; } .about__grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Demo: keep the content off the ruled guide lines */
+.demo__inner { padding-inline: clamp(20px, 4vw, 56px); }

@@ -177,6 +177,8 @@ export async function Pricing() {
   const t = await getT();
   const plans = [
     { key: "plan.buyer", price: t("plan.buyer.price"), suffix: "", href: "/signup", featured: false },
+    { key: "plan.plus", price: "RM 19", suffix: t("pricing.month"), href: "/signup", featured: true },
+    { key: "plan.designer", price: "RM 49", suffix: t("pricing.month"), href: "/signup", featured: false },
   ] as const;
   return (
     <section className="pricing ruled" id="pricing">
@@ -192,7 +194,7 @@ export async function Pricing() {
             <p>{t("pricing.intro")}</p>
           </div>
         </Reveal>
-        <div className="plans plans--single">
+        <div className="plans">
           {plans.map((plan, i) => (
             <Reveal key={plan.key} delay={i * 100}>
               <article className={`plan-card ${plan.featured ? "plan-card--featured" : ""}`}>
@@ -224,6 +226,61 @@ export async function Pricing() {
   );
 }
 
+const TEAM = [
+  { name: "Casper", github: "CasperNg-2004", linkedin: "https://www.linkedin.com/in/ng-yin-hern-02b629391/" },
+  { name: "Oswald", github: "OswaldLoh", linkedin: null },
+  { name: "Gyap Xun", github: "gx040502", linkedin: null },
+  { name: "Sin Yen", github: null, linkedin: null },
+] as const;
+
+export async function About() {
+  const t = await getT();
+  return (
+    <section className="about ruled" id="about">
+      <div className="shell">
+        <Reveal>
+          <div className="section-head">
+            <div>
+              <span className="section-index">{t("about.index")}</span>
+              <h2>
+                <Lines text={t("about.title")} />
+              </h2>
+            </div>
+            <p>{t("about.intro")}</p>
+          </div>
+        </Reveal>
+        <div className="about__grid">
+          {TEAM.map((m, i) => (
+            <Reveal key={m.name} delay={i * 80}>
+              <article className="about__card">
+                <span className="about__avatar" aria-hidden="true">
+                  {m.name
+                    .split(" ")
+                    .map((w) => w[0])
+                    .join("")}
+                </span>
+                <h3>{m.name}</h3>
+                <div className="about__links">
+                  {m.github && (
+                    <a href={`https://github.com/${m.github}`} target="_blank" rel="noopener noreferrer">
+                      GitHub <Icon name="arrow" size={14} />
+                    </a>
+                  )}
+                  {m.linkedin && (
+                    <a href={m.linkedin} target="_blank" rel="noopener noreferrer">
+                      LinkedIn <Icon name="arrow" size={14} />
+                    </a>
+                  )}
+                </div>
+              </article>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export async function Closing() {
   const t = await getT();
   return (
@@ -231,7 +288,7 @@ export async function Closing() {
       <div className="closing__lines" />
       <Reveal className="shell closing__inner">
         <div className="kicker kicker--inverse">
-          <span>06</span> {t("closing.kicker")}
+          <span>07</span> {t("closing.kicker")}
         </div>
         <h2>
           <Lines text={t("closing.title")} />

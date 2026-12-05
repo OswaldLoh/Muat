@@ -3,6 +3,7 @@ import { FitDemo } from "@/presentation/landing/fit-demo";
 import { HashScroll } from "@/presentation/landing/hash-scroll";
 import { Header } from "@/presentation/landing/header";
 import {
+  About,
   Closing,
   Features,
   Footer,
@@ -25,6 +26,7 @@ export default function LandingPage() {
         <Testimonials />
         <Pricing />
         <FAQ />
+        <About />
         <Closing />
       </main>
       <Footer />
