@@ -4183,6 +4183,37 @@
 .editor-right { overflow: hidden; }
 .editor-right .right-tabs { flex: none; }
 .editor-right .right-panel-body { flex: 1; min-height: 0; overflow-y: auto; }
+/* Layers: the head stays put and only the list scrolls, inside the panel's rounded corners. */
+.editor-left { display: flex; flex-direction: column; overflow: hidden; }
+.editor-left .workspace-left__head { flex: none; }
+.editor-left .left-panel-body { flex: 1; min-height: 0; overflow-y: auto; }
+/* Collapsible group headers. */
+.editor-layers > .layer-title {
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--app-radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.editor-layers > .layer-title:hover { background: var(--surface); }
+.editor-layers > .layer-title:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.editor-layers > .layer-title small { margin-left: auto; color: var(--muted); font-weight: 600; }
+.editor-layers > .layer-title .layer-chevron { display: inline-flex; color: #8a948f; transition: transform 160ms ease; }
+.editor-layers > .layer-title > span:first-child { flex: 1; }
+.editor-layers > .layer-title small + .layer-chevron { margin-left: 0; }
+.editor-layers--collapsed > .layer-title .layer-chevron { transform: rotate(-90deg); }
+.editor-layers--collapsed { padding-bottom: 12px; }
+/* Keep the small uppercase heading the group titles had before they became buttons. */
+.workspace .editor-layers > .layer-title { font-size: var(--type-micro); letter-spacing: .8px; text-transform: uppercase; }
 
 /* A checkbox row inside the add-room form: a normal-size box beside a sentence-case label,
    not the full-width 44px input and uppercase field caption the form gives other fields. */

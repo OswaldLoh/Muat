@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { Plan } from "@/domain/plan/plan";
 import { roomInterior } from "@/domain/plan/rooms";
 import { formatDimensions } from "@/domain/shared/dimensions";
@@ -404,11 +404,9 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
       <div className="workspace-left__head">
         <span className="eyebrow">Room layers</span>
       </div>
+      <div className="left-panel-body">
       {kind === "house" && (
-        <div className="layer-group editor-layers">
-          <b className="layer-title">
-            Rooms <small>{rooms.length}</small>
-          </b>
+        <LayerGroup title="Rooms" count={rooms.length}>
           {rooms.length === 0 && <p className="layer-empty">No rooms yet. Add the first one on the right.</p>}
           {rooms.map((r) => {
             const b = roomInterior(plan, r);
@@ -443,10 +441,9 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
           >
             + Add room
           </button>
-        </div>
+        </LayerGroup>
       )}
-      <div className="layer-group editor-layers">
-        <b className="layer-title">{kind === "house" ? "Walls and openings" : "Room shell"}</b>
+      <LayerGroup title={kind === "house" ? "Walls and openings" : "Room shell"}>
         <button type="button" onClick={() => plan.walls[0] && store.select({ kind: "wall", id: plan.walls[0].id })}>
           Walls <small>{plan.walls.length}</small>
         </button>
@@ -456,11 +453,8 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
         <button type="button" onClick={() => windows[0] && store.select({ kind: "opening", id: windows[0].id })}>
           Windows <small>{windows.length}</small>
         </button>
-      </div>
-      <div className="layer-group editor-layers">
-        <b className="layer-title">
-          Furniture <small>{plan.furniture.length}</small>
-        </b>
+      </LayerGroup>
+      <LayerGroup title="Furniture" count={plan.furniture.length}>
         {plan.furniture.length === 0 && <p className="layer-empty">No furniture yet.</p>}
         {plan.furniture.map((f) => {
           const sev = severity(f.id);
@@ -510,7 +504,7 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
             </button>
           );
         })}
-      </div>
+      </LayerGroup>
       <button className="add-furniture" type="button" onClick={onAdd} disabled={plan.walls.length === 0} title={plan.walls.length ? undefined : "Add a room first"}>
         <span>+</span> Add furniture
       </button>
@@ -522,7 +516,25 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
           {!status.llm && <span>AI size reading off: type sizes in</span>}
         </div>
       )}
+      </div>
     </>
+  );
+}
+
+/** A collapsible section of the layers list: click the header to hide or show its rows. */
+function LayerGroup({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section className={`layer-group editor-layers ${open ? "" : "editor-layers--collapsed"}`}>
+      <button type="button" className="layer-title" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span>{title}</span>
+        {count !== undefined && <small>{count}</small>}
+        <span className="layer-chevron">
+          <Icon name="chevron" size={16} />
+        </span>
+      </button>
+      {open && children}
+    </section>
   );
 }
 
