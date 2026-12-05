@@ -8,7 +8,8 @@ import type { GenerationJob } from '@/domain/generation/generation-job'
 import { newProject, type Project } from '@/domain/project/project'
 import { NotFoundError } from '@/domain/shared/errors'
 import { QuotaExceededError } from '../errors'
-import { RequestFurnitureGeneration, SyncGenerationJob } from './generation'
+import { FINISHING_STEP, FINISH_LOCK_MS, RETRY_STEP, RequestFurnitureGeneration, SyncGenerationJob } from './generation'
+import { ServiceUnavailableError } from '../errors'
 
 const clock = { now: () => new Date('2026-12-05T08:00:00Z') }
 let counter = 0
@@ -133,5 +134,51 @@ describe('furniture generation use cases', () => {
     expect(await sync().execute({ jobId: job.id })).toMatchObject({ status: 'failed', reason: 'Image too blurry' })
     generator.next = { state: 'ready', modelUrl: 'https://hi3d/raw.glb' }
     expect((await sync().execute({ jobId: job.id })).status).toBe('failed')
+  })
+
+  it('lets only one poll finish a job: others wait instead of downloading the model again', async () => {
+    const job = await request().execute({ projectId: null, imageUrls: ['https://a/i.jpg'] })
+    generator.next = { state: 'ready', modelUrl: 'https://hi3d/raw.glb' }
+    let calls = 0
+    let release: () => void = () => {}
+    const slow: ModelProcessor = {
+      normalize: () => {
+        calls++
+        return new Promise(resolve => (release = () => resolve(normalized)))
+      },
+      normalizeBytes: async () => normalized,
+    }
+    const first = new SyncGenerationJob(generator, slow, storage, jobs, clock).execute({ jobId: job.id })
+    await new Promise(r => setTimeout(r, 0))
+
+    const second = await new SyncGenerationJob(generator, slow, storage, jobs, clock).execute({ jobId: job.id })
+    expect(second).toMatchObject({ status: 'pending', step: FINISHING_STEP })
+
+    release()
+    expect(await first).toMatchObject({ status: 'ready' })
+    expect(calls).toBe(1)
+  })
+
+  it('takes over a finish that never completed once the lock has expired', async () => {
+    const job = await request().execute({ projectId: null, imageUrls: ['https://a/i.jpg'] })
+    await jobs.save({ ...job, status: 'pending', step: FINISHING_STEP, updatedAt: clock.now() })
+    generator.next = { state: 'ready', modelUrl: 'https://hi3d/raw.glb' }
+    const later = { now: () => new Date(clock.now().getTime() + FINISH_LOCK_MS + 1) }
+    expect(await new SyncGenerationJob(generator, processor, storage, jobs, later).execute({ jobId: job.id })).toMatchObject({ status: 'ready' })
+  })
+
+  it('answers 503 and frees the job when saving the model fails, so the next poll retries', async () => {
+    const job = await request().execute({ projectId: null, imageUrls: ['https://a/i.jpg'] })
+    generator.next = { state: 'ready', modelUrl: 'https://hi3d/raw.glb' }
+    const broken: ModelProcessor = {
+      normalize: async () => {
+        throw new TypeError('fetch failed')
+      },
+      normalizeBytes: async () => normalized,
+    }
+    await expect(new SyncGenerationJob(generator, broken, storage, jobs, clock).execute({ jobId: job.id })).rejects.toThrow(ServiceUnavailableError)
+    expect(await jobs.get(job.id)).toMatchObject({ status: 'pending', step: RETRY_STEP })
+
+    expect(await sync().execute({ jobId: job.id })).toMatchObject({ status: 'ready' })
   })
 })
