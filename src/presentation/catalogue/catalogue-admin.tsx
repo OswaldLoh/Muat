@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   PRESET_CATEGORIES,
   type PresetCategory,
@@ -26,6 +28,8 @@ type Row = {
   sourceImageUrl: string | null;
   sellerUrl: string | null;
   usedIn: string | null;
+  /** Focused furniture editor for this row; null when a user item is no longer in any room. */
+  href: string | null;
   createdAt: string;
 };
 
@@ -62,6 +66,7 @@ const fromPreset = (p: PresetDto): Row => ({
   ...p,
   source: "catalogue",
   usedIn: null,
+  href: `/app/catalogue/${encodeURIComponent(p.id)}`,
 });
 const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
 const errorText = (e: unknown, fallback: string) =>
@@ -80,6 +85,7 @@ const date = (iso: string) =>
  * filters on every field, sortable columns, and "Add furniture" to put a new preset in the catalogue.
  */
 export function CatalogueAdmin() {
+  const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -97,10 +103,11 @@ export function CatalogueAdmin() {
       .then(([presets, library]) =>
         setRows([
           ...presets.map(fromPreset),
-          ...library.map((i): Row => ({
+          ...library.map(({ usedAt, ...i }): Row => ({
             ...i,
             source: "user",
             category: null,
+            href: usedAt ? `/planner/${encodeURIComponent(usedAt.projectId)}/furniture/${encodeURIComponent(usedAt.furnitureId)}` : null,
           })),
         ]),
       )
@@ -329,12 +336,27 @@ export function CatalogueAdmin() {
                 </thead>
                 <tbody>
                   {filtered.map((r) => (
-                    <tr key={`${r.source}-${r.id}`}>
+                    <tr
+                      key={`${r.source}-${r.id}`}
+                      className={r.href ? styles.rowLink : undefined}
+                      title={r.href ? undefined : "Not in any room any more, so it cannot be opened"}
+                      // The whole row opens the item; the menu and links inside keep their own clicks.
+                      onClick={(e) => {
+                        if (!r.href || (e.target as HTMLElement).closest("button, a, [role=menu]")) return;
+                        router.push(r.href);
+                      }}
+                    >
                       <td>
                         <div className={styles.item}>
                           <RowThumb row={r} />
                           <div>
-                            <b>{r.name}</b>
+                            {r.href ? (
+                              <Link className={styles.nameLink} href={r.href}>
+                                {r.name}
+                              </Link>
+                            ) : (
+                              <b>{r.name}</b>
+                            )}
                             {r.sellerUrl && (
                               <a
                                 href={r.sellerUrl}

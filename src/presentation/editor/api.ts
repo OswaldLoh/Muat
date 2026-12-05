@@ -39,6 +39,7 @@ export type LibraryItemDto = {
   priceRM: number | null
   generationJobId: string | null
   usedIn: string | null
+  usedAt: { projectId: string; furnitureId: string } | null
   createdAt: string
 }
 

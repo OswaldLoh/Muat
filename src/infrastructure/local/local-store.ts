@@ -116,6 +116,7 @@ export class LocalFurnitureLibrary implements FurnitureLibrary {
           priceRM: f.priceRM,
           generationJobId: f.generationJobId,
           usedIn: p.name,
+          usedAt: { projectId: p.id, furnitureId: f.id },
           createdAt: p.updatedAt,
         })
       }

@@ -386,3 +386,21 @@
   font-size: var(--type-micro);
   line-height: 1.4;
 }
+
+/* Rows open the item in the focused furniture editor. */
+.rowLink {
+  cursor: pointer;
+}
+
+.nameLink {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rowLink:hover .nameLink,
+.nameLink:focus-visible {
+  color: var(--teal);
+  text-decoration: underline;
+}
