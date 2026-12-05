@@ -8,6 +8,9 @@ type ViewEvents = {
   /** Walk-mode pose for the minimap, in plan cm; yaw in radians (0 = looking towards -y). */
   walkPose: { x: number; y: number; yaw: number } | null
   setWalkPose: (pose: ViewEvents['walkPose']) => void
+  /** Split view: the pane last clicked into, which receives W A S D. Starts on the 2D plan. */
+  keyView: '2d' | '3d'
+  setKeyView: (view: '2d' | '3d') => void
 }
 
 export const viewEvents = createStore<ViewEvents>()(set => ({
@@ -15,6 +18,8 @@ export const viewEvents = createStore<ViewEvents>()(set => ({
   requestFit: () => set(s => ({ fitId: s.fitId + 1 })),
   walkPose: null,
   setWalkPose: walkPose => set({ walkPose }),
+  keyView: '2d',
+  setKeyView: keyView => set({ keyView }),
 }))
 
 export const useViewEvents = <T,>(selector: (s: ViewEvents) => T) => useStore(viewEvents, selector)

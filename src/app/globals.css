@@ -4564,3 +4564,6 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 }
 .view-reset:hover { background: #e3f0f2; color: var(--teal); }
 .view-reset:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+/* Split view: the pane that receives W A S D (last clicked into) gets a thin teal frame. */
+.editor-views--split .editor-view--keys::after { content: ""; position: absolute; inset: 0; z-index: 4; border: 2px solid rgb(36 95 80 / 55%); pointer-events: none; }

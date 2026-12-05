@@ -315,7 +315,8 @@ The header CTA (`.header__cta`) is the 44px compact version.
 - Tool keys: V select, L wall, E door, N window, O opening (2D/Split only); R rotates 15°; arrows nudge.
 - W A S D (held) pan the 2D view at a constant on-screen speed; that is why walls and doors are not on W and D.
   In 3D they move the camera and its orbit target across the floor, relative to where the camera faces
-  (Shift = faster). In Split they pan the 2D plan only.
+  (Shift = faster). In Split they move whichever pane was last clicked into (2D at first); that pane gets a thin
+  teal frame.
 - Each 2D / 3D view has a round `.view-reset` button (looped-arrow `reset` icon) at its top right that puts
   the camera back to its default framing of the room.
 - Drawing and placing tools stay on after each use (several walls, doors or windows in a row). Esc or a

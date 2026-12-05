@@ -17,7 +17,7 @@ import { FitPanel } from "./panels/fit-panel";
 import { floorArea, Inspector } from "./panels/inspector";
 import { ShareDialog } from "./panels/share-dialog";
 import { WalkOverlay } from "./panels/walk-overlay";
-import { viewEvents } from "./scene/view-events";
+import { useViewEvents, viewEvents } from "./scene/view-events";
 import { editorStore, useEditor, useFit, useHistory, usePlan, type Tool, type ViewMode } from "./store";
 
 // WebGL only runs in the browser.
@@ -271,6 +271,8 @@ const toolHints: Record<Tool, string> = {
 
 function Stage({ mode }: { mode: Mode }) {
   const viewMode = useEditor((s) => s.viewMode);
+  // Split view: the pane that W A S D move (the one last clicked into).
+  const keyView = useViewEvents((s) => s.keyView);
   const tool = useEditor((s) => s.tool);
   const plan = usePlan();
   const stats = roomStats(plan);
@@ -282,10 +284,19 @@ function Stage({ mode }: { mode: Mode }) {
       <div className={`editor-views editor-views--${viewMode}`}>
         {viewMode === "split" ? (
           <>
-            <div className="editor-view" data-label="2D plan">
+            {/* Capture phase: the scene stops some pointer events, but any click into a pane focuses it for W A S D. */}
+            <div
+              className={`editor-view ${keyView === "2d" ? "editor-view--keys" : ""}`}
+              data-label="2D plan"
+              onPointerDownCapture={() => viewEvents.getState().setKeyView("2d")}
+            >
               <PlanCanvas mode="2d" interactive />
             </div>
-            <div className="editor-view" data-label="3D">
+            <div
+              className={`editor-view ${keyView === "3d" ? "editor-view--keys" : ""}`}
+              data-label="3D"
+              onPointerDownCapture={() => viewEvents.getState().setKeyView("3d")}
+            >
               <PlanCanvas mode="3d" interactive />
               <ResetViewButton />
             </div>

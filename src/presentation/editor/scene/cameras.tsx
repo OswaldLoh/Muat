@@ -10,7 +10,7 @@ import type { Plan } from "@/domain/plan/plan";
 import { planBounds } from "@/domain/plan/snapping";
 import { editorStore, useEditor } from "../store";
 import { m } from "./units";
-import { useViewEvents } from "./view-events";
+import { useViewEvents, viewEvents } from "./view-events";
 
 /**
  * W A S D by physical key position (e.code), so movement works on any keyboard layout and while an
@@ -21,6 +21,13 @@ function moveKey(e: KeyboardEvent): "w" | "a" | "s" | "d" | null {
   if (MOVE_CODES[e.code]) return MOVE_CODES[e.code];
   const k = e.key.toLowerCase();
   return k === "w" || k === "a" || k === "s" || k === "d" ? k : null;
+}
+
+/** Whether W A S D drive this view: always in its own mode; in Split, only the pane last clicked into. */
+function keysGoTo(view: "2d" | "3d"): boolean {
+  const mode = editorStore.getState().viewMode;
+  if (mode === view) return true;
+  return mode === "split" && viewEvents.getState().keyView === view;
 }
 
 function roomFrame(plan: Plan) {
@@ -88,6 +95,7 @@ export function TopDownCamera({ plan }: { plan: Plan }) {
     const down = (e: KeyboardEvent) => {
       const key = moveKey(e);
       if (!key || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      if (!keysGoTo("2d")) return;
       e.preventDefault();
       held.current.add(key);
       invalidate();
@@ -153,7 +161,7 @@ export function OrbitCamera({ plan }: { plan: Plan }) {
   }, [focus, invalidate]);
 
   // W A S D (held) move the camera and its orbit target together across the floor, relative to
-  // where the camera faces; Shift moves faster. 3D view only: in Split they pan the 2D plan.
+  // where the camera faces; Shift moves faster. In Split only while the 3D pane has focus.
   const held = useRef(new Set<string>());
   useEffect(() => {
     const typing = (t: EventTarget | null) => t instanceof HTMLElement && Boolean(t.closest("input, textarea, select, [contenteditable], [role=dialog]"));
@@ -161,7 +169,7 @@ export function OrbitCamera({ plan }: { plan: Plan }) {
       if (e.key === "Shift") held.current.add("shift");
       const key = moveKey(e);
       if (!key || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
-      if (editorStore.getState().viewMode !== "3d") return;
+      if (!keysGoTo("3d")) return;
       e.preventDefault();
       held.current.add(key);
       invalidate();
