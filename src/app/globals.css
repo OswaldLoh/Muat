@@ -4178,8 +4178,17 @@
 .service-note b { font-size: var(--type-caption); }
 .shared-total { margin: 12px; padding: 14px; display: flex; justify-content: space-between; border-radius: var(--app-radius-md); background: var(--surface); font-variant-numeric: tabular-nums; }
 
-/* Right panel: inspector */
-.editor-right .properties-panel, .editor-right .fit-panel, .editor-right .quick-room-form { overflow-y: auto; }
+/* Right panel: inspector
+   The tabs stay put and only the panel under them scrolls, so the scrollbar starts below the tabs. */
+.editor-right { overflow: hidden; }
+.editor-right .right-tabs { flex: none; }
+.editor-right .right-panel-body { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* A checkbox row inside the add-room form: a normal-size box beside a sentence-case label,
+   not the full-width 44px input and uppercase field caption the form gives other fields. */
+.quick-room-form .snap-toggle { margin-top: 16px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.quick-room-form .snap-toggle input { width: 16px; height: 16px; flex: none; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--teal); cursor: pointer; }
+.quick-room-form .snap-toggle > span { margin: 0; display: inline; color: var(--ink); font-size: var(--type-caption); font-weight: 500; letter-spacing: 0; text-transform: none; }
 .inspector-head { padding-bottom: 16px; border-bottom: 1px solid #eceeed; }
 .inspector-head h2 { margin: 6px 0 4px; font: 500 var(--type-section) var(--display); letter-spacing: -.4px; }
 .inspector-head p, .inspector-hint { margin: 0; color: var(--muted); }

@@ -160,7 +160,7 @@ function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updated
               Fit check {fit.issues.length > 0 && <b>{fit.issues.length}</b>}
             </button>
           </div>
-          {panel === "properties" ? <Inspector status={status} /> : <FitPanel />}
+          <div className="right-panel-body">{panel === "properties" ? <Inspector status={status} /> : <FitPanel />}</div>
         </aside>
       </div>
       {adding && <AddFurnitureFlow status={status} onClose={closeAdd} />}
