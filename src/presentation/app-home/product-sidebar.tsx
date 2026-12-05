@@ -46,10 +46,10 @@ export function ProductSidebar({ active }: { active: SidebarKey }) {
   useEffect(() => {
     if (!isHomePage) return;
     const ids: Array<{ id: string; key: SidebarKey }> = [
+      { id: "suggested", key: "suggested" },
       { id: "rooms", key: "rooms" },
       { id: "houses", key: "houses" },
       { id: "furniture", key: "furniture" },
-      { id: "suggested", key: "suggested" },
     ];
     const targets = ids.map(({ id, key }) => ({ el: document.getElementById(id), key })).filter((t): t is { el: HTMLElement; key: SidebarKey } => !!t.el);
     const update = () => {
@@ -73,6 +73,9 @@ export function ProductSidebar({ active }: { active: SidebarKey }) {
 
   const effective: SidebarKey = isHomePage ? scrollActive : active;
 
+  // Catalogue starts expanded when one of its pages is open, collapsed elsewhere.
+  const [catalogueOpen, setCatalogueOpen] = useState(active.startsWith("catalogue-"));
+
   const signOut = async () => {
     setSigningOut(true);
     await api.logout().catch(() => {});
@@ -87,6 +90,10 @@ export function ProductSidebar({ active }: { active: SidebarKey }) {
         <Link className={effective === "home" ? "active" : ""} href="/app">
           <span>⌂</span>Home
         </Link>
+        <Link className={effective === "suggested" ? "active" : ""} href="/app#suggested">
+          <Icon name="spark" size={18} />
+          Suggested
+        </Link>
         <Link className={effective === "rooms" ? "active" : ""} href="/app#rooms">
           <Icon name="layers" size={18} />
           Rooms
@@ -99,10 +106,6 @@ export function ProductSidebar({ active }: { active: SidebarKey }) {
           <Icon name="move" size={18} />
           Furniture
         </Link>
-        <Link className={effective === "suggested" ? "active" : ""} href="/app#suggested">
-          <Icon name="spark" size={18} />
-          Suggested
-        </Link>
         <Link className={effective === "imagine" ? "active" : ""} href="/app/imagine">
           <Icon name="chat" size={18} />
           MuatImagine
@@ -113,11 +116,20 @@ export function ProductSidebar({ active }: { active: SidebarKey }) {
         <nav className={styles.adminNav} aria-label="Administrator">
           <span className={styles.adminLabel}>Administrator</span>
           <div className={styles.subNavGroup}>
-            <span className={styles.subNavHeader}>
+            <button
+              type="button"
+              className={styles.subNavHeader}
+              aria-expanded={catalogueOpen}
+              aria-controls="catalogue-subnav"
+              onClick={() => setCatalogueOpen((open) => !open)}
+            >
               <Icon name="spark" size={18} />
               Catalogue
-            </span>
-            <div className={styles.subNavChildren}>
+              <span className={`${styles.chevron} ${catalogueOpen ? styles.chevronOpen : ""}`} aria-hidden="true">
+                <Icon name="chevron" size={14} />
+              </span>
+            </button>
+            <div className={styles.subNavChildren} id="catalogue-subnav" hidden={!catalogueOpen}>
               <Link className={active === "catalogue-furniture" ? "active" : ""} href="/app/catalogue/furniture">
                 Furniture catalogue
               </Link>

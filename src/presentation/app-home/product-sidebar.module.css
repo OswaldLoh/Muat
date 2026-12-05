@@ -32,12 +32,37 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.subNavHeader:hover {
+  color: var(--ink, inherit);
+}
+
+.chevron {
+  display: inline-flex;
+  margin-left: auto;
+  transition: transform 150ms ease;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
 }
 
 .subNavChildren {
   display: flex;
   flex-direction: column;
   padding-left: 22px;
+}
+
+/* display: flex above would otherwise override the hidden attribute. */
+.subNavChildren[hidden] {
+  display: none;
 }
 
 @media (max-width: 720px) {

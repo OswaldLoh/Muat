@@ -200,6 +200,41 @@ export function SignedInHome() {
             </button>
           </div>
 
+          <div className="home-section-head" id="suggested">
+            <div>
+              <span className="section-index">STARTER TEMPLATES</span>
+              <h2>Suggested</h2>
+            </div>
+          </div>
+          <div className="room-cards">
+            {suggested === null && <p className="home-loading">Loading suggestions…</p>}
+            {suggested !== null && suggested.length === 0 && (
+              <p className="home-loading">No suggestions yet…</p>
+            )}
+            {suggested?.map((preset) => (
+              <div className="project-card" key={preset.id}>
+                <button
+                  type="button"
+                  className="room-card"
+                  onClick={() => openSuggestion(preset)}
+                  style={{ textAlign: "left", width: "100%" }}
+                >
+                  <div className="room-card__preview">
+                    <span className="room-card__box" aria-hidden="true" />
+                    <small>{preset.kind === "house" ? "House" : "Room"}</small>
+                  </div>
+                  <div className="room-card__copy">
+                    <div>
+                      <h3>{preset.name}</h3>
+                      <p>{preset.description ?? "Clone this starter and make it your own."}</p>
+                    </div>
+                    <Status type="fits">Starter</Status>
+                  </div>
+                </button>
+              </div>
+            ))}
+          </div>
+
           <SectionHead index="YOUR SPACES" title="Rooms" id="rooms" addLabel="New room" onAdd={createRoom} disabled={creating} />
           <div className="room-cards">
             {projects === null && !error && <p className="home-loading">Loading your rooms…</p>}
@@ -269,41 +304,6 @@ export function SignedInHome() {
                 <p>From a photo, screenshot or listing</p>
               </div>
             </button>
-          </div>
-
-          <div className="home-section-head" id="suggested">
-            <div>
-              <span className="section-index">STARTER TEMPLATES</span>
-              <h2>Suggested</h2>
-            </div>
-          </div>
-          <div className="room-cards">
-            {suggested === null && <p className="home-loading">Loading suggestions…</p>}
-            {suggested !== null && suggested.length === 0 && (
-              <p className="home-loading">No suggestions yet…</p>
-            )}
-            {suggested?.map((preset) => (
-              <div className="project-card" key={preset.id}>
-                <button
-                  type="button"
-                  className="room-card"
-                  onClick={() => openSuggestion(preset)}
-                  style={{ textAlign: "left", width: "100%" }}
-                >
-                  <div className="room-card__preview">
-                    <span className="room-card__box" aria-hidden="true" />
-                    <small>{preset.kind === "house" ? "House" : "Room"}</small>
-                  </div>
-                  <div className="room-card__copy">
-                    <div>
-                      <h3>{preset.name}</h3>
-                      <p>{preset.description ?? "Clone this starter and make it your own."}</p>
-                    </div>
-                    <Status type="fits">Starter</Status>
-                  </div>
-                </button>
-              </div>
-            ))}
           </div>
 
           <div className="home-usage">
