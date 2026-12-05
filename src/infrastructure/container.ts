@@ -1,10 +1,12 @@
 import 'server-only'
 import type { AssetGenerator } from '@/application/ports/asset-generator'
 import type { FileStorage } from '@/application/ports/file-storage'
+import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
 import type { ListingExtractor } from '@/application/ports/listing-extractor'
 import type { ProjectRepository } from '@/application/ports/project-repository'
 import { ExtractListingDetails } from '@/application/use-cases/extract-listing-details'
+import { ListFurnitureLibrary } from '@/application/use-cases/furniture-library'
 import { RequestFurnitureGeneration, SyncGenerationJob } from '@/application/use-cases/generation'
 import { ImportModel } from '@/application/use-cases/import-model'
 import {
@@ -20,11 +22,11 @@ import { UploadImage } from '@/application/use-cases/upload-image'
 import { GltfTransformModelProcessor } from './gltf/gltf-transform-model-processor'
 import { Hi3DAssetGenerator, hi3dQuality, UnavailableAssetGenerator } from './hi3d/hi3d-asset-generator'
 import { UnavailableListingExtractor, VisionListingExtractor } from './llm/vision-listing-extractor'
-import { LocalFileStorage, LocalGenerationJobRepository, LocalProjectRepository } from './local/local-store'
+import { LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalProjectRepository } from './local/local-store'
 import { createSupabaseServerClient } from './supabase/client'
 import { SupabaseFileStorage } from './supabase/file-storage'
 import { SupabaseGenerationJobRepository } from './supabase/generation-job-repository'
-import { SupabaseProjectRepository } from './supabase/project-repository'
+import { SupabaseFurnitureLibrary, SupabaseProjectRepository } from './supabase/project-repository'
 import { systemClock, uuidGenerator } from './system/system'
 
 const env = (name: string) => process.env[name]?.trim() || undefined
@@ -56,14 +58,18 @@ function buildContainer() {
   let projects: ProjectRepository
   let jobs: GenerationJobRepository
   let storage: FileStorage
+  let library: FurnitureLibrary
   if (status.storage === 'supabase') {
     const db = createSupabaseServerClient()
     projects = new SupabaseProjectRepository(db)
     jobs = new SupabaseGenerationJobRepository(db)
     storage = new SupabaseFileStorage(db)
+    library = new SupabaseFurnitureLibrary(db)
   } else {
     console.warn('[muat] Supabase is not configured: storing projects and files under .data/ (development only)')
-    projects = new LocalProjectRepository()
+    const local = new LocalProjectRepository()
+    projects = local
+    library = new LocalFurnitureLibrary(local)
     jobs = new LocalGenerationJobRepository()
     storage = new LocalFileStorage()
   }
@@ -90,6 +96,7 @@ function buildContainer() {
     listProjects: new ListProjects(projects),
     getProject: new GetProject(projects),
     deleteProject: new DeleteProject(projects),
+    listFurnitureLibrary: new ListFurnitureLibrary(library),
     saveProject: new SaveProject(projects, systemClock),
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),
     getSharedProject: new GetSharedProject(projects),

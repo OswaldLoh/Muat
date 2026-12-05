@@ -48,6 +48,11 @@ export type Furniture = Readonly<{
   sourceImageUrl: string | null
   priceRM: number | null
   sellerUrl: string | null
+  /**
+   * The furniture library entry (3D model, photo, seller) this item uses. Absent for an item not yet
+   * saved, or one saved before the library existed: it then becomes its own library entry on save.
+   */
+  itemId?: string | null
 }>
 
 /** A named room made of some of the plan's walls (houses hold several). */

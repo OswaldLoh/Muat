@@ -5,7 +5,7 @@ import type { Furniture } from "@/domain/plan/plan";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { Icon } from "../../ui/icon";
 import { PoweredByHi3D, Status } from "../../ui/primitives";
-import { api, ApiError, type ServiceStatusDto } from "../api";
+import { api, ApiError, type LibraryItemDto, type ServiceStatusDto } from "../api";
 import { ModelPreview } from "../scene/model-preview";
 import { editorStore, useEditor, type ItemGen } from "../store";
 
@@ -573,11 +573,10 @@ function GlbStep({ attachTo, initial, onDone }: { attachTo: Furniture | null; in
   );
 }
 
-type LibraryItem = Pick<Furniture, "name" | "dims" | "modelUrl" | "sourceImageUrl" | "priceRM"> & { key: string; room: string };
 
-/** Furniture from all of the user's rooms, de-duplicated, ready to reuse. */
+/** The furniture library (items from all of the user's rooms), de-duplicated, ready to reuse. */
 function LibraryStep({ onDone }: { onDone: () => void }) {
-  const [items, setItems] = useState<LibraryItem[] | null>(null);
+  const [items, setItems] = useState<LibraryItemDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef(false);
 
@@ -585,14 +584,13 @@ function LibraryStep({ onDone }: { onDone: () => void }) {
     if (loaded.current) return;
     loaded.current = true;
     api
-      .listProjects()
-      .then((projects) => {
-        const seen = new Map<string, LibraryItem>();
-        for (const p of projects) {
-          for (const f of p.plan.furniture) {
-            const key = f.modelUrl ?? `${f.name}|${f.dims.w}|${f.dims.d}|${f.dims.h}`;
-            if (!seen.has(key)) seen.set(key, { key, room: p.name, name: f.name, dims: f.dims, modelUrl: f.modelUrl, sourceImageUrl: f.sourceImageUrl, priceRM: f.priceRM });
-          }
+      .listFurniture()
+      .then((library) => {
+        // Older copies of one product (same model, or same name and size) show once.
+        const seen = new Map<string, LibraryItemDto>();
+        for (const item of library) {
+          const key = item.modelUrl ?? `${item.name}|${item.dims.w}|${item.dims.d}|${item.dims.h}`;
+          if (!seen.has(key)) seen.set(key, item);
         }
         setItems([...seen.values()].sort((a, b) => Number(Boolean(b.modelUrl)) - Number(Boolean(a.modelUrl))));
       })
@@ -610,9 +608,12 @@ function LibraryStep({ onDone }: { onDone: () => void }) {
         {sorted.map((item) => (
           <button
             type="button"
-            key={item.key}
+            key={item.id}
             onClick={() => {
-              editorStore.getState().addItem({ ...item });
+              const { name, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM } = item;
+              // itemId links the new placement to this library entry, so the 3D model is shared, not copied.
+              // The Hi3D job id is left out on purpose: without a model it would show as "generating".
+              editorStore.getState().addItem({ name, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM, itemId: item.id });
               onDone();
             }}
           >
@@ -627,7 +628,7 @@ function LibraryStep({ onDone }: { onDone: () => void }) {
             <b>{item.name}</b>
             <small>{formatDimensions(item.dims)}</small>
             <Status type={item.modelUrl ? "fits" : "tight"}>{item.modelUrl ? "3D model" : "Box only"}</Status>
-            <small className="library-room">From {item.room}</small>
+            {item.usedIn && <small className="library-room">From {item.usedIn}</small>}
           </button>
         ))}
       </div>

@@ -1,0 +1,19 @@
+import type { Dimensions } from '../shared/dimensions'
+
+/**
+ * An entry in the user's furniture library: a real product with its true size and, once made,
+ * its 3D model. Placing it in a room creates a Furniture item that points back here (itemId).
+ */
+export type LibraryItem = Readonly<{
+  id: string
+  name: string
+  dims: Dimensions
+  modelUrl: string | null
+  sourceImageUrl: string | null
+  sellerUrl: string | null
+  priceRM: number | null
+  generationJobId: string | null
+  /** Name of a project the item is placed in, if any. */
+  usedIn: string | null
+  createdAt: Date
+}>

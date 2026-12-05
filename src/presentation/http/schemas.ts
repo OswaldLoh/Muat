@@ -34,6 +34,7 @@ const furniture = z.object({
   sourceImageUrl: fileUrl.nullable(),
   priceRM: z.number().nonnegative().nullable(),
   sellerUrl: z.url().nullable(),
+  itemId: z.string().min(1).max(100).nullable().optional(),
 })
 
 const room = z.object({ id: z.string(), name: z.string(), wallIds: z.array(z.string()) })

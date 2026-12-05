@@ -116,6 +116,8 @@ export type NewFurniture = {
   priceRM?: number | null
   sellerUrl?: string | null
   generationJobId?: string | null
+  /** Library entry being reused (My furniture); omitted for a brand-new item. */
+  itemId?: string | null
   position?: Vec2
   rotationDeg?: number
 }
@@ -267,6 +269,7 @@ export const editorStore = createStore<EditorState>()(
               sourceImageUrl: input.sourceImageUrl ?? null,
               priceRM: input.priceRM ?? null,
               sellerUrl: input.sellerUrl ?? null,
+              ...(input.itemId ? { itemId: input.itemId } : {}),
             }),
           )
           if (!ok) return null

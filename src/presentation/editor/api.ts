@@ -29,6 +29,19 @@ export type GenerationJobDto =
   | { id: string; status: 'ready'; modelUrl: string; nativeSize: Dimensions }
   | { id: string; status: 'failed'; reason: string }
 
+export type LibraryItemDto = {
+  id: string
+  name: string
+  dims: Dimensions
+  modelUrl: string | null
+  sourceImageUrl: string | null
+  sellerUrl: string | null
+  priceRM: number | null
+  generationJobId: string | null
+  usedIn: string | null
+  createdAt: string
+}
+
 export type ServiceStatusDto = { storage: 'supabase' | 'local'; hi3d: boolean; llm: boolean }
 
 export class ApiError extends Error {
@@ -112,6 +125,7 @@ async function uploadModel(file: File): Promise<{ modelUrl: string; nativeSize: 
 export const api = {
   status: () => request<ServiceStatusDto>('/api/status'),
   listProjects: () => request<ProjectDto[]>('/api/projects'),
+  listFurniture: () => request<LibraryItemDto[]>('/api/furniture'),
   createProject: (name: string, kind: ProjectKind = 'room') => request<ProjectDto>('/api/projects', json('POST', { name, kind })),
   deleteProject: (id: string) => request<void>(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   getProject: (id: string) => request<ProjectDto>(`/api/projects/${encodeURIComponent(id)}`),

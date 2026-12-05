@@ -11,8 +11,14 @@ cp .env.example .env.local   # fill in Supabase, Hi3D and LLM keys
 npm run dev
 ```
 
-Create the database tables and storage buckets by running `supabase/migrations/0001_init.sql`
-in the Supabase SQL editor.
+Create the database tables and storage buckets by running every file in `supabase/migrations/`,
+in order, in the Supabase SQL editor (or `supabase db push`). CI applies new ones on each push to
+`main`. Give each new migration the next unused number: the CLI tracks migrations by number only.
+
+Tables: `projects` (rooms and houses, `kind` tells them apart; walls, openings and room outlines
+in `plan`), `furniture_items` (the furniture library: true size, 3D model, photo, seller),
+`project_furniture` (an item placed in a project, with that project's own name, size and price)
+and `generation_jobs` (Hi3D jobs). Saves go through the `save_project()` function in one transaction.
 
 | Script | What it does |
 |---|---|

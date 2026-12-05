@@ -1,39 +1,14 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { ProjectRepository } from '@/application/ports/project-repository'
+import type { LibraryItem } from '@/domain/furniture/library-item'
 import { NotFoundError } from '@/domain/shared/errors'
-import type { Plan } from '@/domain/plan/plan'
 import type { Project } from '@/domain/project/project'
+import { toProject, toSaveArgs, type FurnitureItemRow, type ProjectRowWithFurniture } from './furniture-rows'
 
-type ProjectRow = {
-  id: string
-  name: string
-  kind: 'room' | 'house' | null
-  plan: Plan
-  share_token: string | null
-  created_at: string
-  updated_at: string
-}
-
-const toProject = (row: ProjectRow): Project => ({
-  id: row.id,
-  name: row.name,
-  kind: row.kind ?? 'room',
-  plan: row.plan,
-  shareToken: row.share_token,
-  createdAt: new Date(row.created_at),
-  updatedAt: new Date(row.updated_at),
-})
-
-const toRow = (p: Project): ProjectRow => ({
-  id: p.id,
-  name: p.name,
-  kind: p.kind,
-  plan: p.plan,
-  share_token: p.shareToken,
-  created_at: p.createdAt.toISOString(),
-  updated_at: p.updatedAt.toISOString(),
-})
+/** A project row with its placements and each placement's library item (migration 0005). */
+const PROJECT_WITH_FURNITURE = '*, project_furniture(*, furniture_items(*))'
 
 export class SupabaseProjectRepository implements ProjectRepository {
   constructor(private readonly db: SupabaseClient) {}
@@ -49,29 +24,63 @@ export class SupabaseProjectRepository implements ProjectRepository {
   async list(): Promise<Project[]> {
     const { data, error } = await this.db
       .from('projects')
-      .select('*')
+      .select(PROJECT_WITH_FURNITURE)
       .order('updated_at', { ascending: false })
       .limit(100)
-      .returns<ProjectRow[]>()
+      .returns<ProjectRowWithFurniture[]>()
     if (error) throw new Error(`Listing projects failed: ${error.message}`)
     return (data ?? []).map(toProject)
   }
 
+  /** Project, library items and placements in one transaction (save_project in migration 0005). */
   async save(project: Project): Promise<void> {
-    const { error } = await this.db.from('projects').upsert(toRow(project))
+    const { error } = await this.db.rpc('save_project', toSaveArgs(project))
     if (error) throw new Error(`Saving project ${project.id} failed: ${error.message}`)
   }
 
   async delete(id: string): Promise<void> {
+    // Placements go with the project (on delete cascade); library items stay for reuse.
     const { data, error } = await this.db.from('projects').delete().eq('id', id).select('id')
     if (error) throw new Error(`Deleting project ${id} failed: ${error.message}`)
     if (!data?.length) throw new NotFoundError(`Project ${id} not found`)
   }
 
   private async findOne(column: 'id' | 'share_token', value: string, notFound: string): Promise<Project> {
-    const { data, error } = await this.db.from('projects').select('*').eq(column, value).maybeSingle<ProjectRow>()
+    const { data, error } = await this.db
+      .from('projects')
+      .select(PROJECT_WITH_FURNITURE)
+      .eq(column, value)
+      .maybeSingle<ProjectRowWithFurniture>()
     if (error) throw new Error(`Loading project failed: ${error.message}`)
     if (!data) throw new NotFoundError(notFound)
     return toProject(data)
+  }
+}
+
+type LibraryRow = FurnitureItemRow & { created_at: string; project_furniture: { projects: { name: string } | null }[] | null }
+
+export class SupabaseFurnitureLibrary implements FurnitureLibrary {
+  constructor(private readonly db: SupabaseClient) {}
+
+  async list(): Promise<LibraryItem[]> {
+    const { data, error } = await this.db
+      .from('furniture_items')
+      .select('*, project_furniture(projects(name))')
+      .order('created_at', { ascending: false })
+      .limit(200)
+      .returns<LibraryRow[]>()
+    if (error) throw new Error(`Listing furniture failed: ${error.message}`)
+    return (data ?? []).map(r => ({
+      id: r.id,
+      name: r.name,
+      dims: { w: r.w, d: r.d, h: r.h },
+      modelUrl: r.model_url,
+      sourceImageUrl: r.source_image_url,
+      sellerUrl: r.seller_url,
+      priceRM: r.price_rm,
+      generationJobId: r.generation_job_id,
+      usedIn: r.project_furniture?.find(p => p.projects)?.projects?.name ?? null,
+      createdAt: new Date(r.created_at),
+    }))
   }
 }

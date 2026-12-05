@@ -2,8 +2,10 @@ import 'server-only'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { FileStorage, StorageBucket, StoredFile, UploadTarget } from '@/application/ports/file-storage'
+import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
 import type { ProjectRepository } from '@/application/ports/project-repository'
+import type { LibraryItem } from '@/domain/furniture/library-item'
 import type { GenerationJob } from '@/domain/generation/generation-job'
 import type { Project } from '@/domain/project/project'
 import { NotFoundError, ValidationError } from '@/domain/shared/errors'
@@ -89,6 +91,34 @@ export class LocalProjectRepository implements ProjectRepository {
       createdAt: project.createdAt.toISOString(),
       updatedAt: project.updatedAt.toISOString(),
     })
+  }
+}
+
+/** Development library: every item placed in any local project, one entry per library id. */
+export class LocalFurnitureLibrary implements FurnitureLibrary {
+  constructor(private readonly projects: LocalProjectRepository) {}
+
+  async list(): Promise<LibraryItem[]> {
+    const items = new Map<string, LibraryItem>()
+    for (const p of await this.projects.list()) {
+      for (const f of p.plan.furniture) {
+        const id = f.itemId || f.id
+        if (items.has(id)) continue
+        items.set(id, {
+          id,
+          name: f.name,
+          dims: f.dims,
+          modelUrl: f.modelUrl,
+          sourceImageUrl: f.sourceImageUrl,
+          sellerUrl: f.sellerUrl,
+          priceRM: f.priceRM,
+          generationJobId: f.generationJobId,
+          usedIn: p.name,
+          createdAt: p.updatedAt,
+        })
+      }
+    }
+    return [...items.values()]
   }
 }
 
