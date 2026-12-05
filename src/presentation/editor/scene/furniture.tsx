@@ -1,16 +1,21 @@
 "use client";
 
 import { Edges, Html, useGLTF } from "@react-three/drei";
-import type { ThreeEvent } from "@react-three/fiber";
+import { type ThreeEvent, useThree } from "@react-three/fiber";
 import { Component, Fragment, Suspense, useMemo, useRef, type ReactNode } from "react";
-import { Box3, BoxGeometry, EdgesGeometry, type LineSegments, Vector3 } from "three";
+import { Box3, BoxGeometry, EdgesGeometry, type LineSegments, Plane, Vector3 } from "three";
 import type { FitIssue } from "@/domain/fit-check/fit-check";
 import type { Furniture, Plan } from "@/domain/plan/plan";
+import { moveFurniture } from "@/domain/plan/plan-operations";
+import { snapToWalls } from "@/domain/plan/snapping";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { editorStore, useEditor } from "../store";
 import { MoveGizmo } from "./move-gizmo";
 import { isClick } from "./walls";
-import { COLORS, m, toWorld, yawOf } from "./units";
+import { COLORS, fromWorld, m, toWorld, yawOf } from "./units";
+
+const floorPlane = new Plane(new Vector3(0, 1, 0), 0);
+const hit = new Vector3();
 
 type Severity = FitIssue["severity"] | null;
 
@@ -63,17 +68,56 @@ function FurnitureItem({
   flat: boolean;
 }) {
   const tool = useEditor((s) => s.tool);
+  const readOnly = useEditor((s) => s.readOnly);
+  const grab = useRef<{ dx: number; dy: number; pointerId: number } | null>(null);
+  // Orbit controls listen to the same pointerdown; switch them off synchronously before they start rotating.
+  const getThree = useThree((s) => s.get);
+  const setControls = (enabled: boolean) => {
+    const controls = getThree().controls as unknown as { enabled: boolean } | null;
+    if (controls) controls.enabled = enabled;
+  };
   const w = m(item.dims.w);
   const d = m(item.dims.d);
   const h = m(item.dims.h);
   const edgeColor = severity === "doesnt-fit" ? COLORS.fail : severity === "tight" ? COLORS.tight : selected ? COLORS.teal : "#5b6b66";
   const canEdit = interactive && tool === "select";
 
-  // Clicking an item only selects it; moving is done with the arrows of MoveGizmo.
+  // Clicking selects. In 2D the item is dragged across the floor; in 3D it moves only by the arrows of MoveGizmo.
   const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
     if (!canEdit) return;
     e.stopPropagation();
-    editorStore.getState().select({ kind: "furniture", id: item.id });
+    const store = editorStore.getState();
+    store.select({ kind: "furniture", id: item.id });
+    if (!flat || readOnly || item.locked || e.button !== 0) return;
+    if (!e.ray.intersectPlane(floorPlane, hit)) return;
+    const p = fromWorld(hit.x, hit.z);
+    grab.current = { dx: item.position.x - p.x, dy: item.position.y - p.y, pointerId: e.pointerId };
+    (e.target as unknown as Element).setPointerCapture(e.pointerId);
+    setControls(false);
+    store.setDragging(true);
+  };
+
+  const onPointerMove = (e: ThreeEvent<PointerEvent>) => {
+    const g = grab.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    if (!e.ray.intersectPlane(floorPlane, hit)) return;
+    const p = fromWorld(hit.x, hit.z);
+    const store = editorStore.getState();
+    let position = { x: Math.round(p.x + g.dx), y: Math.round(p.y + g.dy) };
+    if (store.snap) position = snapToWalls(store.plan, { ...item, position });
+    store.setPreview(moveFurniture(store.plan, item.id, position));
+  };
+
+  const endDrag = (e: ThreeEvent<PointerEvent>) => {
+    const g = grab.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    grab.current = null;
+    (e.target as unknown as Element).releasePointerCapture?.(e.pointerId);
+    const store = editorStore.getState();
+    store.commitPreview();
+    store.setDragging(false);
+    setControls(true);
   };
 
   return (
@@ -81,6 +125,9 @@ function FurnitureItem({
       position={toWorld(item.position, item.elevation)}
       rotation-y={yawOf(item.rotationDeg)}
       onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
       onClick={(e) => {
         if (canEdit && isClick(e)) e.stopPropagation();
       }}
