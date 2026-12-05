@@ -5,6 +5,7 @@ import type { FileStorage, StorageBucket, StoredFile, UploadTarget } from '@/app
 import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { ConceptRepository } from '@/application/ports/concept-repository'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
+import type { ModelThumbnailRepository } from '@/application/ports/model-thumbnail-repository'
 import type { ProjectRepository } from '@/application/ports/project-repository'
 import type { LibraryItem } from '@/domain/furniture/library-item'
 import type { Concept } from '@/domain/generation/concept'
@@ -184,6 +185,24 @@ export class LocalConceptRepository implements ConceptRepository {
       if (stored && new Date(stored.createdAt) >= since) count++
     }
     return count
+  }
+}
+
+/** Development store for model snapshots: one JSON map of key to image URL. */
+export class LocalModelThumbnailRepository implements ModelThumbnailRepository {
+  private readonly file = path.join(LOCAL_DATA_DIR, 'model-thumbnails.json')
+
+  async find(keys: readonly string[]): Promise<Record<string, string>> {
+    const all = (await readJson<Record<string, string>>(this.file)) ?? {}
+    return Object.fromEntries(keys.filter(k => all[k]).map(k => [k, all[k]]))
+  }
+
+  async saveIfAbsent(key: string, imageUrl: string): Promise<string> {
+    const all = (await readJson<Record<string, string>>(this.file)) ?? {}
+    if (all[key]) return all[key]
+    all[key] = imageUrl
+    await writeJson(this.file, all)
+    return imageUrl
   }
 }
 

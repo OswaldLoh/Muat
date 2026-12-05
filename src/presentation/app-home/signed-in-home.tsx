@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -8,13 +7,13 @@ import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
 import { api, ApiError, type ProjectDto, type ProjectKind, type ServiceStatusDto } from "../editor/api";
 import { useServiceStatus } from "../editor/hooks";
+import { FurnitureThumb } from "../ui/furniture-thumb";
 import { Icon } from "../ui/icon";
 import { AppLogo, Status } from "../ui/primitives";
 import { ProductSidebar } from "./product-sidebar";
 import { ProjectCard } from "./project-card";
 
 // WebGL only runs in the browser; the photo (or a blank tile) shows until the model is drawn.
-const ModelThumbnail = dynamic(() => import("../editor/scene/model-preview").then((m) => m.ModelThumbnail), { ssr: false });
 
 // The clock is read on the client only: the page shell is prerendered, so the server has no "now".
 let clientNow: Date | null = null;
@@ -207,14 +206,7 @@ export function SignedInHome() {
               <div className="project-card" key={`${f.projectId}-${f.id}`}>
                 <Link href={`/planner/${f.projectId}/furniture/${f.id}`} className="room-card">
                   <div className="room-card__preview room-card__preview--model">
-                    {f.modelUrl ? (
-                      <ModelThumbnail url={f.modelUrl} dims={f.dims} />
-                    ) : f.sourceImageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={f.sourceImageUrl} alt="" />
-                    ) : (
-                      <span className="room-card__box" aria-hidden="true" />
-                    )}
+                    <FurnitureThumb modelUrl={f.modelUrl} sourceImageUrl={f.sourceImageUrl} dims={f.dims} fallback={<span className="room-card__box" aria-hidden="true" />} />
                     <small>{formatDimensions(f.dims)}</small>
                   </div>
                   <div className="room-card__copy">

@@ -2285,7 +2285,7 @@
 .properties-panel { padding: 17px; }
 .selection-title { padding-bottom: 17px; display: flex; gap: 11px; border-bottom: 1px solid var(--line); }
 .selection-thumb { width: 61px; height: 57px; flex: none; display: grid; place-items: center; background: var(--surface); }
-.selection-thumb span { width: 45px; height: 25px; border: 8px solid #968b82; border-top-width: 11px; }
+.selection-thumb .selection-thumb__box { width: 45px; height: 25px; border: 8px solid #968b82; border-top-width: 11px; }
 .selection-title h2 { margin: 7px 0 3px; font: 500 14px var(--display); }
 .selection-title p { margin: 0; color: var(--muted); font-size: 8px; }
 
@@ -4773,3 +4773,12 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 .model-card__preview { position: absolute; inset: 0; display: grid; place-items: center; }
 .model-card__preview .model-thumbnail { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
 .model-card__thumb .model-card__badge, .model-card__thumb .model-card__hover { z-index: 1; }
+
+/*
+ * Furniture pictures (FurnitureThumb): a stored snapshot of the 3D model, the photo, or a
+ * placeholder. Model snapshots have a transparent background, so they are contained, not cropped.
+ */
+.furniture-thumb { position: relative; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
+.furniture-thumb > img { width: 100%; height: 100%; object-fit: cover; }
+.furniture-thumb--model > img { object-fit: contain; }
+.furniture-thumb__loading { position: absolute; inset: 0; background: linear-gradient(90deg, transparent 25%, rgb(255 255 255 / 45%) 50%, transparent 75%); background-size: 200% 100%; animation: model-card-shimmer 1.2s linear infinite; pointer-events: none; }

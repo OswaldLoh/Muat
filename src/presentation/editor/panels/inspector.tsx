@@ -9,6 +9,7 @@ import { planBounds } from "@/domain/plan/snapping";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { add, scale } from "@/domain/shared/vec2";
 import { CollapsibleSection } from "../../ui/collapsible";
+import { FurnitureThumb } from "../../ui/furniture-thumb";
 import { Icon } from "../../ui/icon";
 import { Status } from "../../ui/primitives";
 import { api, ApiError, type ProjectDto, type ServiceStatusDto } from "../api";
@@ -185,12 +186,7 @@ export function FurnitureInspector({
     <div className="properties-panel">
       <div className="selection-title">
         <div className="selection-thumb">
-          {item.sourceImageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={item.sourceImageUrl} alt="" />
-          ) : (
-            <span />
-          )}
+          <FurnitureThumb modelUrl={item.modelUrl} sourceImageUrl={item.sourceImageUrl} dims={item.dims} fallback={<span className="selection-thumb__box" />} />
         </div>
         <div>
           <span className="eyebrow">Selected item</span>

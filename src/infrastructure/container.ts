@@ -7,6 +7,7 @@ import type { FileStorage } from '@/application/ports/file-storage'
 import type { FurnitureLibrary } from '@/application/ports/furniture-library'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
 import type { ImageGenerator } from '@/application/ports/image-generator'
+import type { ModelThumbnailRepository } from '@/application/ports/model-thumbnail-repository'
 import type { ListingExtractor } from '@/application/ports/listing-extractor'
 import type { CategoryRepository } from '@/application/ports/category-repository'
 import type { PresetCatalogue } from '@/application/ports/preset-catalogue'
@@ -28,6 +29,7 @@ import {
 import { AddCategory, ListCategories, RenameCategory } from '@/application/use-cases/categories'
 import { AddPreset, ListPresets, RetirePreset, UpdatePreset } from '@/application/use-cases/preset-catalogue'
 import { UploadImage } from '@/application/use-cases/upload-image'
+import { GetModelThumbnails, SaveModelThumbnail } from '@/application/use-cases/model-thumbnails'
 import { ChatWithImagine } from '@/application/use-cases/imagine-chat'
 import type { ChatModel } from '@/application/ports/chat-model'
 import { GeminiConceptBriefWriter } from './gemini/gemini-concept-brief-writer'
@@ -37,7 +39,8 @@ import { UnavailableChatModel, UnavailableConceptBriefWriter, UnavailableImageGe
 import { GltfTransformModelProcessor } from './gltf/gltf-transform-model-processor'
 import { Hi3DAssetGenerator, hi3dQuality, UnavailableAssetGenerator } from './hi3d/hi3d-asset-generator'
 import { UnavailableListingExtractor, VisionListingExtractor } from './llm/vision-listing-extractor'
-import { LocalConceptRepository, LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalProjectRepository } from './local/local-store'
+import { LocalConceptRepository, LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalModelThumbnailRepository, LocalProjectRepository } from './local/local-store'
+import { SupabaseModelThumbnailRepository } from './supabase/model-thumbnail-repository'
 import { LocalCategoryRepository } from './local/local-categories'
 import { LocalPresetCatalogue } from './local/local-presets'
 import { createSupabaseServerClient } from './supabase/client'
@@ -90,6 +93,7 @@ function buildContainer() {
   let library: FurnitureLibrary
   let catalogue: PresetCatalogue
   let categories: CategoryRepository
+  let thumbnails: ModelThumbnailRepository
   if (status.storage === 'supabase') {
     const db = createSupabaseServerClient()
     projects = new SupabaseProjectRepository(db)
@@ -99,6 +103,7 @@ function buildContainer() {
     library = new SupabaseFurnitureLibrary(db)
     catalogue = new SupabasePresetCatalogue(db)
     categories = new SupabaseCategoryRepository(db)
+    thumbnails = new SupabaseModelThumbnailRepository(db)
   } else {
     console.warn('[muat] Supabase is not configured: storing projects and files under .data/ (development only)')
     const local = new LocalProjectRepository()
@@ -109,6 +114,7 @@ function buildContainer() {
     jobs = new LocalGenerationJobRepository()
     storage = new LocalFileStorage()
     concepts = new LocalConceptRepository()
+    thumbnails = new LocalModelThumbnailRepository()
   }
 
   // The Hi3D API takes the image as a file upload, so it reads the stored image back.
@@ -153,6 +159,8 @@ function buildContainer() {
     shareProject: new ShareProject(projects, uuidGenerator, systemClock),
     getSharedProject: new GetSharedProject(projects),
     uploadImage: new UploadImage(storage, uuidGenerator),
+    getModelThumbnails: new GetModelThumbnails(thumbnails),
+    saveModelThumbnail: new SaveModelThumbnail(thumbnails, storage, uuidGenerator, systemClock),
     extractListingDetails: new ExtractListingDetails(storage, extractor),
     importModel: new ImportModel(processor, storage, uuidGenerator),
     requestFurnitureGeneration: new RequestFurnitureGeneration(projects, generator, jobs, uuidGenerator, systemClock, dailyLimit('HI3D_DAILY_LIMIT', DEFAULT_HI3D_DAILY_LIMIT)),

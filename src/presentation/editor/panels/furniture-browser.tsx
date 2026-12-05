@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import dynamic from "next/dynamic";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Dimensions } from "@/domain/shared/dimensions";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { catalogueApi } from "../../catalogue/catalogue-api";
+import { FurnitureThumb } from "../../ui/furniture-thumb";
 import { Icon } from "../../ui/icon";
 import { api, ApiError } from "../api";
 import { editorStore } from "../store";
-
-// WebGL thumbnail, loaded in the browser only (same as the dashboard's furniture cards).
-const ModelThumbnail = dynamic(() => import("../scene/model-preview").then((m) => m.ModelThumbnail), { ssr: false });
 
 /** One card in the browser: a catalogue preset or an item from one of the user's other rooms. */
 type BrowseItem = {
@@ -237,31 +234,11 @@ export function FurnitureBrowser({ actions, onDone }: { actions: CreateAction[];
   );
 }
 
-/**
- * Card picture, in the dashboard's order: the 3D model if there is one, else the photo, else a
- * box icon. The model canvas exists only while the card is on screen: browsers cap live WebGL
- * canvases (about 16), and the grid can hold many more models than that.
- */
+/** Card picture: a stored snapshot of the 3D model (one shared renderer, never a canvas per card). */
 function CardPreview({ item }: { item: BrowseItem }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !item.modelUrl) return;
-    const io = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { rootMargin: "80px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [item.modelUrl]);
   return (
-    <div ref={ref} className="model-card__preview">
-      {item.modelUrl && visible ? (
-        <ModelThumbnail url={item.modelUrl} dims={item.dims} />
-      ) : item.sourceImageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={item.sourceImageUrl} alt="" loading="lazy" />
-      ) : (
-        <Icon name="layers" size={28} />
-      )}
+    <div className="model-card__preview">
+      <FurnitureThumb modelUrl={item.modelUrl} sourceImageUrl={item.sourceImageUrl} dims={item.dims} fallback={<Icon name="layers" size={28} />} />
     </div>
   );
 }
