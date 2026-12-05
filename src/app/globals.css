@@ -4817,3 +4817,7 @@ html { scroll-padding-top: 88px; }
 .seller-steps article > span { color: #a9b3b0; font-size: 12px; letter-spacing: .08em; }
 .step-icon { margin-top: 48px; }
 .plan-card__button, .button { min-height: 44px; }
+.login__form textarea, .login__form select { width: 100%; padding: 10px 12px; border: 1px solid #d9dedc; border-radius: var(--app-radius-sm); background: #f7f9f8; font: inherit; font-size: var(--type-caption); }
+.login__form select { min-height: 44px; }
+.login__form textarea { resize: vertical; }
+.login__form textarea:focus, .login__form select:focus { border-color: var(--teal); background: var(--paper); }

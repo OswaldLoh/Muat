@@ -1002,4 +1002,22 @@ export const ms: Record<TranslationKey, string> = {
 
   // Landing step label
   'sellers.stepLabel': 'LANGKAH {n}',
+
+  // Contact
+  'contact.eyebrow': 'Hubungi kami',
+  'contact.title': 'Berbual dengan\npasukan Muat',
+  'contact.lead': 'Ceritakan tentang kedai atau soalan anda dan kami akan membalas melalui e-mel.',
+  'contact.topic': 'Topik',
+  'contact.topic.showroom': 'Pelan bilik pameran',
+  'contact.topic.seller': 'Pelan penjual',
+  'contact.topic.other': 'Lain-lain',
+  'contact.message': 'Mesej',
+  'contact.submit': 'Hantar mesej',
+  'contact.invalid': 'Masukkan nama anda, e-mel yang sah dan mesej ringkas.',
+  'contact.back': 'Kembali ke Muat',
+  'contact.sent.title': 'Terima kasih, mesej diterima',
+  'contact.sent.body': 'Kami akan membalas kepada {email} tidak lama lagi.',
+  'contact.aside.index': 'KAMI BACA SEMUANYA',
+  'contact.aside.body': 'Bilik pameran, penjual dan pembeli yang ingin tahu: tulis kepada kami.',
+  'faq.contact': 'hubungi kami',
 }

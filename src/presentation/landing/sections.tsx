@@ -247,7 +247,7 @@ export async function Pricing() {
   const plans = [
     { key: "plan.buyer", price: t("plan.buyer.price"), suffix: "", href: "/signup", featured: false },
     { key: "plan.seller", price: "RM 99", suffix: t("pricing.month"), href: "/signup", featured: true },
-    { key: "plan.showroom", price: "RM 299", suffix: t("pricing.month"), href: "mailto:hello@muat.my", featured: false },
+    { key: "plan.showroom", price: "RM 299", suffix: t("pricing.month"), href: "/contact?topic=showroom", featured: false },
   ] as const;
   return (
     <section className="pricing ruled" id="pricing">

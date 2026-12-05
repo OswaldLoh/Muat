@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Lines } from "../i18n/lines";
 import { useT } from "../i18n/provider";
@@ -22,7 +23,7 @@ export function FAQ() {
             <Lines text={t("faq.title")} />
           </h2>
           <p>
-            {t("faq.more")} <a href="mailto:hello@muat.my">hello@muat.my</a>
+            {t("faq.more")} <Link href="/contact">{t("faq.contact")}</Link>
           </p>
         </div>
         <div className="faq__list">

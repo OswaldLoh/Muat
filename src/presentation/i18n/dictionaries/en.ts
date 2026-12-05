@@ -1003,6 +1003,23 @@ export const en = {
   'adm.menu.note': 'Added by a user: edit it in their room.',
   // Landing step label
   'sellers.stepLabel': 'STEP {n}',
+  // Contact
+  'contact.eyebrow': 'Contact',
+  'contact.title': 'Talk to\nthe Muat team',
+  'contact.lead': 'Tell us about your store or question and we will reply by email.',
+  'contact.topic': 'Topic',
+  'contact.topic.showroom': 'Showroom plan',
+  'contact.topic.seller': 'Seller plan',
+  'contact.topic.other': 'Something else',
+  'contact.message': 'Message',
+  'contact.submit': 'Send message',
+  'contact.invalid': 'Enter your name, a valid email and a short message.',
+  'contact.back': 'Back to Muat',
+  'contact.sent.title': 'Thanks, message received',
+  'contact.sent.body': 'We will reply to {email} soon.',
+  'contact.aside.index': 'WE READ EVERYTHING',
+  'contact.aside.body': 'Showrooms, sellers and curious buyers: write to us.',
+  'faq.contact': 'contact us',
 } as const
 
 export type TranslationKey = keyof typeof en

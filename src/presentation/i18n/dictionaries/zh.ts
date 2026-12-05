@@ -1002,4 +1002,22 @@ export const zh: Record<TranslationKey, string> = {
 
   // Landing step label
   'sellers.stepLabel': '第 {n} 步',
+
+  // Contact
+  'contact.eyebrow': '联系我们',
+  'contact.title': '联系\nMuat 团队',
+  'contact.lead': '告诉我们您的店铺或问题，我们会通过电子邮件回复您。',
+  'contact.topic': '主题',
+  'contact.topic.showroom': '展厅方案',
+  'contact.topic.seller': '商家方案',
+  'contact.topic.other': '其他',
+  'contact.message': '留言',
+  'contact.submit': '发送留言',
+  'contact.invalid': '请填写姓名、有效的电子邮箱和简短留言。',
+  'contact.back': '返回 Muat',
+  'contact.sent.title': '谢谢，已收到您的留言',
+  'contact.sent.body': '我们会尽快回复 {email}。',
+  'contact.aside.index': '我们会认真阅读每一条',
+  'contact.aside.body': '展厅、商家和好奇的买家，欢迎来信。',
+  'faq.contact': '联系我们',
 }
