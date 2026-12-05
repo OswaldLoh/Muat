@@ -2,7 +2,7 @@ import { NotFoundError, ValidationError } from '../shared/errors'
 import { type Vec2, add, dot, sub } from '../shared/vec2'
 import type { Plan, Room } from './plan'
 import { addRectangularRoom, type RectangularRoomInput } from './room-templates'
-import { removeWall } from './plan-operations'
+import { addFurniture, addOpening, addRoomRecord, addWall, removeWall } from './plan-operations'
 import { wallDirection, wallLength } from './plan-geometry'
 import { planBounds } from './snapping'
 
@@ -43,6 +43,40 @@ export function addRoomToHouse(plan: Plan, input: RectangularRoomInput, ids: () 
   const b = planBounds(plan)
   const origin = input.origin ?? (b ? { x: b.max.x + t / 2 + t, y: b.min.y + t / 2 } : { x: 0, y: 0 })
   return addRectangularRoom(plan, { ...input, origin }, ids)
+}
+
+/**
+ * Copies a whole pre-built room — its walls, doors, windows and furniture — from another plan
+ * (a standalone room project) into a house, to the right of whatever is already there. Every id is
+ * freshly generated, so the same room can be copied in more than once, or into more than one house,
+ * without clashing with what is already there.
+ */
+export function mergeRoomInto(house: Plan, source: Plan, name: string, ids: () => string): { plan: Plan; roomId: string } {
+  if (source.walls.length === 0) throw new ValidationError('This room has no walls yet')
+  const t = source.walls[0].thickness
+  const houseBounds = planBounds(house)
+  const sourceBounds = planBounds(source)!
+  const target = houseBounds ? { x: houseBounds.max.x + 1.5 * t, y: houseBounds.min.y } : { x: 0, y: 0 }
+  const delta = sub(target, sourceBounds.min)
+
+  let plan = house
+  const wallIds = new Map<string, string>()
+  for (const w of source.walls) {
+    const id = ids()
+    wallIds.set(w.id, id)
+    plan = addWall(plan, { ...w, id, a: add(w.a, delta), b: add(w.b, delta) })
+  }
+  for (const o of source.openings) plan = addOpening(plan, { ...o, id: ids(), wallId: wallIds.get(o.wallId)! })
+  for (const f of source.furniture) plan = addFurniture(plan, { ...f, id: ids(), position: add(f.position, delta) })
+
+  const sourceRooms = source.rooms && source.rooms.length > 0 ? source.rooms : [{ id: '', name, wallIds: source.walls.map(w => w.id) }]
+  let roomId = ''
+  sourceRooms.forEach((r, i) => {
+    const id = ids()
+    if (i === 0) roomId = id
+    plan = addRoomRecord(plan, { id, name: sourceRooms.length > 1 ? r.name : name, wallIds: r.wallIds.map(wid => wallIds.get(wid)!) })
+  })
+  return { plan, roomId }
 }
 
 /** Moves a room's walls (doors and windows ride along) and the furniture standing inside it. */
