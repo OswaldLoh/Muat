@@ -287,12 +287,59 @@ The header CTA (`.header__cta`) is the 44px compact version.
 | **Row actions menu** | A "⋯" icon button at the end of a table row (`aria-haspopup="menu"`) opening a small menu (`role="menu"`, items `role="menuitem"`): Edit, then Delete in red. Positioned from the button with `position: fixed` so scroll boxes cannot clip it; closes on outside click, Esc, scroll or resize. Items that cannot be edited stay listed but disabled, with a one-line reason. Edit reuses the Add dialog, prefilled, with existing files shown in the File drop as "Current photo" / "Current 3D model". |
 | **Collapsible section** | `<CollapsibleSection title="Dimensions" count={3} className="property-section">` from `ui/collapsible.tsx`. Every titled group in a side panel uses it: the editor's layer groups (Rooms, Walls and openings, Furniture) and each Properties section. The header is a full-width `<button class="section-toggle">` with `aria-expanded`: small uppercase title (`--type-micro`, 700, .8px tracking), optional muted count, and a grey (`#8a948f`) 16px chevron at the far right that points down when open and turns -90° (pointing right) when closed, 160ms. Hovering the row gives it the `--surface` background with `--app-radius-sm`; focus shows a 2px teal outline. Sections start open and the state is not saved. Don't build another expand/collapse pattern. |
 | **Dialog** | Overlay `rgb(20 19 20 / 65%)` + 3px blur, panel `--paper` with `--app-radius-lg`, max 620px wide. Must fit any screen: the panel is at most `100dvh - 32px` tall (94dvh as a bottom sheet under 720px) and scrolls inside, so the last button is always reachable; never set `overflow: hidden` on a panel (see "Modals fit every viewport" in globals.css). Needs `role="dialog"`, `aria-modal="true"`, `aria-label`, a close button with `aria-label="Close"`, and Esc to close. Header = eyebrow + title + close; actions at the bottom, primary on the right. |
+| **Table report** | Every administrator list page (`/app/catalogue`, `/app/categories` and any future one) is the same table report. Build it from `catalogue/catalogue-admin.module.css` (import that module; don't copy it) and `<RowMenu>` from `catalogue/row-menu.tsx`; full spec in §9a. |
 | **Dashboard tile** | Every collection on the dashboard (`/app`): Rooms, Houses, Your furniture and any future one. All use the same card, in a `.room-cards` grid: `.project-card` › `<Link class="room-card">` › `.room-card__preview` (the visual, with one `<small>` size label in the bottom-left corner) + `.room-card__copy` (name as `h3`, one muted `p` line of context, a `<Status>` chip on the right). The grid ends with a dashed `<button class="room-card room-card--new">` (`+`, title, one short line) that does the same thing as the section's "+ Add" button. Only the preview changes per kind: rooms and houses draw their plan (`<PlanSvg>`, `.room-card__preview--plan`); furniture draws a still render of its 3D model (`<ModelThumbnail>`, `.room-card__preview--model`), falling back to its photo, then a dashed box. Don't make a separate list or row style for a collection: new kinds add a preview modifier, not a new card. |
 | **Empty state** | Small line diagram, eyebrow, display headline, one sentence, one primary action, optional keyboard hints in `<kbd>` (see `.blank-canvas`). |
 | **Floating canvas toolbar** | `.canvas-toolbar` / `.plan-canvas__tools`: 4px padding, `--app-radius-md`, `--app-shadow-md`. |
 | **Powered by Hi3D** | `<PoweredByHi3D />` on the landing hero, footer, AI generation steps and seller dashboard. |
 | **Avatars** | Illustrated initials (`AR`), never photos. |
 | **Imagery** | No photography. Thin-line technical diagrams (dimension lines, room outlines) built in CSS/SVG. |
+
+## 9a. Table report (administrator pages)
+
+One design for every administrator report: the furniture catalogue (`/app/catalogue`) and categories
+(`/app/categories`). A new report page reuses it as is; it never gets its own table, filter or dialog styles.
+
+**Build it from the shared pieces**
+- Styles: `import styles from "../catalogue/catalogue-admin.module.css"`. Don't copy the rules into a new module.
+- Row actions: `<RowMenu name={…} items={[{ label, onSelect, danger?, disabled? }]} note?>` from
+  `catalogue/row-menu.tsx` (see **Row actions menu** above).
+- Page frame: `<main className="product-home">` › `<ProductSidebar active="…">` › `<section className="home-main">` ›
+  `.page` (same column as the dashboard: `min(1240px, 100% − 64px)`). Add the page's link to the sidebar's
+  Administrator subsection and its path to `ADMIN_PAGES` in `proxy.ts`.
+
+**Layout, top to bottom**
+1. **Head** (`.head`): eyebrow "Administrator", `h1` (30px display), one muted paragraph saying what the list is
+   and where users meet it. The primary "+ Add …" `.app-button--primary` sits on the right, bottom-aligned.
+2. **Filter bar** (`.filters`, `role="search"`, `aria-label="Filter …"`): white `--app-radius-lg` card with
+   `--app-shadow-sm`. One filter per useful field: a **Search** box first (`.search`, grows; placeholder names the
+   fields it searches), then `<select>`s (min 150px) and ranges (`.price`, two inputs). Labels are micro, 600,
+   muted, above the control; controls are 38px, `--line` border, `--app-radius-sm`. It ends with a ghost
+   "Clear filters" button, disabled while no filter is set.
+3. **Messages**: errors as `.form-error` with `role="alert"`; the result of the last action as a teal
+   `.notice` line ("Lighting was added.", "Renamed to …").
+4. **Table card** (`.tableCard`: white, `--app-radius-lg`, `--app-shadow-sm`):
+   - **Summary line** (`.summary`, caption, muted, bottom rule): "`shown` of `total` <things> · <one useful
+     total>" plus " · filtered" when a filter is set; "Loading…" until the data arrives.
+   - **Table** (`.scroll` › `.table`, horizontal scroll under its min width): header row on `--surface`, micro
+     700 uppercase muted with .6px tracking. Sortable columns are `<th aria-sort>` wrapping a full-width
+     `<button>` with a ▲/▼ marker (teal when it's the sort column, 30% opacity otherwise); clicking again
+     flips the direction. Text columns sort A→Z first, numbers and dates newest/largest first. Plain columns
+     are bare `<th>`.
+   - **Rows**: 10px × 12px cells, faint `#eef1f0` rules, `#f7faf9` hover. The first cell is `.item`: a 36px
+     `.thumb` (model render, photo, or an icon) plus the name in 600 weight, with an optional small teal link
+     under it. Numbers, sizes, prices and dates use `.numeric` (tabular figures, no wrapping); missing values
+     show "—". Yes/no states use a `<Status>` chip. The last cell (`.actionsCell`) holds the ⋯ `<RowMenu>`.
+   - **Clickable rows** (`.rowLink`): when a row has one obvious action (open the item, edit the category), the
+     whole row does it, except clicks inside buttons, links and the menu.
+   - **Empty state** (`.empty`, under the table): "No <things> yet. Add the first one." for an empty list,
+     "Nothing matches these filters." when filters hide everything.
+5. **Add / Edit dialog**: the standard Dialog (§9) as a `<form className={`flow-panel ${styles.dialog}`}>`:
+   eyebrow (the page) + `h2` "Add …" / "Edit …" + close button; fields in the two-column `.form` grid (`.wide`
+   spans both; `<FileDrop>` for files); `.inspector-hint` for one-line consequences ("3 catalogue items move to
+   the new name."); footer `.actions` with Cancel (secondary) and the primary action on the right, whose label
+   says what happens ("Add category", "Save changes") and turns into a progress label while saving. Edit is
+   the Add dialog prefilled.
 
 ## 10. Canvas and editor behaviour
 
@@ -333,6 +380,11 @@ The header CTA (`.header__cta`) is the 44px compact version.
   search, source, category, 3D model and price range, sortable columns, rows that open the item in the focused furniture editor (catalogue items at `/app/catalogue/[id]`, saving back to the catalogue; user items in their room's `/planner/[id]/furniture/[itemId]`), and "+ Add furniture" (dialog: name, category,
   true W × D × H, optional price, seller link, photo, .glb). Catalogue rows can be removed. Mockup: the demo account is the administrator (optionally also ADMIN_EMAIL / ADMIN_PASSWORD). Removing hides a preset from the
   catalogue; rooms that use it keep it.
+- **Categories admin** (`/app/categories`, under Furniture catalogue in the Administrator subsection): the
+  categories table from the database (`furniture_categories`, migration 0008) as a table report (§9a) with each
+  category's catalogue item count. "+ Add category" adds one; Edit (row click or ⋯) renames it, and its
+  catalogue items move to the new name. Names are unique regardless of case. The catalogue's category filter
+  and its Add / Edit dialog list these categories, and presets can only be filed under one of them.
 - Walls have an optional paint colour (Properties > Colour: 8 preset swatches, a custom picker, "apply to the
   whole room"). It shows in 3D and walk; 2D keeps dark plan walls. In 3D a selected wall keeps its colour and
   gets a teal glow instead of turning teal, so the paint stays visible while picking.

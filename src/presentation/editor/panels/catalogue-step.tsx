@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { PRESET_CATEGORIES, type PresetCategory } from "@/domain/furniture/preset";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { catalogueApi, type PresetDto } from "../../catalogue/catalogue-api";
 import { Icon } from "../../ui/icon";
@@ -15,7 +14,7 @@ import { editorStore } from "../store";
 export function CatalogueStep({ onDone }: { onDone: () => void }) {
   const [presets, setPresets] = useState<PresetDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [category, setCategory] = useState<PresetCategory | "all">("all");
+  const [category, setCategory] = useState<string>("all");
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -29,7 +28,8 @@ export function CatalogueStep({ onDone }: { onDone: () => void }) {
     };
   }, []);
 
-  const categories = useMemo(() => PRESET_CATEGORIES.filter((c) => presets?.some((p) => p.category === c)), [presets]);
+  // Categories that have at least one preset, alphabetically (administrators manage the list).
+  const categories = useMemo(() => [...new Set((presets ?? []).map((p) => p.category))].sort((a, b) => a.localeCompare(b)), [presets]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (presets ?? []).filter((p) => (category === "all" || p.category === category) && (!q || p.name.toLowerCase().includes(q)));
@@ -50,7 +50,7 @@ export function CatalogueStep({ onDone }: { onDone: () => void }) {
       {presets && presets.length > 0 && (
         <div className="catalogue-filters">
           <div className="catalogue-chips" role="radiogroup" aria-label="Category">
-            {(["all", ...categories] as const).map((c) => (
+            {["all", ...categories].map((c) => (
               <button key={c} type="button" role="radio" aria-checked={category === c} onClick={() => setCategory(c)}>
                 {c === "all" ? `All (${presets.length})` : c}
               </button>
