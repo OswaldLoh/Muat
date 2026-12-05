@@ -10,11 +10,16 @@ import { Icon } from "../ui/icon";
 import { Brand } from "../ui/primitives";
 import styles from "./product-sidebar.module.css";
 
-export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses" | "imagine" | "catalogue" | "categories" }) {
+type SidebarKey = "home" | "rooms" | "houses" | "furniture" | "imagine" | "catalogue" | "categories";
+
+export function ProductSidebar({ active }: { active: SidebarKey }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   // Only the administrator sees the catalogue tools; everyone else gets admin: false.
   const [admin, setAdmin] = useState(false);
+  // On the home page, which of the home/rooms/houses/furniture sections the viewport is centred on.
+  // Pages that are not the home page (imagine, catalogue, categories) ignore this.
+  const [scrollActive, setScrollActive] = useState<SidebarKey>(active);
   useEffect(() => {
     let live = true;
     catalogueApi
@@ -25,6 +30,36 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
       live = false;
     };
   }, []);
+
+  const isHomePage = active === "home" || active === "rooms" || active === "houses" || active === "furniture";
+  useEffect(() => {
+    if (!isHomePage) return;
+    const ids: Array<{ id: string; key: SidebarKey }> = [
+      { id: "rooms", key: "rooms" },
+      { id: "houses", key: "houses" },
+      { id: "furniture", key: "furniture" },
+    ];
+    const targets = ids.map(({ id, key }) => ({ el: document.getElementById(id), key })).filter((t): t is { el: HTMLElement; key: SidebarKey } => !!t.el);
+    const update = () => {
+      // The section whose head has crossed a line a quarter down the viewport is the current one.
+      // Nothing above the line yet means we're still in the hero: "home".
+      const line = window.innerHeight * 0.25;
+      let current: SidebarKey = "home";
+      for (const { el, key } of targets) {
+        if (el.getBoundingClientRect().top <= line) current = key;
+      }
+      setScrollActive(current);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [isHomePage]);
+
+  const effective: SidebarKey = isHomePage ? scrollActive : active;
 
   const signOut = async () => {
     setSigningOut(true);
@@ -37,22 +72,22 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
     <aside className="product-sidebar">
       <Brand href="/app" />
       <nav aria-label="Muat application">
-        <Link className={active === "home" ? "active" : ""} href="/app">
+        <Link className={effective === "home" ? "active" : ""} href="/app">
           <span>⌂</span>Home
         </Link>
-        <Link className={active === "rooms" ? "active" : ""} href="/app#rooms">
+        <Link className={effective === "rooms" ? "active" : ""} href="/app#rooms">
           <Icon name="layers" size={18} />
           Rooms
         </Link>
-        <Link className={active === "houses" ? "active" : ""} href="/app#houses">
+        <Link className={effective === "houses" ? "active" : ""} href="/app#houses">
           <Icon name="scan" size={18} />
           Houses
         </Link>
-        <Link href="/app#furniture">
+        <Link className={effective === "furniture" ? "active" : ""} href="/app#furniture">
           <Icon name="move" size={18} />
           Furniture
         </Link>
-        <Link className={active === "imagine" ? "active" : ""} href="/app/imagine">
+        <Link className={effective === "imagine" ? "active" : ""} href="/app/imagine">
           <Icon name="chat" size={18} />
           MuatImagine
         </Link>
