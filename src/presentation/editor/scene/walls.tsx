@@ -14,9 +14,19 @@ import { COLORS, m, toWorld } from "./units";
 
 type Piece = { from: number; to: number; bottom: number; top: number };
 
-/** True when another wall starts or ends at this point, so the wall should run into the corner. */
-const joined = (plan: Plan, wall: Wall, p: Vec2) =>
-  plan.walls.some((w) => w.id !== wall.id && (distance(w.a, p) < 1 || distance(w.b, p) < 1));
+/**
+ * Half-thickness extension for `wall` at corner point `p`, or 0 if `wall` does not own that
+ * corner. A single wall's extension already fills the whole corner square, so letting every wall
+ * meeting there extend would stack identical, exactly-coplanar boxes on top of each other —
+ * solid z-fighting, worst where the walls have different colours. Only the wall with the
+ * lexicographically smallest id at that point extends; the rest stop exactly at the vertex.
+ */
+function cornerExtension(plan: Plan, wall: Wall, p: Vec2): number {
+  const atPoint = plan.walls.filter((w) => distance(w.a, p) < 1 || distance(w.b, p) < 1);
+  if (atPoint.length < 2) return 0;
+  const owner = atPoint.reduce((a, b) => (a.id < b.id ? a : b));
+  return owner.id === wall.id ? wall.thickness / 2 : 0;
+}
 
 /**
  * Solid boxes that make up a wall: full-height stretches between openings, plus a lintel above
@@ -25,8 +35,8 @@ const joined = (plan: Plan, wall: Wall, p: Vec2) =>
  */
 function wallPieces(plan: Plan, wall: Wall, openings: readonly Opening[], flat: boolean): Piece[] {
   const len = wallLength(wall);
-  const startExt = joined(plan, wall, wall.a) ? wall.thickness / 2 : 0;
-  const endExt = joined(plan, wall, wall.b) ? wall.thickness / 2 : 0;
+  const startExt = cornerExtension(plan, wall, wall.a);
+  const endExt = cornerExtension(plan, wall, wall.b);
   const pieces: Piece[] = [];
   let cursor = -startExt;
   for (const o of [...openings].sort((x, y) => x.offset - y.offset)) {
