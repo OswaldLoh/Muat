@@ -5096,3 +5096,29 @@ html { scroll-padding-top: 88px; }
 @media (min-width: 1051px) and (max-width: 1423px) { .browser { transform: scale(.72); } }
 @media (min-width: 1051px) and (max-width: 1279px) { .browser { transform: scale(.64); } }
 @media (min-width: 1051px) and (max-width: 1159px) { .browser { transform: scale(.57); } }
+
+/* Shared room on phones: stack view → items → properties, nothing floating over anything else. */
+@media (max-width: 860px) {
+  .room-editor--shared .workspace-layout { height: auto; }
+  .room-editor--shared .editor-stage { height: 56vh; min-height: 320px; }
+  .room-editor--shared .workspace-left,
+  .room-editor--shared .workspace-right {
+    position: static;
+    width: 100%;
+    height: auto;
+    display: flex;
+    overflow: visible;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .room-editor--shared .workspace-left__head { display: block; padding: 16px 16px 4px; }
+  .room-editor--shared .layer-group,
+  .room-editor--shared .layer-group:first-of-type { height: auto; padding: 4px 12px 12px; display: grid; gap: 6px; overflow: visible; }
+  .room-editor--shared .workspace-item { min-width: 0; height: auto; min-height: 64px; margin: 0; }
+  .room-editor--shared .workspace-item .status { display: inline-flex; }
+  .room-editor--shared .shared-total { margin: 0 12px 12px; }
+  .room-editor--shared .left-panel-body,
+  .room-editor--shared .right-panel-body { overflow: visible; }
+  .room-editor--shared .right-tabs { position: sticky; top: 0; z-index: 2; background: var(--paper); }
+}
