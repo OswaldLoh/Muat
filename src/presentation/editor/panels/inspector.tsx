@@ -9,6 +9,8 @@ import { planBounds } from "@/domain/plan/snapping";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { add, scale } from "@/domain/shared/vec2";
 import { CollapsibleSection } from "../../ui/collapsible";
+import { useI18n, useT } from "../../i18n/provider";
+import { LOCALE_LABELS } from "../../i18n/locales";
 import { Icon } from "../../ui/icon";
 import { PlacementPicker } from "./placement-picker";
 import { Status } from "../../ui/primitives";
@@ -131,6 +133,7 @@ export function FurnitureInspector({
   status: ServiceStatusDto | null;
   focused?: boolean;
 }) {
+  const { t, locale } = useI18n();
   const store = editorStore.getState();
   const job = useEditor((s) => (item.generationJobId ? s.jobs[item.generationJobId] : undefined));
   const gen = useEditor((s) => s.itemGen[item.id]);
@@ -144,13 +147,13 @@ export function FurnitureInspector({
 
   const attachGlb = async (file: File | undefined) => {
     if (!file) return;
-    setBusy("Uploading model…");
+    setBusy(t("insp.uploading"));
     try {
       const { modelUrl } = await api.uploadModel(file);
       editorStore.getState().attachItemModel(item.id, modelUrl);
-      editorStore.getState().notify("info", `3D model attached and scaled to ${formatDimensions(item.dims)}`);
+      editorStore.getState().notify("info", t("insp.attached", { dims: formatDimensions(item.dims) }));
     } catch (error) {
-      editorStore.getState().notify("error", error instanceof ApiError ? error.message : "Uploading the model failed");
+      editorStore.getState().notify("error", error instanceof ApiError ? error.message : t("insp.uploadFailed"));
     } finally {
       setBusy(null);
       if (fileRef.current) fileRef.current.value = "";
@@ -167,21 +170,21 @@ export function FurnitureInspector({
       store.setItemJob(item.id, started.id);
       store.setJob(started.id, { status: "pending", step: null });
     } catch (error) {
-      store.setItemGen(item.id, { status: "error", reason: error instanceof ApiError ? error.message : "Could not start Hi3D" });
+      store.setItemGen(item.id, { status: "error", reason: error instanceof ApiError ? error.message : t("insp.hi3dStartFailed") });
     }
   };
 
   const modelState = item.modelUrl
-    ? { type: "fits" as const, label: "3D model", note: `Scaled to ${formatDimensions(item.dims)}` }
+    ? { type: "fits" as const, label: t("insp.model.has"), note: t("insp.model.scaled", { dims: formatDimensions(item.dims) }) }
     : gen?.status === "starting"
-      ? { type: "tight" as const, label: "Sending to Hi3D", note: "Uploading the photo to Hi3D…" }
+      ? { type: "tight" as const, label: t("insp.model.sending"), note: t("insp.model.uploadingPhoto") }
       : gen?.status === "error"
-        ? { type: "fail" as const, label: "Hi3D failed", note: gen.reason }
+        ? { type: "fail" as const, label: t("insp.model.failed"), note: gen.reason }
         : job?.status === "pending"
-      ? { type: "tight" as const, label: "Generating", note: job.step ?? "Hi3D is building the model" }
+      ? { type: "tight" as const, label: t("insp.model.generating"), note: job.step ?? t("insp.model.building") }
       : job?.status === "failed"
-        ? { type: "fail" as const, label: "Generation failed", note: job.reason }
-        : { type: "tight" as const, label: "True-size box", note: "Placeholder until a 3D model is attached" };
+        ? { type: "fail" as const, label: t("insp.model.genFailed"), note: job.reason }
+        : { type: "tight" as const, label: t("insp.model.box"), note: t("insp.model.boxNote") };
 
   return (
     <div className="properties-panel">
@@ -195,9 +198,9 @@ export function FurnitureInspector({
           )}
         </div>
         <div>
-          <span className="eyebrow">Selected item</span>
+          <span className="eyebrow">{t("insp.selItem")}</span>
           <h2>{item.name}</h2>
-          <p>{item.priceRM !== null ? `RM ${item.priceRM.toLocaleString("en-MY")}` : "No price"}</p>
+          <p>{item.priceRM !== null ? `RM ${item.priceRM.toLocaleString(LOCALE_LABELS[locale].dateLocale)}` : t("insp.noPrice")}</p>
         </div>
       </div>
 
@@ -219,11 +222,11 @@ export function FurnitureInspector({
           <div className="inspector-model-actions">
             <input ref={fileRef} type="file" accept=".glb,model/gltf-binary" hidden onChange={(e) => attachGlb(e.target.files?.[0])} />
             <button className="app-button app-button--secondary" type="button" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
-              {busy ?? "Attach 3D model (.glb)"}
+              {busy ?? t("insp.attach")}
             </button>
             {(job?.status === "failed" || gen?.status === "error") && item.sourceImageUrl && status?.hi3d && projectId && (
               <button className="app-button app-button--ghost" type="button" disabled={Boolean(busy)} onClick={retryHi3d}>
-                Retry Hi3D
+                {t("insp.retry")}
               </button>
             )}
           </div>
@@ -231,10 +234,10 @@ export function FurnitureInspector({
       </div>
 
       {!readOnly && (
-        <CollapsibleSection title="Name and price" className="property-section">
+        <CollapsibleSection title={t("insp.nameAndPrice")} className="property-section">
           <div className="inspector-stack">
             <label>
-              <span>Name</span>
+              <span>{t("insp.name")}</span>
               <input
                 defaultValue={item.name}
                 onBlur={(e) => e.target.value !== item.name && store.renameItem(item.id, { name: e.target.value })}
@@ -242,7 +245,7 @@ export function FurnitureInspector({
               />
             </label>
             <NumberField
-              label="Price (RM)"
+              label={t("insp.price")}
               value={item.priceRM ?? 0}
               min={0}
               onCommit={(v) => store.renameItem(item.id, { priceRM: v > 0 ? v : null })}
@@ -253,16 +256,16 @@ export function FurnitureInspector({
 
       <PlacementSection item={item} locked={locked} readOnly={readOnly} />
 
-      <CollapsibleSection title="Dimensions" className="property-section">
+      <CollapsibleSection title={t("insp.dimensions")} className="property-section">
         <div className="property-grid">
-          <NumberField label="W · cm" value={item.dims.w} min={1} disabled={locked} live={(w) => (p) => resizeFurniture(p, item.id, { ...item.dims, w })} />
-          <NumberField label="D · cm" value={item.dims.d} min={1} disabled={locked} live={(d) => (p) => resizeFurniture(p, item.id, { ...item.dims, d })} />
-          <NumberField label="H · cm" value={item.dims.h} min={1} disabled={locked} live={(h) => (p) => resizeFurniture(p, item.id, { ...item.dims, h })} />
+          <NumberField label={t("insp.w")} value={item.dims.w} min={1} disabled={locked} live={(w) => (p) => resizeFurniture(p, item.id, { ...item.dims, w })} />
+          <NumberField label={t("insp.d")} value={item.dims.d} min={1} disabled={locked} live={(d) => (p) => resizeFurniture(p, item.id, { ...item.dims, d })} />
+          <NumberField label={t("insp.h")} value={item.dims.h} min={1} disabled={locked} live={(h) => (p) => resizeFurniture(p, item.id, { ...item.dims, h })} />
         </div>
       </CollapsibleSection>
 
       {!focused && (
-      <CollapsibleSection title="Position" className="property-section">
+      <CollapsibleSection title={t("insp.position")} className="property-section">
         <div className="property-grid">
           <NumberField label="X · cm" value={item.position.x} disabled={locked} live={(x) => (p) => moveFurniture(p, item.id, { ...item.position, x })} />
           <NumberField label="Y · cm" value={item.position.y} disabled={locked} live={(y) => (p) => moveFurniture(p, item.id, { ...item.position, y })} />
@@ -270,20 +273,20 @@ export function FurnitureInspector({
         </div>
         <p className="inspector-hint">
           {wallItem
-            ? "Sits flush on the wall. Drag it along the wall, or change Z to raise or lower it."
-            : "Z is the height of the item's base above the floor: shelves, items stacked on others."}
+            ? t("insp.hint.wallItem")
+            : t("insp.hint.floorItem")}
         </p>
         {!wallItem && (
         <div className="property-grid property-grid--two">
-          <NumberField label="Rotate °" value={item.rotationDeg} step={15} disabled={locked} live={(r) => (p) => rotateFurniture(p, item.id, r)} />
+          <NumberField label={t("insp.rotate")} value={item.rotationDeg} step={15} disabled={locked} live={(r) => (p) => rotateFurniture(p, item.id, r)} />
           {!readOnly && (
             <div className="rotate-buttons">
-              <span>Turn</span>
+              <span>{t("insp.turn")}</span>
               <div>
-                <button type="button" disabled={locked} onClick={() => store.rotateBy(item.id, -15)} aria-label="Rotate 15° clockwise">
+                <button type="button" disabled={locked} onClick={() => store.rotateBy(item.id, -15)} aria-label={t("insp.cw")}>
                   ↻ 15°
                 </button>
-                <button type="button" disabled={locked} onClick={() => store.rotateBy(item.id, 15)} aria-label="Rotate 15° anticlockwise">
+                <button type="button" disabled={locked} onClick={() => store.rotateBy(item.id, 15)} aria-label={t("insp.ccw")}>
                   ↺ 15°
                 </button>
               </div>
@@ -298,13 +301,13 @@ export function FurnitureInspector({
       {!readOnly && !focused && (
         <div className="property-actions">
           <button type="button" onClick={() => store.duplicateItem(item.id)}>
-            Duplicate
+            {t("insp.duplicate")}
           </button>
           <button type="button" aria-pressed={item.locked} onClick={() => store.toggleLock(item.id)}>
-            {item.locked ? "Unlock" : "Lock"}
+            {item.locked ? t("insp.unlock") : t("insp.lock")}
           </button>
           <button type="button" onClick={() => store.removeSelected()}>
-            Delete
+            {t("insp.delete")}
           </button>
         </div>
       )}
@@ -313,19 +316,21 @@ export function FurnitureInspector({
 }
 
 function SnapToggle() {
+  const t = useT();
   const snap = useEditor((s) => s.snap);
   return (
     <label className="snap-toggle">
       <input type="checkbox" checked={snap} onChange={(e) => editorStore.getState().setSnap(e.target.checked)} />
-      <span>Snap to walls and grid</span>
+      <span>{t("insp.snap")}</span>
     </label>
   );
 }
 
 function PlacementSection({ item, locked, readOnly }: { item: Furniture; locked: boolean; readOnly: boolean }) {
+  const t = useT();
   const placement = item.placement ?? "floor";
   return (
-    <CollapsibleSection title="Placement" className="property-section">
+    <CollapsibleSection title={t("insp.placement")} className="property-section">
       <PlacementPicker
         placement={placement}
         kind={item.mountKind ?? "other"}
@@ -340,6 +345,7 @@ function PlacementSection({ item, locked, readOnly }: { item: Furniture; locked:
 }
 
 function WallInspector({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readOnly: boolean }) {
+  const t = useT();
   const store = editorStore.getState();
   const len = wallLength(wall);
   const setLength = (next: number) => {
@@ -350,40 +356,38 @@ function WallInspector({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readO
   return (
     <div className="properties-panel">
       <div className="inspector-head">
-        <span className="eyebrow">Selected wall</span>
-        <h2>{Math.round(innerLength(plan, wall))} cm inside</h2>
-        <p>
-          {openings.length ? `${openings.length} ${openings.length === 1 ? "opening" : "openings"}` : "No doors or windows"}
-        </p>
+        <span className="eyebrow">{t("insp.selWall")}</span>
+        <h2>{t("insp.wall.inside", { n: Math.round(innerLength(plan, wall)) })}</h2>
+        <p>{openings.length ? t(openings.length === 1 ? "insp.wall.openings.one" : "insp.wall.openings.many", { n: openings.length }) : t("insp.wall.none")}</p>
       </div>
-      <CollapsibleSection title="Wall" className="property-section">
+      <CollapsibleSection title={t("insp.wall")} className="property-section">
         <div className="property-grid">
-          <NumberField label="Length · cm" value={len} min={10} disabled={readOnly} onCommit={setLength} />
-          <NumberField label="Thick · cm" value={wall.thickness} min={1} disabled={readOnly} onCommit={(t) => store.changeWall({ ...wall, thickness: t })} />
-          <NumberField label="Height · cm" value={wall.height} min={100} disabled={readOnly} onCommit={(h) => store.changeWall({ ...wall, height: h })} />
+          <NumberField label={t("insp.len")} value={len} min={10} disabled={readOnly} onCommit={setLength} />
+          <NumberField label={t("insp.thick")} value={wall.thickness} min={1} disabled={readOnly} onCommit={(v) => store.changeWall({ ...wall, thickness: v })} />
+          <NumberField label={t("insp.height")} value={wall.height} min={100} disabled={readOnly} onCommit={(h) => store.changeWall({ ...wall, height: h })} />
         </div>
-        <p className="inspector-hint">Length is measured along the wall centre, from its start point.</p>
+        <p className="inspector-hint">{t("insp.wall.hint")}</p>
       </CollapsibleSection>
       <WallColour plan={plan} wall={wall} readOnly={readOnly} />
       {!readOnly && (
         <>
-          <CollapsibleSection title="Add to this wall" className="property-section">
+          <CollapsibleSection title={t("insp.addWall")} className="property-section">
             <div className="wall-tools">
               <button type="button" onClick={() => store.setTool("door")}>
-                <Icon name="door" size={18} /> Door
+                <Icon name="door" size={18} /> {t("insp.door")}
               </button>
               <button type="button" onClick={() => store.setTool("window")}>
-                <span aria-hidden="true">▭</span> Window
+                <span aria-hidden="true">▭</span> {t("insp.window")}
               </button>
               <button type="button" onClick={() => store.setTool("opening")}>
-                <span aria-hidden="true">┊</span> Opening
+                <span aria-hidden="true">┊</span> {t("insp.opening")}
               </button>
             </div>
-            <p className="inspector-hint">Then click the spot on the wall.</p>
+            <p className="inspector-hint">{t("insp.wall.then")}</p>
           </CollapsibleSection>
           <div className="inspector-footer">
             <button className="app-button app-button--danger" type="button" onClick={() => store.removeSelected()}>
-              Delete wall
+              {t("insp.wall.delete")}
             </button>
           </div>
         </>
@@ -393,19 +397,20 @@ function WallInspector({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readO
 }
 
 const DEFAULT_WALL_COLOUR = "#f3f4f1";
-const WALL_PAINTS: { name: string; hex: string }[] = [
-  { name: "Off-white", hex: DEFAULT_WALL_COLOUR },
-  { name: "Warm white", hex: "#f4ede1" },
-  { name: "Greige", hex: "#d8d0c3" },
-  { name: "Light grey", hex: "#cfd3d1" },
-  { name: "Sage", hex: "#b9c8b4" },
-  { name: "Sky", hex: "#bcd3df" },
-  { name: "Terracotta", hex: "#c98b6b" },
-  { name: "Charcoal", hex: "#4a4f4d" },
-];
+const WALL_PAINTS = [
+  { key: "paint.off-white", hex: DEFAULT_WALL_COLOUR },
+  { key: "paint.warm-white", hex: "#f4ede1" },
+  { key: "paint.greige", hex: "#d8d0c3" },
+  { key: "paint.light-grey", hex: "#cfd3d1" },
+  { key: "paint.sage", hex: "#b9c8b4" },
+  { key: "paint.sky", hex: "#bcd3df" },
+  { key: "paint.terracotta", hex: "#c98b6b" },
+  { key: "paint.charcoal", hex: "#4a4f4d" },
+] as const;
 
 /** Paint colour for a wall: preset swatches, a custom picker, and "apply to the whole room". */
 function WallColour({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readOnly: boolean }) {
+  const t = useT();
   const store = editorStore.getState();
   const current = (wall.color ?? DEFAULT_WALL_COLOUR).toLowerCase();
   const room = (plan.rooms ?? []).find((r) => r.wallIds.includes(wall.id));
@@ -430,16 +435,16 @@ function WallColour({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readOnly
     store.commitPreview();
   };
   return (
-    <CollapsibleSection title="Colour" className="property-section">
-      <div className="colour-swatches" role="radiogroup" aria-label="Wall colour">
+    <CollapsibleSection title={t("insp.colour")} className="property-section">
+      <div className="colour-swatches" role="radiogroup" aria-label={t("insp.colour.aria")}>
         {WALL_PAINTS.map((c) => (
           <button
             key={c.hex}
             type="button"
             role="radio"
             aria-checked={current === c.hex}
-            aria-label={c.name}
-            title={c.name}
+            aria-label={t(c.key)}
+            title={t(c.key)}
             disabled={readOnly}
             style={{ background: c.hex }}
             onClick={() => paint(c.hex)}
@@ -448,7 +453,7 @@ function WallColour({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readOnly
       </div>
       <div className="colour-custom">
         <label>
-          <span>Custom</span>
+          <span>{t("insp.custom")}</span>
           {/* Dragging in the picker previews live (React onChange = input event); the native change
               event fires when the picker closes and keeps the colour as one undo step. */}
           <input
@@ -462,54 +467,53 @@ function WallColour({ plan, wall, readOnly }: { plan: Plan; wall: Wall; readOnly
         </label>
         {room && !readOnly && (
           <button type="button" className="app-button app-button--secondary" onClick={paintRoom}>
-            Apply to all walls of {room.name}
+            {t("insp.applyAll", { name: room.name })}
           </button>
         )}
       </div>
-      <p className="inspector-hint">Shown in 3D and walk-through; the 2D plan keeps dark walls.</p>
+      <p className="inspector-hint">{t("insp.colour.hint")}</p>
     </CollapsibleSection>
   );
 }
 
-const openingName: Record<Opening["kind"], string> = { door: "Door", window: "Window", opening: "Open passage" };
-
 function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: boolean }) {
+  const t = useT();
   const store = editorStore.getState();
   const change = (patch: Partial<Opening>) => store.changeOpening({ ...opening, ...patch });
   return (
     <div className="properties-panel">
       <div className="inspector-head">
-        <span className="eyebrow">Selected {openingName[opening.kind].toLowerCase()}</span>
+        <span className="eyebrow">{t(`insp.sel.${opening.kind}`)}</span>
         <h2>
-          {openingName[opening.kind]} · {opening.width} cm
+          {t(`insp.name.${opening.kind}`)} · {opening.width} cm
         </h2>
-        <p>{opening.kind === "window" ? `Sill at ${opening.sill} cm` : `${opening.height} cm high`}</p>
+        <p>{opening.kind === "window" ? t("insp.sill", { n: opening.sill }) : t("insp.high", { n: opening.height })}</p>
       </div>
-      <CollapsibleSection title="Size and position" className="property-section">
+      <CollapsibleSection title={t("insp.sizePos")} className="property-section">
         <div className="property-grid">
-          <NumberField label="Width · cm" value={opening.width} min={30} disabled={readOnly} onCommit={(width) => change({ width })} />
-          <NumberField label="Height · cm" value={opening.height} min={30} disabled={readOnly} onCommit={(height) => change({ height })} />
-          <NumberField label="From start" value={opening.offset} min={0} disabled={readOnly} onCommit={(offset) => change({ offset })} />
+          <NumberField label={t("insp.width")} value={opening.width} min={30} disabled={readOnly} onCommit={(width) => change({ width })} />
+          <NumberField label={t("insp.height")} value={opening.height} min={30} disabled={readOnly} onCommit={(height) => change({ height })} />
+          <NumberField label={t("insp.fromStart")} value={opening.offset} min={0} disabled={readOnly} onCommit={(offset) => change({ offset })} />
         </div>
         {opening.kind === "window" && (
           <div className="property-grid property-grid--two">
-            <NumberField label="Sill · cm" value={opening.sill} min={0} disabled={readOnly} onCommit={(sill) => change({ sill })} />
+            <NumberField label={t("insp.sillLabel")} value={opening.sill} min={0} disabled={readOnly} onCommit={(sill) => change({ sill })} />
           </div>
         )}
       </CollapsibleSection>
       {opening.kind === "door" && opening.swing && !readOnly && (
-        <CollapsibleSection title="Door swing" className="property-section">
+        <CollapsibleSection title={t("insp.swing")} className="property-section">
           <div className="segmented">
             {(["in", "out"] as const).map((side) => (
               <button key={side} type="button" aria-pressed={opening.swing?.side === side} onClick={() => change({ swing: { ...opening.swing!, side } })}>
-                {side === "in" ? "Opens this side" : "Opens other side"}
+                {side === "in" ? t("insp.swing.in") : t("insp.swing.out")}
               </button>
             ))}
           </div>
           <div className="segmented">
             {(["start", "end"] as const).map((hinge) => (
               <button key={hinge} type="button" aria-pressed={opening.swing?.hinge === hinge} onClick={() => change({ swing: { ...opening.swing!, hinge } })}>
-                Hinge {hinge === "start" ? "left" : "right"}
+                {hinge === "start" ? t("insp.hinge.left") : t("insp.hinge.right")}
               </button>
             ))}
           </div>
@@ -518,7 +522,7 @@ function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: b
       {!readOnly && (
         <div className="inspector-footer">
           <button className="app-button app-button--danger" type="button" onClick={() => store.removeSelected()}>
-            Delete {openingName[opening.kind].toLowerCase()}
+            {t(`insp.del.${opening.kind}`)}
           </button>
         </div>
       )}
@@ -531,7 +535,8 @@ function OpeningInspector({ opening, readOnly }: { opening: Opening; readOnly: b
  * "add a room" for a house (placed beside the existing rooms).
  */
 function QuickRoom({ house = false, roomCount = 0 }: { house?: boolean; roomCount?: number }) {
-  const [name, setName] = useState(house ? (roomCount === 0 ? "Living room" : "Bedroom") : "");
+  const t = useT();
+  const [name, setName] = useState(house ? (roomCount === 0 ? t("sb.type.Living room") : t("sb.type.Bedroom")) : "");
   const [width, setWidth] = useState(house && roomCount > 0 ? 360 : 420);
   const [depth, setDepth] = useState(house && roomCount > 0 ? 300 : 340);
   const [height, setHeight] = useState(270);
@@ -546,31 +551,27 @@ function QuickRoom({ house = false, roomCount = 0 }: { house?: boolean; roomCoun
     <form className="quick-room-form" onSubmit={submit}>
       <div className="quick-room-form__head">
         <div className="quick-room-form__icon">+</div>
-        <span className="eyebrow">{house ? (roomCount ? "Nothing selected" : "Start your house") : "Start with the room"}</span>
-        <h2>{house ? "Add a room" : "Add the room shell"}</h2>
-        <p>
-          {house
-            ? "Enter the inside measurements. The room goes beside the others; drag it in the plan to move it, and it snaps to neighbouring walls."
-            : "Enter the inside measurements. You can also draw walls one by one with the wall tool."}
-        </p>
+        <span className="eyebrow">{house ? (roomCount ? t("insp.quick.nothing") : t("insp.quick.start")) : t("insp.quick.startRoom")}</span>
+        <h2>{house ? t("insp.quick.addRoom") : t("insp.quick.addShell")}</h2>
+        <p>{house ? t("insp.quick.houseBody") : t("insp.quick.roomBody")}</p>
       </div>
       <div className="quick-room-form__fields">
         {house && (
           <label>
-            <span>Room name</span>
+            <span>{t("insp.quick.name")}</span>
             <input value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
           </label>
         )}
         <div className="quick-dimensions">
           <label>
-            <span>Width</span>
+            <span>{t("insp.quick.w")}</span>
             <div>
               <input type="number" min="100" required value={width} onChange={(e) => setWidth(Number(e.target.value))} />
               <b>cm</b>
             </div>
           </label>
           <label>
-            <span>Depth</span>
+            <span>{t("insp.quick.d")}</span>
             <div>
               <input type="number" min="100" required value={depth} onChange={(e) => setDepth(Number(e.target.value))} />
               <b>cm</b>
@@ -578,7 +579,7 @@ function QuickRoom({ house = false, roomCount = 0 }: { house?: boolean; roomCoun
           </label>
         </div>
         <label>
-          <span>Ceiling height</span>
+          <span>{t("insp.quick.h")}</span>
           <div className="quick-field-unit">
             <input type="number" min="180" required value={height} onChange={(e) => setHeight(Number(e.target.value))} />
             <b>cm</b>
@@ -586,23 +587,24 @@ function QuickRoom({ house = false, roomCount = 0 }: { house?: boolean; roomCoun
         </label>
         <label className="snap-toggle">
           <input type="checkbox" checked={withDoor} onChange={(e) => setWithDoor(e.target.checked)} />
-          <span>Add an 80 cm door</span>
+          <span>{t("insp.quick.door")}</span>
         </label>
       </div>
       <div className="quick-room-summary">
         <span>
-          <Icon name="layers" size={16} /> Inside area
+          <Icon name="layers" size={16} /> {t("insp.quick.area")}
         </span>
         <span>{((width * depth) / 10000).toFixed(1)} m²</span>
       </div>
       <button className="quick-room-submit" type="submit">
-        {house ? "Add room to house" : "Add room"} <Icon name="arrow" size={16} />
+        {house ? t("insp.quick.addHouse") : t("insp.quick.add")} <Icon name="arrow" size={16} />
       </button>
     </form>
   );
 }
 
 function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readOnly: boolean }) {
+  const t = useT();
   const store = editorStore.getState();
   const b = roomInterior(plan, room);
   const w = b.max.x - b.min.x;
@@ -612,18 +614,15 @@ function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readO
   return (
     <div className="properties-panel">
       <div className="inspector-head">
-        <span className="eyebrow">Selected room</span>
+        <span className="eyebrow">{t("insp.selRoom")}</span>
         <h2>{room.name}</h2>
-        <p>
-          {Math.round(w)} × {Math.round(d)} cm inside · {((w * d) / 10000).toFixed(1)} m² · {openings.length}{" "}
-          {openings.length === 1 ? "opening" : "openings"}
-        </p>
+        <p>{t("insp.room.sum", { w: Math.round(w), d: Math.round(d), area: ((w * d) / 10000).toFixed(1), n: openings.length })}</p>
       </div>
       {!readOnly && (
-        <CollapsibleSection title="Name" className="property-section">
+        <CollapsibleSection title={t("insp.nameTitle")} className="property-section">
           <div className="inspector-stack">
             <label>
-              <span>Room name</span>
+              <span>{t("insp.quick.name")}</span>
               <input
                 defaultValue={room.name}
                 maxLength={80}
@@ -634,40 +633,40 @@ function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readO
           </div>
         </CollapsibleSection>
       )}
-      <CollapsibleSection title="Dimensions" className="property-section">
+      <CollapsibleSection title={t("insp.dimensions")} className="property-section">
         <div className="property-grid">
-          <NumberField label="W · cm" value={size.width} min={100} disabled={readOnly} live={(width) => (p) => resizeRoom(p, room.id, { width })} />
-          <NumberField label="D · cm" value={size.depth} min={100} disabled={readOnly} live={(depth) => (p) => resizeRoom(p, room.id, { depth })} />
-          <NumberField label="H · cm" value={size.height} min={180} disabled={readOnly} live={(height) => (p) => resizeRoom(p, room.id, { height })} />
+          <NumberField label={t("insp.w")} value={size.width} min={100} disabled={readOnly} live={(width) => (p) => resizeRoom(p, room.id, { width })} />
+          <NumberField label={t("insp.d")} value={size.depth} min={100} disabled={readOnly} live={(depth) => (p) => resizeRoom(p, room.id, { depth })} />
+          <NumberField label={t("insp.h")} value={size.height} min={180} disabled={readOnly} live={(height) => (p) => resizeRoom(p, room.id, { height })} />
         </div>
-        <p className="inspector-hint">Inside measurements, wall face to wall face. The top-left corner stays put; the right and bottom walls move.</p>
+        <p className="inspector-hint">{t("insp.room.dimsHint")}</p>
       </CollapsibleSection>
-      <CollapsibleSection title="Position (inside corner)" className="property-section">
+      <CollapsibleSection title={t("insp.room.posTitle")} className="property-section">
         <div className="property-grid property-grid--two-even">
           <NumberField label="X · cm" value={b.min.x} disabled={readOnly} live={(x) => (p) => moveRoom(p, room.id, { x: x - b.min.x, y: 0 })} />
           <NumberField label="Y · cm" value={b.min.y} disabled={readOnly} live={(y) => (p) => moveRoom(p, room.id, { x: 0, y: y - b.min.y })} />
         </div>
-        <p className="inspector-hint">Or drag the room in the plan; furniture inside moves with it. Double-click any wall to select its room.</p>
+        <p className="inspector-hint">{t("insp.room.posHint")}</p>
       </CollapsibleSection>
       {!readOnly && (
         <>
-          <CollapsibleSection title="Add to this room" className="property-section">
+          <CollapsibleSection title={t("insp.addRoomTools")} className="property-section">
             <div className="wall-tools">
               <button type="button" onClick={() => store.setTool("door")}>
-                <Icon name="door" size={18} /> Door
+                <Icon name="door" size={18} /> {t("insp.door")}
               </button>
               <button type="button" onClick={() => store.setTool("window")}>
-                <span aria-hidden="true">▭</span> Window
+                <span aria-hidden="true">▭</span> {t("insp.window")}
               </button>
               <button type="button" onClick={() => store.setTool("opening")}>
-                <span aria-hidden="true">┊</span> Opening
+                <span aria-hidden="true">┊</span> {t("insp.opening")}
               </button>
             </div>
-            <p className="inspector-hint">Then click the spot on one of its walls.</p>
+            <p className="inspector-hint">{t("insp.room.then")}</p>
           </CollapsibleSection>
           <div className="inspector-footer">
             <button className="app-button app-button--danger" type="button" onClick={() => store.removeSelected()}>
-              Delete room
+              {t("insp.room.delete")}
             </button>
           </div>
         </>
@@ -677,52 +676,51 @@ function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readO
 }
 
 function RoomSummary({ plan, readOnly, compact = false }: { plan: Plan; readOnly: boolean; compact?: boolean }) {
+  const t = useT();
   const area = floorArea(plan);
   const doors = plan.openings.filter((o) => o.kind === "door").length;
   const windows = plan.openings.filter((o) => o.kind === "window").length;
   return (
     <div className="properties-panel">
       <div className="inspector-head">
-        <span className="eyebrow">{(plan.rooms ?? []).length > 1 ? `${plan.rooms!.length} rooms` : "Room"}</span>
-        <h2>{area.toFixed(1)} m² inside</h2>
-        <p>
-          {plan.walls.length} walls · {doors} {doors === 1 ? "door" : "doors"} · {windows} {windows === 1 ? "window" : "windows"} · {plan.furniture.length} items
-        </p>
+        <span className="eyebrow">{(plan.rooms ?? []).length > 1 ? t("insp.sum.rooms", { n: plan.rooms!.length }) : t("insp.sum.room")}</span>
+        <h2>{t("insp.sum.area", { n: area.toFixed(1) })}</h2>
+        <p>{t("insp.sum.counts", { walls: plan.walls.length, doors, windows, items: plan.furniture.length })}</p>
       </div>
       {compact ? null : !readOnly ? (
         <>
-          <CollapsibleSection title="Next" className="property-section">
+          <CollapsibleSection title={t("insp.next")} className="property-section">
             <ul className="inspector-steps">
-              <li>Add furniture from a photo or screenshot: AI reads the size, Hi3D builds the model.</li>
-              <li>Drag items in 2D, or use the arrows in 3D; press R to turn them 15°.</li>
-              <li>Open the Fit check tab, then walk through the room.</li>
+              <li>{t("insp.next.1")}</li>
+              <li>{t("insp.next.2")}</li>
+              <li>{t("insp.next.3")}</li>
             </ul>
             <SnapToggle />
           </CollapsibleSection>
-          <CollapsibleSection title="Shortcuts" className="property-section">
+          <CollapsibleSection title={t("insp.shortcuts")} className="property-section">
             <dl className="shortcut-list">
               <dt>Ctrl Z / Ctrl ⇧ Z</dt>
-              <dd>Undo / redo</dd>
+              <dd>{t("insp.sc.undo")}</dd>
               <dt>R / ⇧ R</dt>
-              <dd>Rotate selected 15°</dd>
-              <dt>Arrows</dt>
-              <dd>Nudge 1 cm (⇧ 10 cm)</dd>
-              <dt>Delete</dt>
-              <dd>Remove selected</dd>
+              <dd>{t("insp.sc.rotate")}</dd>
+              <dt>{t("insp.sc.arrows")}</dt>
+              <dd>{t("insp.sc.nudge")}</dd>
+              <dt>{t("insp.sc.delete")}</dt>
+              <dd>{t("insp.sc.remove")}</dd>
               <dt>L · E · N · O</dt>
-              <dd>Wall · door · window · opening tool</dd>
+              <dd>{t("insp.sc.tools")}</dd>
               <dt>W A S D</dt>
-              <dd>Move around the 2D plan</dd>
-              <dt>Right-click</dt>
-              <dd>Stop drawing walls</dd>
+              <dd>{t("insp.sc.move")}</dd>
+              <dt>{t("insp.sc.rclick")}</dt>
+              <dd>{t("insp.sc.stopWalls")}</dd>
               <dt>Esc</dt>
-              <dd>Finish wall / back to select</dd>
+              <dd>{t("insp.sc.finish")}</dd>
             </dl>
           </CollapsibleSection>
         </>
       ) : (
         <div className="property-section">
-          <p className="inspector-hint">This is a read-only copy of the buyer&apos;s room. Click an item to see its size and fit.</p>
+          <p className="inspector-hint">{t("insp.readonly")}</p>
         </div>
       )}
     </div>

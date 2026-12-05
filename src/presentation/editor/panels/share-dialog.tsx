@@ -2,6 +2,7 @@
 
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
+import { useT } from "../../i18n/provider";
 import { Icon } from "../../ui/icon";
 import { api, ApiError } from "../api";
 import { useEditor } from "../store";
@@ -18,6 +19,7 @@ function snapshot(): string | null {
 
 /** Read-only link + QR code for the seller, and a snapshot of the room with the item placed. */
 export function ShareDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const projectId = useEditor((s) => s.projectId);
   const name = useEditor((s) => s.name);
   const [link, setLink] = useState<string | null>(null);
@@ -40,11 +42,11 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
       setQr(await QRCode.toDataURL(url, { margin: 1, width: 360, color: { dark: "#201F20", light: "#FFFFFF" } }));
       setLink(url);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Couldn't create a share link");
+      setError(e instanceof ApiError ? e.message : t("share.createFailed"));
     } finally {
       setPublishing(false);
     }
-  }, [projectId]);
+  }, [projectId, t]);
 
   useEffect(() => {
     let live = true;
@@ -70,11 +72,11 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
             .catch(() => {});
         }
       })
-      .catch(() => live && setError("Couldn't check the sharing settings"));
+      .catch(() => live && setError(t("share.checkFailed")));
     return () => {
       live = false;
     };
-  }, [create, projectId]);
+  }, [create, projectId, t]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -89,21 +91,21 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError("Copy failed. Select the link and copy it manually.");
+      setError(t("share.copyFailed"));
     }
   };
 
   const fileBase = (name.trim() || "muat-room").replace(/[^\w-]+/g, "-").toLowerCase();
 
   return (
-    <div className="flow-overlay" role="dialog" aria-modal="true" aria-label="Share this room">
+    <div className="flow-overlay" role="dialog" aria-modal="true" aria-label={t("share.aria")}>
       <div className="flow-panel share-panel">
         <header className="flow-panel__header">
           <div>
-            <span className="eyebrow">Confirm with the seller</span>
-            <h2>Share this room</h2>
+            <span className="eyebrow">{t("share.eyebrow")}</span>
+            <h2>{t("share.title")}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close">
+          <button type="button" onClick={onClose} aria-label={t("share.close")}>
             <Icon name="x" />
           </button>
         </header>
@@ -111,37 +113,37 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
           <div className="share-link">
             <p>
               {desktop === "no" || desktop === "unknown"
-                ? "Anyone with the link sees a read-only copy of this room: the walls, the doorway and exactly where each item goes. It updates as you edit."
-                : "Anyone with the link or QR code sees a read-only copy of this room, in the web version of Muat and in the desktop app. Nothing leaves this computer until you press the button. The link stays the same and keeps working, and publishing again updates the room it shows."}
+                ? t("share.body.web")
+                : t("share.body.desktop")}
             </p>
             {(desktop === "ready" || desktop === "needs-signin") && (
               <button className="app-button app-button--primary" type="button" onClick={create} disabled={publishing || desktop === "needs-signin"}>
-                {publishing ? "Publishing…" : link ? "Update the shared room (same link)" : "Publish a copy and get the link"}
+                {publishing ? t("share.publishing") : link ? t("share.update") : t("share.publish")}
               </button>
             )}
-            {desktop === "needs-signin" && <p className="form-error">Sign in to your web account in Settings first.</p>}
+            {desktop === "needs-signin" && <p className="form-error">{t("share.needsSignin")}</p>}
             {error && <p className="form-error">{error}</p>}
             <label>
-              <span>Share link</span>
+              <span>{t("share.link")}</span>
               <div className="share-link__row">
-                <input readOnly value={link ?? (desktop === "ready" || desktop === "needs-signin" ? "Not published yet" : "Creating link…")} onFocus={(e) => e.currentTarget.select()} />
+                <input readOnly value={link ?? (desktop === "ready" || desktop === "needs-signin" ? t("share.notPublished") : t("share.creating"))} onFocus={(e) => e.currentTarget.select()} />
                 <button className="app-button app-button--primary" type="button" onClick={copy} disabled={!link}>
-                  {copied ? "Copied" : "Copy link"}
+                  {copied ? t("share.copied") : t("share.copy")}
                 </button>
               </div>
             </label>
             {link && (
               <a className="app-button app-button--secondary" href={link} target="_blank" rel="noreferrer">
-                Open shared view <Icon name="arrow" size={16} />
+                {t("share.openView")} <Icon name="arrow" size={16} />
               </a>
             )}
             {image && (
               <div className="share-snapshot">
                 {/* A data: URL from the canvas; next/image adds nothing here. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image} alt="Snapshot of the current room view" />
+                <img src={image} alt={t("share.snapshot.alt")} />
                 <a className="app-button app-button--ghost" href={image} download={`${fileBase}.png`}>
-                  Download snapshot
+                  {t("share.snapshot.download")}
                 </a>
               </div>
             )}
@@ -150,16 +152,16 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
             {qr ? (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qr} alt="QR code for the share link" />
-                <b>Scan to open this room</b>
-                <small>Show it at the store counter, or print it.</small>
+                <img src={qr} alt={t("share.qr.alt")} />
+                <b>{t("share.qr.scan")}</b>
+                <small>{t("share.qr.hint")}</small>
                 <a className="app-button app-button--ghost" href={qr} download={`${fileBase}-qr.png`}>
-                  Download QR
+                  {t("share.qr.download")}
                 </a>
               </>
             ) : (
               <div className="share-qr__loading" aria-live="polite">
-                {error ? "No link" : desktop === "ready" || desktop === "needs-signin" ? "Publish to get a QR code" : "Creating QR…"}
+                {error ? t("share.qr.none") : desktop === "ready" || desktop === "needs-signin" ? t("share.qr.publish") : t("share.qr.creating")}
               </div>
             )}
           </div>

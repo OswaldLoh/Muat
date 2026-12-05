@@ -3,16 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ProductSidebar } from "../app-home/product-sidebar";
+import { useT } from "../i18n/provider";
 import { Icon } from "../ui/icon";
 import { AppLogo } from "../ui/primitives";
 
 type Quality = "cheapest" | "balanced" | "best";
 type KeyStatus = { ok: true; secureStorage: boolean; hi3d: boolean; llm: boolean; share: boolean; webEmail: string | null; webUrl: string; quality: Quality; devServer: boolean };
 
-const QUALITIES: { id: Quality; label: string; credits: number; note: string }[] = [
-  { id: "cheapest", label: "Cheapest", credits: 15, note: "Low-detail textures, flat materials. Fine for checking fit." },
-  { id: "balanced", label: "Balanced", credits: 20, note: "Good textures, flat materials." },
-  { id: "best", label: "Best", credits: 25, note: "Good textures with realistic materials." },
+const QUALITIES: { id: Quality; credits: number }[] = [
+  { id: "cheapest", credits: 15 },
+  { id: "balanced", credits: 20 },
+  { id: "best", credits: 25 },
 ];
 type Result = { ok: true; restarted?: boolean } | { ok: false; error: string };
 
@@ -32,6 +33,7 @@ const useBridge = () => useSyncExternalStore(noSubscribe, desktop, () => undefin
 
 /** Where the desktop app keeps its third-party keys. They are encrypted by the main process and never sent through Muat's own API. */
 export function SettingsPage() {
+  const t = useT();
   const bridge = useBridge();
   const router = useRouter();
   const [status, setStatus] = useState<KeyStatus | null>(null);
@@ -90,15 +92,15 @@ export function SettingsPage() {
     setError(null);
     setSaved(null);
     const result = await bridge.saveKeys({ HI3D_ACCESS_KEY: accessKey, HI3D_SECRET_KEY: secretKey, LLM_API_KEY: llmKey, HI3D_QUALITY: quality ?? undefined });
-    await finish(result, result.ok && result.restarted === false ? "Saved. Restart the app to use the new keys." : "Saved and applied.");
+    await finish(result, result.ok && result.restarted === false ? t("settings.saved.restart") : t("settings.saved.applied"));
   };
 
   const clear = async () => {
-    if (!bridge || !window.confirm("Remove all saved keys from this computer?")) return;
+    if (!bridge || !window.confirm(t("settings.confirmClear"))) return;
     setBusy(true);
     setError(null);
     setSaved(null);
-    await finish(await bridge.clearKeys(), "All keys removed.");
+    await finish(await bridge.clearKeys(), t("settings.saved.removed"));
   };
 
   const signInToWeb = async (e: FormEvent) => {
@@ -110,15 +112,15 @@ export function SettingsPage() {
     try {
       const response = await fetch("/api/web/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: webEmail, password: webPassword }) });
       const body = (await response.json().catch(() => null)) as { token?: string; email?: string; error?: string } | null;
-      if (!response.ok || !body?.token || !body.email) throw new Error(body?.error ?? "Could not sign in to the web version.");
+      if (!response.ok || !body?.token || !body.email) throw new Error(body?.error ?? t("settings.web.failed"));
       const result = await bridge.saveWebAccount({ token: body.token, email: body.email });
       if (!result.ok) throw new Error(result.error);
       setWebPassword("");
       setWebEmail("");
-      setSaved("Signed in to the web version. Shared rooms are published under this account.");
+      setSaved(t("settings.web.done"));
       await refresh(bridge);
     } catch (err) {
-      setWebError(err instanceof Error ? err.message : "Could not sign in to the web version.");
+      setWebError(err instanceof Error ? err.message : t("settings.web.failed"));
     }
     setWebBusy(false);
   };
@@ -147,39 +149,38 @@ export function SettingsPage() {
         </header>
         <div className="home-content">
           <div className="settings">
-            <span className="section-index">SETTINGS</span>
-            <h1>Connections</h1>
+            <span className="section-index">{t("settings.index")}</span>
+            <h1>{t("settings.title")}</h1>
             <p className="settings__lead">
-              Keys for the services that build 3D models and read furniture sizes. They are encrypted on this computer and are not included in the installer.
+              {t("settings.lead")}
             </p>
 
-            {bridge === undefined && <p className="settings__lead">Loading…</p>}
+            {bridge === undefined && <p className="settings__lead">{t("settings.loading")}</p>}
 
             {bridge === null && (
               <div className="settings__card" role="note">
-                <b>Available in the desktop app</b>
+                <b>{t("settings.desktopOnly")}</b>
                 <p>
-                  In the browser version, set <code>HI3D_ACCESS_KEY</code>, <code>HI3D_SECRET_KEY</code> and <code>LLM_API_KEY</code> in <code>.env.local</code> and restart the dev
-                  server.
+                  {t("settings.desktopOnly.body", { a: "HI3D_ACCESS_KEY", b: "HI3D_SECRET_KEY", c: "LLM_API_KEY", file: ".env.local" })}
                 </p>
               </div>
             )}
 
             <div className="settings__card">
-              <b>Open a shared room</b>
-              <p>Paste a share link from the web version or another desktop user.</p>
+              <b>{t("settings.open.title")}</b>
+              <p>{t("settings.open.body")}</p>
               <form
                 className="settings__row"
                 onSubmit={(e) => {
                   e.preventDefault();
                   const token = link.trim().match(/\/shared\/([A-Za-z0-9-]{8,80})\/?(?:[?#].*)?$/)?.[1];
-                  if (!token) return setLinkError("That doesn't look like a Muat share link.");
+                  if (!token) return setLinkError(t("settings.open.invalid"));
                   router.push(`/shared/${token}`);
                 }}
               >
-                <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://muat3d.vercel.app/shared/…" aria-label="Share link" />
+                <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://muat3d.vercel.app/shared/…" aria-label={t("settings.open.aria")} />
                 <button className="app-button app-button--secondary" type="submit" disabled={!link.trim()}>
-                  Open
+                  {t("settings.open.cta")}
                 </button>
               </form>
               {linkError && <p className="form-error">{linkError}</p>}
@@ -187,40 +188,40 @@ export function SettingsPage() {
 
             {bridge && (
               <div className="settings__card">
-                <b>Web account</b>
+                <b>{t("settings.web.title")}</b>
                 {status?.share ? (
                   <>
                     <p>
-                      Signed in to {status.webUrl} as <b>{status.webEmail}</b>. Share publishes a copy of your room there, under this account, so its link and QR code work for anyone.
+                      {t("settings.web.signedIn", { url: status.webUrl, email: status.webEmail ?? "" })}
                     </p>
                     <div className="settings__actions">
                       <button className="app-button app-button--secondary" type="button" onClick={signOutOfWeb} disabled={webBusy}>
-                        Sign out of the web version
+                        {t("settings.web.signOut")}
                       </button>
                     </div>
                   </>
                 ) : (
                   <form onSubmit={signInToWeb} noValidate>
                     <p>
-                      Sign in with your account on {status?.webUrl ?? "the web version"} to share rooms from this app.{" "}
+                      {t("settings.web.signIn.body", { url: status?.webUrl ?? t("settings.web.theWeb") })}{" "}
                       {status && (
                         <a href={`${status.webUrl}/signup`} target="_blank" rel="noreferrer">
-                          Create one
+                          {t("settings.web.create")}
                         </a>
                       )}
                     </p>
                     <label>
-                      <span>Email</span>
+                      <span>{t("settings.web.email")}</span>
                       <input type="email" autoComplete="off" value={webEmail} onChange={(e) => setWebEmail(e.target.value)} />
                     </label>
                     <label>
-                      <span>Password</span>
+                      <span>{t("settings.web.password")}</span>
                       <input type="password" autoComplete="off" value={webPassword} onChange={(e) => setWebPassword(e.target.value)} />
-                      <small className="settings__hint">Your password is sent only to the web version to sign in and is not saved on this computer.</small>
+                      <small className="settings__hint">{t("settings.web.hint")}</small>
                     </label>
                     <div className="settings__actions">
                       <button className="app-button app-button--primary" type="submit" disabled={webBusy || !webEmail || !webPassword || status?.secureStorage === false}>
-                        {webBusy ? "Signing in…" : "Sign in"}
+                        {webBusy ? t("settings.web.submitting") : t("settings.web.submit")}
                       </button>
                     </div>
                   </form>
@@ -237,44 +238,44 @@ export function SettingsPage() {
               <form className="settings__card" onSubmit={save} noValidate>
                 <div className="settings__status">
                   <span className={status?.hi3d ? "settings__dot settings__dot--on" : "settings__dot"} aria-hidden="true" />
-                  Hi3D 3D generation: <b>{status ? (status.hi3d ? "connected" : "not set") : "…"}</b>
+                  {t("settings.status.hi3d")} <b>{status ? (status.hi3d ? t("settings.status.on") : t("settings.status.off")) : "…"}</b>
                   <span className={status?.llm ? "settings__dot settings__dot--on" : "settings__dot"} aria-hidden="true" />
-                  Size reading (Anthropic): <b>{status ? (status.llm ? "connected" : "not set") : "…"}</b>
+                  {t("settings.status.llm")} <b>{status ? (status.llm ? t("settings.status.on") : t("settings.status.off")) : "…"}</b>
                 </div>
 
                 {status && !status.secureStorage && (
                   <p className="form-error" role="alert">
-                    Secure storage is not available on this computer, so keys cannot be saved.
+                    {t("settings.noSecure")}
                   </p>
                 )}
 
                 <label>
-                  <span>Hi3D access key</span>
-                  <input type="password" autoComplete="off" spellCheck={false} value={accessKey} onChange={(e) => setAccessKey(e.target.value)} placeholder={status?.hi3d ? "Saved. Leave blank to keep" : ""} />
+                  <span>{t("settings.key.access")}</span>
+                  <input type="password" autoComplete="off" spellCheck={false} value={accessKey} onChange={(e) => setAccessKey(e.target.value)} placeholder={status?.hi3d ? t("settings.key.saved") : ""} />
                 </label>
                 <label>
-                  <span>Hi3D secret key</span>
-                  <input type="password" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => setSecretKey(e.target.value)} placeholder={status?.hi3d ? "Saved. Leave blank to keep" : ""} />
+                  <span>{t("settings.key.secret")}</span>
+                  <input type="password" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => setSecretKey(e.target.value)} placeholder={status?.hi3d ? t("settings.key.saved") : ""} />
                 </label>
                 <label>
-                  <span>Anthropic API key (optional)</span>
-                  <input type="password" autoComplete="off" spellCheck={false} value={llmKey} onChange={(e) => setLlmKey(e.target.value)} placeholder={status?.llm ? "Saved. Leave blank to keep" : ""} />
+                  <span>{t("settings.key.llm")}</span>
+                  <input type="password" autoComplete="off" spellCheck={false} value={llmKey} onChange={(e) => setLlmKey(e.target.value)} placeholder={status?.llm ? t("settings.key.saved") : ""} />
                 </label>
 
                 <label>
-                  <span>3D model quality</span>
+                  <span>{t("settings.quality")}</span>
                   <select value={chosen} onChange={(e) => setQuality(e.target.value as Quality)}>
                     {QUALITIES.map((q) => (
                       <option key={q.id} value={q.id}>
-                        {q.label} · about {q.credits} credits (≈ US${(q.credits * 0.02).toFixed(2)}) per model
+                        {t("settings.quality.option", { label: t(`settings.quality.${q.id}`), credits: q.credits, usd: (q.credits * 0.02).toFixed(2) })}
                       </option>
                     ))}
                   </select>
-                  <small className="settings__hint">{QUALITIES.find((q) => q.id === chosen)?.note} Muat shrinks every model to 30,000 triangles and 1024 px textures, so this mostly changes cost.</small>
+                  <small className="settings__hint">{t("settings.quality.hint", { note: t(`settings.quality.${chosen}.note`) })}</small>
                 </label>
 
                 <p className="settings__hint">
-                  Each Hi3D generation costs credits on your Hi3D account. The photo you upload is sent to Hi3D, and with an Anthropic key, listing photos are sent to Anthropic.
+                  {t("settings.privacy")}
                 </p>
 
                 {error && (
@@ -290,10 +291,10 @@ export function SettingsPage() {
 
                 <div className="settings__actions">
                   <button className="app-button app-button--primary" type="submit" disabled={busy || !dirty || status?.secureStorage === false}>
-                    {busy ? "Applying…" : "Save settings"}
+                    {busy ? t("settings.applying") : t("settings.save")}
                   </button>
                   <button className="app-button app-button--secondary" type="button" onClick={clear} disabled={busy || !(status?.hi3d || status?.llm)}>
-                    Remove saved keys
+                    {t("settings.clear")}
                   </button>
                 </div>
               </form>

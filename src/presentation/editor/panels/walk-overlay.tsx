@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useT } from "../../i18n/provider";
 import { usePlan } from "../store";
 import { useViewEvents, walkInput } from "../scene/view-events";
 import { PlanSvg } from "./plan-svg";
@@ -9,6 +10,7 @@ const isTouch = () => typeof window !== "undefined" && window.matchMedia("(point
 
 /** Controls and minimap drawn over the walk-mode canvas. */
 export function WalkOverlay() {
+  const t = useT();
   const plan = usePlan();
   const pose = useViewEvents((s) => s.walkPose);
   const [locked, setLocked] = useState(false);
@@ -68,12 +70,12 @@ export function WalkOverlay() {
       {/* No start dialog: clicking the view (the lock element in workspace.tsx) starts walking. */}
       {!touch && (
         <div className="walk-hint">
-          {locked ? "W A S D to move · Shift to walk faster · Esc to release the mouse" : "Click the view to walk · W A S D to move · mouse to look"}
+          {locked ? t("walk.hint.locked") : t("walk.hint.start")}
         </div>
       )}
-      {touch && <div className="walk-joystick" ref={joystickZone} aria-label="Movement joystick" />}
-      {touch && <div className="walk-hint walk-hint--touch">Drag to look · joystick to move</div>}
-      <div className="walk-minimap" aria-label="Minimap">
+      {touch && <div className="walk-joystick" ref={joystickZone} aria-label={t("walk.joystick")} />}
+      {touch && <div className="walk-hint walk-hint--touch">{t("walk.hint.touch")}</div>}
+      <div className="walk-minimap" aria-label={t("walk.minimap")}>
         <PlanSvg plan={plan} pose={pose} />
       </div>
       <div className="walk-crosshair" aria-hidden="true" />

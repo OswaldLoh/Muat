@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useT } from "../i18n/provider";
+import type { Translate } from "../i18n/translate";
 import { Icon } from "../ui/icon";
 
 export type PlanRoom = {
@@ -32,8 +34,14 @@ export const ROOM_TYPES = [
   "Other",
 ] as const;
 
-export function elevationLabel(level: number) {
-  return level === 0 ? "Ground floor" : `Level ${level}`;
+export function elevationLabel(level: number, t: Translate) {
+  return level === 0 ? t("sb.floor.ground") : t("sb.floor.level", { n: level });
+}
+
+/** Room types are stored in English; only the label shown is translated. */
+export function roomTypeLabel(type: string, t: Translate) {
+  const key = `sb.type.${type}`;
+  return (ROOM_TYPES as readonly string[]).includes(type) ? t(key as Parameters<Translate>[0]) : type;
 }
 
 export function roomArea(room: Pick<PlanRoom, "width" | "depth">) {
@@ -57,10 +65,13 @@ function useNewRoomForm(elevation: number, onCreate: (room: NewRoom) => void) {
 }
 
 function RoomTypeSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useT();
   return (
     <select value={value} onChange={(event) => onChange(event.target.value)}>
       {ROOM_TYPES.map((type) => (
-        <option key={type}>{type}</option>
+        <option key={type} value={type}>
+          {roomTypeLabel(type, t)}
+        </option>
       ))}
     </select>
   );
@@ -75,6 +86,7 @@ export function NewRoomDialog({
   onClose: () => void;
   onCreate: (room: NewRoom) => void;
 }) {
+  const t = useT();
   const form = useNewRoomForm(elevation, onCreate);
 
   return (
@@ -82,31 +94,31 @@ export function NewRoomDialog({
       className="room-dialog-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label="Add a new room"
+      aria-label={t("sb.dialog.aria")}
       onKeyDown={(event) => event.key === "Escape" && onClose()}
     >
       <form className="room-dialog" onSubmit={form.onSubmit}>
         <div className="room-dialog__head">
           <div>
-            <span className="eyebrow">New space</span>
-            <h2>Add a room</h2>
+            <span className="eyebrow">{t("sb.dialog.eyebrow")}</span>
+            <h2>{t("sb.dialog.title")}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close">
+          <button type="button" onClick={onClose} aria-label={t("sb.close")}>
             <Icon name="x" />
           </button>
         </div>
         <div className="room-dialog__body">
           <label>
-            <span>Room name</span>
+            <span>{t("sb.name")}</span>
             <input value={form.name} onChange={(event) => form.setName(event.target.value)} autoFocus />
           </label>
           <label>
-            <span>Room type</span>
+            <span>{t("sb.type")}</span>
             <RoomTypeSelect value={form.type} onChange={form.setType} />
           </label>
           <div className="room-size-fields">
             <label>
-              <span>Width</span>
+              <span>{t("sb.width")}</span>
               <div>
                 <input
                   type="number"
@@ -119,7 +131,7 @@ export function NewRoomDialog({
             </label>
             <b>×</b>
             <label>
-              <span>Depth</span>
+              <span>{t("sb.depth")}</span>
               <div>
                 <input
                   type="number"
@@ -132,7 +144,7 @@ export function NewRoomDialog({
             </label>
           </div>
           <label>
-            <span>Ceiling height</span>
+            <span>{t("sb.height")}</span>
             <div className="room-field-unit">
               <input
                 type="number"
@@ -147,19 +159,17 @@ export function NewRoomDialog({
             <div style={{ aspectRatio: `${form.width || 1} / ${form.depth || 1}` }}>
               <span>{form.width} cm</span>
               <i>{form.depth} cm</i>
-              <b>{form.name || "Room"}</b>
+              <b>{form.name || t("sb.roomFallback")}</b>
             </div>
-            <p>
-              This room will be added to <strong>{elevationLabel(elevation)}</strong>.
-            </p>
+            <p>{t("sb.dialog.note", { floor: elevationLabel(elevation, t) })}</p>
           </div>
         </div>
         <div className="room-dialog__actions">
           <button type="button" onClick={onClose}>
-            Cancel
+            {t("sb.cancel")}
           </button>
           <button type="submit">
-            Add room to plan <Icon name="arrow" />
+            {t("sb.dialog.submit")} <Icon name="arrow" />
           </button>
         </div>
       </form>
@@ -169,28 +179,29 @@ export function NewRoomDialog({
 
 /** Shown in the properties panel when nothing is selected, so the panel is never a dead end. */
 export function QuickAddRoom({ elevation, onCreate }: { elevation: number; onCreate: (room: NewRoom) => void }) {
+  const t = useT();
   const form = useNewRoomForm(elevation, onCreate);
 
   return (
     <form className="quick-room-form" onSubmit={form.onSubmit}>
       <div className="quick-room-form__head">
         <div className="quick-room-form__icon">+</div>
-        <span className="eyebrow">Nothing selected</span>
-        <h2>Add a new room</h2>
-        <p>Set the room dimensions, then position it on the canvas. It will snap to adjoining walls automatically.</p>
+        <span className="eyebrow">{t("sb.quick.eyebrow")}</span>
+        <h2>{t("sb.quick.title")}</h2>
+        <p>{t("sb.quick.body")}</p>
       </div>
       <div className="quick-room-form__fields">
         <label>
-          <span>Room name</span>
+          <span>{t("sb.name")}</span>
           <input value={form.name} onChange={(event) => form.setName(event.target.value)} />
         </label>
         <label>
-          <span>Room type</span>
+          <span>{t("sb.type")}</span>
           <RoomTypeSelect value={form.type} onChange={form.setType} />
         </label>
         <div className="quick-dimensions">
           <label>
-            <span>Width</span>
+            <span>{t("sb.width")}</span>
             <div>
               <input
                 type="number"
@@ -202,7 +213,7 @@ export function QuickAddRoom({ elevation, onCreate }: { elevation: number; onCre
             </div>
           </label>
           <label>
-            <span>Depth</span>
+            <span>{t("sb.depth")}</span>
             <div>
               <input
                 type="number"
@@ -215,7 +226,7 @@ export function QuickAddRoom({ elevation, onCreate }: { elevation: number; onCre
           </label>
         </div>
         <label>
-          <span>Ceiling height</span>
+          <span>{t("sb.height")}</span>
           <div className="quick-field-unit">
             <input
               type="number"
@@ -230,16 +241,16 @@ export function QuickAddRoom({ elevation, onCreate }: { elevation: number; onCre
       <div className="quick-room-summary">
         <span>
           <Icon name="layers" size={16} />
-          {elevationLabel(elevation)}
+          {elevationLabel(elevation, t)}
         </span>
         <span>{roomArea(form)} m²</span>
       </div>
       <button className="quick-room-submit" type="submit">
-        Add room to canvas <Icon name="arrow" size={16} />
+        {t("sb.quick.submit")} <Icon name="arrow" size={16} />
       </button>
       <div className="quick-snap-note">
         <Icon name="check" size={15} />
-        Wall snapping is on by default
+        {t("sb.quick.snap")}
       </div>
     </form>
   );

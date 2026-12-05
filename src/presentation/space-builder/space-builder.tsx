@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } fr
 import { rectangularRoom } from "@/domain/plan/room-templates";
 import { api, ApiError } from "../editor/api";
 import { newId } from "../editor/ids";
+import { useT } from "../i18n/provider";
+import { Lines } from "../i18n/lines";
 import { Icon } from "../ui/icon";
 import { AppLogo } from "../ui/primitives";
 import {
@@ -14,6 +16,7 @@ import {
   ROOM_TYPES,
   elevationLabel,
   roomArea,
+  roomTypeLabel,
   type NewRoom,
   type PlanRoom,
 } from "./room-forms";
@@ -67,6 +70,7 @@ function clampZoom(value: number) {
 }
 
 export function SpaceBuilder() {
+  const t = useT();
   const router = useRouter();
   const canvasRef = useRef<HTMLElement>(null);
   // Rendered client-only (see space-builder-client.tsx), so the saved layout can seed state directly.
@@ -116,7 +120,7 @@ export function SpaceBuilder() {
       );
       router.push(`/planner/${project.id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't open this room");
+      setError(e instanceof Error ? e.message : t("sb.openFailed"));
       setOpening(null);
     }
   };
@@ -210,41 +214,41 @@ export function SpaceBuilder() {
         <div className="builder-title">
           <Link href="/app">
             <Icon name="chevron" size={16} />
-            Home
+            {t("sb.home")}
           </Link>
           <span />
           <div>
-            <b>My home</b>
-            <small>Layout saved on this device</small>
+            <b>{t("sb.myHome")}</b>
+            <small>{t("sb.savedOnDevice")}</small>
           </div>
         </div>
         <div className="builder-view">
           <button className="active" type="button">
-            2D plan
+            {t("sb.view2d")}
           </button>
           <button
             type="button"
             disabled={!activeRooms.length || opening !== null}
-            title={activeRooms.length ? "Open the selected room in 3D" : "Add a room first"}
+            title={activeRooms.length ? t("sb.view3d.open") : t("sb.view3d.first")}
             onClick={() => {
               const room = selectedRoom ?? activeRooms[0];
               if (room) void openRoom(room);
             }}
           >
-            3D preview
+            {t("sb.view3d")}
           </button>
         </div>
         <div className="builder-actions">
           <Link className="builder-actions__home" href="/app">
-            My rooms
+            {t("sb.myRooms")}
           </Link>
         </div>
       </header>
       <div className="builder-layout">
         <aside className="builder-left">
           <div className="builder-left__title">
-            <span className="eyebrow">Building structure</span>
-            <button type="button" aria-label="Structure options">
+            <span className="eyebrow">{t("sb.structure")}</span>
+            <button type="button" aria-label={t("sb.structure.aria")}>
               •••
             </button>
           </div>
@@ -258,9 +262,9 @@ export function SpaceBuilder() {
               >
                 <span>{String(level + 1).padStart(2, "0")}</span>
                 <div>
-                  <b>{elevationLabel(level)}</b>
+                  <b>{elevationLabel(level, t)}</b>
                   <small>
-                    {rooms.filter((room) => room.elevation === level).length} rooms · {level * 300} cm elevation
+                    {t("sb.elevation.info", { n: rooms.filter((room) => room.elevation === level).length, cm: level * 300 })}
                   </small>
                 </div>
                 <Icon name="chevron" size={14} />
@@ -269,14 +273,14 @@ export function SpaceBuilder() {
             <button className="add-elevation" type="button" onClick={addElevation}>
               <span>+</span>
               <div>
-                <b>Add elevation</b>
-                <small>Create another storey</small>
+                <b>{t("sb.elevation.add")}</b>
+                <small>{t("sb.elevation.addHint")}</small>
               </div>
             </button>
           </div>
           <div className="builder-room-list">
             <div>
-              <span className="eyebrow">Rooms on this elevation</span>
+              <span className="eyebrow">{t("sb.rooms.here")}</span>
               <b>{activeRooms.length}</b>
             </div>
             {activeRooms.map((room, index) => (
@@ -295,10 +299,10 @@ export function SpaceBuilder() {
                 </div>
               </button>
             ))}
-            {!activeRooms.length && <p>No rooms yet. Add your first room to begin this floor.</p>}
+            {!activeRooms.length && <p>{t("sb.rooms.none")}</p>}
           </div>
           <button className="builder-add-room" type="button" onClick={() => setShowAdd(true)}>
-            <span>+</span>Add room
+            <span>+</span>{t("sb.addRoom")}
           </button>
         </aside>
 
@@ -312,19 +316,19 @@ export function SpaceBuilder() {
           }}
         >
           <div className="plan-canvas__tools">
-            <button type="button" onClick={() => changeZoom(-ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label="Zoom out">
+            <button type="button" onClick={() => changeZoom(-ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label={t("sb.zoomOut")}>
               −
             </button>
-            <button className="zoom-value" type="button" onClick={() => setZoom(1)} title="Reset zoom to 100%">
+            <button className="zoom-value" type="button" onClick={() => setZoom(1)} title={t("sb.zoomReset")}>
               {Math.round(zoom * 100)}%
             </button>
-            <button type="button" onClick={() => changeZoom(ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label="Zoom in">
+            <button type="button" onClick={() => changeZoom(ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label={t("sb.zoomIn")}>
               +
             </button>
             <span />
             <button className={snapOn ? "active" : ""} type="button" aria-pressed={snapOn} onClick={() => setSnapOn(!snapOn)}>
               <Icon name="move" size={15} />
-              Snap {snapOn ? "on" : "off"}
+              {snapOn ? t("sb.snap.on") : t("sb.snap.off")}
             </button>
           </div>
           <div className="canvas-rulers canvas-rulers--top">
@@ -348,21 +352,16 @@ export function SpaceBuilder() {
                 <span />
                 <i />
               </div>
-              <span className="eyebrow">{elevationLabel(activeElevation).toUpperCase()}</span>
+              <span className="eyebrow">{elevationLabel(activeElevation, t).toUpperCase()}</span>
               <h1>
-                A blank canvas
-                <br />
-                for your space.
+                <Lines text={t("sb.blank.title")} />
               </h1>
-              <p>
-                Add your first room with exact dimensions. Every room you add can be dragged and will snap to adjoining
-                walls.
-              </p>
+              <p>{t("sb.blank.body")}</p>
               <button type="button" onClick={() => setShowAdd(true)}>
-                + Add your first room
+                {t("sb.blank.cta")}
               </button>
               <small>
-                <kbd>R</kbd> Add room <kbd>⌘ / Ctrl + wheel</kbd> Zoom
+                <kbd>R</kbd> {t("sb.blank.keys.add")} <kbd>⌘ / Ctrl + wheel</kbd> {t("sb.blank.keys.zoom")}
               </small>
             </div>
           ) : (
@@ -374,7 +373,7 @@ export function SpaceBuilder() {
                     className={`plan-room ${selected === room.id ? "plan-room--selected" : ""}`}
                     type="button"
                     key={room.id}
-                    aria-label={`${room.name}, ${room.width} by ${room.depth} cm`}
+                    aria-label={t("sb.room.aria", { name: room.name, w: room.width, d: room.depth })}
                     aria-pressed={selected === room.id}
                     style={{ left: room.x, top: room.y, width: size.width, height: size.height }}
                     onClick={() => setSelected(room.id)}
@@ -392,7 +391,7 @@ export function SpaceBuilder() {
                     <div>
                       <b>{room.name}</b>
                       <small>
-                        {room.type} · {roomArea(room)} m²
+                        {roomTypeLabel(room.type, t)} · {roomArea(room)} m²
                       </small>
                     </div>
                     <i className="room-door-symbol" />
@@ -408,12 +407,12 @@ export function SpaceBuilder() {
           )}
           {activeRooms.length > 0 && (
             <button className="stage-add-room" type="button" onClick={() => setShowAdd(true)}>
-              + Add another room
+              {t("sb.addAnother")}
             </button>
           )}
           <div className="builder-scale">
             <span />
-            <b>1 metre</b>
+            <b>{t("sb.scale")}</b>
           </div>
         </section>
 
@@ -422,39 +421,41 @@ export function SpaceBuilder() {
             <>
               <div className="builder-right__head">
                 <div>
-                  <span className="eyebrow">Selected room</span>
+                  <span className="eyebrow">{t("sb.selected")}</span>
                   <h2>{selectedRoom.name}</h2>
                 </div>
-                <button type="button" aria-label="Room options">
+                <button type="button" aria-label={t("sb.roomOptions")}>
                   •••
                 </button>
               </div>
               <div className="builder-property">
-                <b>Room details</b>
+                <b>{t("sb.details")}</b>
                 <label>
-                  <span>Name</span>
+                  <span>{t("sb.nameShort")}</span>
                   <input
                     value={selectedRoom.name}
                     onChange={(event) => updateRoom(selectedRoom.id, { name: event.target.value })}
                   />
                 </label>
                 <label>
-                  <span>Room type</span>
+                  <span>{t("sb.type")}</span>
                   <select
                     value={selectedRoom.type}
                     onChange={(event) => updateRoom(selectedRoom.id, { type: event.target.value })}
                   >
                     {ROOM_TYPES.map((type) => (
-                      <option key={type}>{type}</option>
+                      <option key={type} value={type}>
+                        {roomTypeLabel(type, t)}
+                      </option>
                     ))}
                   </select>
                 </label>
               </div>
               <div className="builder-property">
-                <b>Dimensions</b>
+                <b>{t("sb.dimensions")}</b>
                 <div className="builder-dimensions">
                   <label>
-                    <span>Width · cm</span>
+                    <span>{t("sb.widthCm")}</span>
                     <input
                       type="number"
                       min="100"
@@ -463,7 +464,7 @@ export function SpaceBuilder() {
                     />
                   </label>
                   <label>
-                    <span>Depth · cm</span>
+                    <span>{t("sb.depthCm")}</span>
                     <input
                       type="number"
                       min="100"
@@ -473,7 +474,7 @@ export function SpaceBuilder() {
                   </label>
                 </div>
                 <label>
-                  <span>Ceiling height · cm</span>
+                  <span>{t("sb.heightCm")}</span>
                   <input
                     type="number"
                     min="180"
@@ -483,16 +484,13 @@ export function SpaceBuilder() {
                 </label>
               </div>
               <div className="builder-property">
-                <b>Doors, windows and furniture</b>
-                <p className="builder-note">
-                  Continue in 3D to add doors and windows, place furniture from photos and run the fit check. The room opens
-                  with these exact inside measurements and an 80 cm door.
-                </p>
+                <b>{t("sb.extras")}</b>
+                <p className="builder-note">{t("sb.extras.note")}</p>
                 {error && <p className="form-error">{error}</p>}
               </div>
               <div className="builder-right__footer">
                 <button className="app-button app-button--danger" type="button" onClick={() => deleteRoom(selectedRoom.id)}>
-                  Delete room
+                  {t("sb.delete")}
                 </button>
                 <button
                   className="app-button app-button--primary"
@@ -500,7 +498,7 @@ export function SpaceBuilder() {
                   disabled={opening !== null}
                   onClick={() => openRoom(selectedRoom)}
                 >
-                  {opening === selectedRoom.id ? "Opening…" : selectedRoom.projectId ? "Open in 3D" : "Continue in 3D"}{" "}
+                  {opening === selectedRoom.id ? t("sb.opening") : selectedRoom.projectId ? t("sb.open3d") : t("sb.continue3d")}{" "}
                   <Icon name="arrow" size={16} />
                 </button>
               </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useT } from "../i18n/provider";
 import { Icon, type IconName } from "./icon";
 
 const fileSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`);
@@ -32,6 +33,7 @@ export function FileDrop({
   onClearExisting?: () => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [dragging, setDragging] = useState(false);
   // Object URL for an image preview, released when the file changes or the box unmounts.
   const chosenPreview = useMemo(() => (file && file.type.startsWith("image/") ? URL.createObjectURL(file) : null), [file]);
@@ -71,12 +73,12 @@ export function FileDrop({
             <Icon name={icon} size={20} />
           </span>
         )}
-        <b>{file ? file.name : showExisting ? existing!.name : "Choose or drop a file"}</b>
-        <p>{file ? fileSize(file.size) : showExisting ? "Choose or drop a file to replace it" : hint}</p>
+        <b>{file ? file.name : showExisting ? existing!.name : t("file.choose")}</b>
+        <p>{file ? fileSize(file.size) : showExisting ? t("file.replace") : hint}</p>
       </label>
       {(file || (showExisting && onClearExisting)) && (
         <button type="button" className="file-drop__clear" onClick={() => (file ? onFile(null) : onClearExisting?.())} disabled={disabled}>
-          Remove file
+          {t("file.remove")}
         </button>
       )}
     </div>

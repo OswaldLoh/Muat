@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { PRESET_CATEGORIES, type PresetCategory } from "@/domain/furniture/preset";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { catalogueApi, type PresetDto } from "../../catalogue/catalogue-api";
+import { useI18n } from "../../i18n/provider";
+import { categoryLabel } from "../../i18n/labels";
+import { LOCALE_LABELS } from "../../i18n/locales";
 import { Icon } from "../../ui/icon";
 import { Status } from "../../ui/primitives";
 import { editorStore } from "../store";
@@ -13,6 +16,7 @@ import { editorStore } from "../store";
  * Placing one links the new item to the preset (itemId), so its 3D model is shared, not copied.
  */
 export function CatalogueStep({ onDone }: { onDone: () => void }) {
+  const { t, locale } = useI18n();
   const [presets, setPresets] = useState<PresetDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState<PresetCategory | "all">("all");
@@ -23,11 +27,11 @@ export function CatalogueStep({ onDone }: { onDone: () => void }) {
     catalogueApi
       .list()
       .then((list) => live && setPresets(list))
-      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : "Couldn't load the catalogue"));
+      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : t("cat.loadFailed")));
     return () => {
       live = false;
     };
-  }, []);
+  }, [t]);
 
   const categories = useMemo(() => PRESET_CATEGORIES.filter((c) => presets?.some((p) => p.category === c)), [presets]);
   const shown = useMemo(() => {
@@ -38,28 +42,28 @@ export function CatalogueStep({ onDone }: { onDone: () => void }) {
   const place = (p: PresetDto) => {
     const { name, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM } = p;
     editorStore.getState().addItem({ name, dims, modelUrl, sourceImageUrl, sellerUrl, priceRM, itemId: p.id });
-    editorStore.getState().notify("info", `${name} placed at its real size`);
+    editorStore.getState().notify("info", t("cat.placed", { name }));
     onDone();
   };
 
   return (
     <div className="library-step catalogue-step">
       {error && <p className="form-error">{error}</p>}
-      {!presets && !error && <p className="flow-hint">Loading the catalogue…</p>}
-      {presets && presets.length === 0 && <p className="flow-hint">The catalogue is empty for now. Administrators add items from the dashboard.</p>}
+      {!presets && !error && <p className="flow-hint">{t("cat.loading")}</p>}
+      {presets && presets.length === 0 && <p className="flow-hint">{t("cat.empty")}</p>}
       {presets && presets.length > 0 && (
         <div className="catalogue-filters">
-          <div className="catalogue-chips" role="radiogroup" aria-label="Category">
+          <div className="catalogue-chips" role="radiogroup" aria-label={t("cat.category")}>
             {(["all", ...categories] as const).map((c) => (
               <button key={c} type="button" role="radio" aria-checked={category === c} onClick={() => setCategory(c)}>
-                {c === "all" ? `All (${presets.length})` : c}
+                {c === "all" ? t("cat.all", { n: presets.length }) : categoryLabel(c, t)}
               </button>
             ))}
           </div>
-          <input type="search" placeholder="Search the catalogue" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search the catalogue" />
+          <input type="search" placeholder={t("cat.search")} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("cat.search")} />
         </div>
       )}
-      {presets && presets.length > 0 && shown.length === 0 && <p className="flow-hint">Nothing matches. Try another category or word.</p>}
+      {presets && presets.length > 0 && shown.length === 0 && <p className="flow-hint">{t("cat.noMatch")}</p>}
       <div className="library-grid">
         {shown.map((p) => (
           <button type="button" key={p.id} onClick={() => place(p)}>
@@ -73,10 +77,10 @@ export function CatalogueStep({ onDone }: { onDone: () => void }) {
             </div>
             <b>{p.name}</b>
             <small>{formatDimensions(p.dims)}</small>
-            <Status type={p.modelUrl ? "fits" : "tight"}>{p.modelUrl ? "3D model" : "Box only"}</Status>
+            <Status type={p.modelUrl ? "fits" : "tight"}>{p.modelUrl ? t("cat.model") : t("cat.box")}</Status>
             <small className="library-room">
-              {p.category}
-              {p.priceRM !== null ? ` · RM ${p.priceRM.toLocaleString("en-MY")}` : ""}
+              {categoryLabel(p.category, t)}
+              {p.priceRM !== null ? ` · RM ${p.priceRM.toLocaleString(LOCALE_LABELS[locale].dateLocale)}` : ""}
             </small>
           </button>
         ))}

@@ -7,6 +7,9 @@ import type { Plan } from "@/domain/plan/plan";
 import { roomInterior } from "@/domain/plan/rooms";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { useCurrentUser } from "../auth/current-user";
+import { useI18n, useT } from "../i18n/provider";
+import type { Translate } from "../i18n/translate";
+import { LOCALE_LABELS } from "../i18n/locales";
 import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
 import { AppLogo, Status } from "../ui/primitives";
@@ -23,8 +26,13 @@ import { editorStore, useEditor, useFit, useHistory, usePlan, type Tool, type Vi
 // WebGL only runs in the browser.
 const PlanCanvas = dynamic(() => import("./scene/plan-canvas").then((m) => m.PlanCanvas), {
   ssr: false,
-  loading: () => <div className="canvas-loading">Loading 3D view…</div>,
+  loading: () => <CanvasLoading />,
 });
+
+function CanvasLoading() {
+  const t = useT();
+  return <div className="canvas-loading">{t("ed.loading3d")}</div>;
+}
 
 const LOCK_ID = "walk-lock";
 
@@ -38,6 +46,7 @@ function roomStats(plan: Plan) {
 
 /** Editable room editor for /planner/[id]. */
 export function EditorWorkspace({ projectId, openAdd = false }: { projectId: string; openAdd?: boolean }) {
+  const t = useT();
   const [state, setState] = useState<"loading" | "ready" | { error: string; notFound: boolean }>("loading");
   useEffect(() => {
     let live = true;
@@ -48,18 +57,18 @@ export function EditorWorkspace({ projectId, openAdd = false }: { projectId: str
         editorStore.getState().load({ projectId: p.id, kind: p.kind ?? "room", name: p.name, plan: p.plan, readOnly: false });
         setState("ready");
       })
-      .catch((e) => live && setState({ error: e instanceof ApiError ? e.message : "Couldn't open this room", notFound: e instanceof ApiError && e.status === 404 }));
+      .catch((e) => live && setState({ error: e instanceof ApiError ? e.message : t("ed.openFailed"), notFound: e instanceof ApiError && e.status === 404 }));
     return () => {
       live = false;
     };
-  }, [projectId]);
+  }, [projectId, t]);
 
-  if (state === "loading") return <WorkspaceMessage title="Opening your room…" />;
+  if (state === "loading") return <WorkspaceMessage title={t("ed.opening")} />;
   if (state !== "ready") {
     return (
-      <WorkspaceMessage title={state.notFound ? "We couldn't find this room" : "Something went wrong"} text={state.error}>
+      <WorkspaceMessage title={state.notFound ? t("ed.notFound") : t("ed.wrong")} text={state.error}>
         <Link className="app-button app-button--primary" href="/app">
-          Back to my rooms <Icon name="arrow" size={16} />
+          {t("ed.backRooms")} <Icon name="arrow" size={16} />
         </Link>
       </WorkspaceMessage>
     );
@@ -69,6 +78,7 @@ export function EditorWorkspace({ projectId, openAdd = false }: { projectId: str
 
 /** Read-only viewer for /shared/[token], e.g. a seller opening a buyer's link. */
 export function SharedRoomViewer({ token }: { token: string }) {
+  const t = useT();
   const [state, setState] = useState<"loading" | "ready" | { error: string }>("loading");
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   useEffect(() => {
@@ -81,18 +91,18 @@ export function SharedRoomViewer({ token }: { token: string }) {
         setUpdatedAt(p.updatedAt);
         setState("ready");
       })
-      .catch((e) => live && setState({ error: e instanceof ApiError ? e.message : "Couldn't open this room" }));
+      .catch((e) => live && setState({ error: e instanceof ApiError ? e.message : t("ed.openFailed") }));
     return () => {
       live = false;
     };
-  }, [token]);
+  }, [token, t]);
 
-  if (state === "loading") return <WorkspaceMessage title="Opening shared room…" />;
+  if (state === "loading") return <WorkspaceMessage title={t("ed.shared.opening")} />;
   if (state !== "ready") {
     return (
-      <WorkspaceMessage title="This link doesn't work" text={`${state.error}. Ask the buyer to share the room again.`}>
+      <WorkspaceMessage title={t("ed.shared.broken")} text={t("ed.shared.ask", { error: state.error })}>
         <Link className="app-button app-button--primary" href="/">
-          About Muat <Icon name="arrow" size={16} />
+          {t("ed.shared.about")} <Icon name="arrow" size={16} />
         </Link>
       </WorkspaceMessage>
     );
@@ -114,6 +124,7 @@ export function WorkspaceMessage({ title, text, children }: { title: string; tex
 }
 
 function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updatedAt?: string | null; openAdd?: boolean }) {
+  const t = useT();
   const status = useServiceStatus();
   const viewMode = useEditor((s) => s.viewMode);
   const [panel, setPanel] = useState<"properties" | "fit">("properties");
@@ -149,16 +160,16 @@ function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updated
             <SharedItemsPanel />
           )}
         </aside>
-        <section className="workspace-canvas editor-stage" aria-label="Room view">
+        <section className="workspace-canvas editor-stage" aria-label={t("ed.roomView")}>
           <Stage mode={mode} />
         </section>
         <aside className="workspace-right editor-right">
           <div className="right-tabs" role="tablist">
             <button className={panel === "properties" ? "active" : ""} type="button" role="tab" aria-selected={panel === "properties"} onClick={() => setPanel("properties")}>
-              Properties
+              {t("ed.tab.properties")}
             </button>
             <button className={panel === "fit" ? "active" : ""} type="button" role="tab" aria-selected={panel === "fit"} onClick={() => setPanel("fit")}>
-              Fit check {fit.issues.length > 0 && <b>{fit.issues.length}</b>}
+              {t("ed.tab.fit")} {fit.issues.length > 0 && <b>{fit.issues.length}</b>}
             </button>
           </div>
           <div className="right-panel-body">{panel === "properties" ? <Inspector status={status} /> : <FitPanel />}</div>
@@ -171,9 +182,10 @@ function EditorShell({ mode, updatedAt, openAdd = false }: { mode: Mode; updated
   );
 }
 
-const saveLabel = { saved: "All changes saved", dirty: "Unsaved changes", saving: "Saving…", error: "Not saved — retrying on next change" } as const;
+const saveKey = { saved: "ed.save.saved", dirty: "ed.save.dirty", saving: "ed.save.saving", error: "ed.save.error" } as const;
 
 function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updatedAt?: string | null; issues: number; onFit: () => void; onShare: () => void }) {
+  const { t, locale } = useI18n();
   const user = useCurrentUser();
   const name = useEditor((s) => s.name);
   const saveState = useEditor((s) => s.saveState);
@@ -181,15 +193,15 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
   const modes: { id: ViewMode; label: string }[] =
     mode === "edit"
       ? [
-          { id: "2d", label: "2D plan" },
-          { id: "3d", label: "3D" },
-          { id: "split", label: "Split" },
-          { id: "walk", label: "Walk" },
+          { id: "2d", label: t("ed.mode.2d") },
+          { id: "3d", label: t("ed.mode.3d") },
+          { id: "split", label: t("ed.mode.split") },
+          { id: "walk", label: t("ed.mode.walk") },
         ]
       : [
-          { id: "2d", label: "2D plan" },
-          { id: "3d", label: "3D" },
-          { id: "walk", label: "Walk" },
+          { id: "2d", label: t("ed.mode.2d") },
+          { id: "3d", label: t("ed.mode.3d") },
+          { id: "walk", label: t("ed.mode.walk") },
         ];
 
   return (
@@ -199,19 +211,19 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
         {mode === "edit" ? (
           <>
             <Link href="/app">
-              <Icon name="chevron" size={16} /> Dashboard
+              <Icon name="chevron" size={16} /> {t("ed.dashboard")}
             </Link>
             <span />
             <div>
               <input
                 className="room-name-input"
-                aria-label="Room name"
+                aria-label={t("ed.roomName")}
                 value={name}
                 maxLength={120}
                 onChange={(e) => editorStore.getState().setName(e.target.value)}
               />
               <small className={`save-state save-state--${saveState}`} aria-live="polite">
-                {saveLabel[saveState]}
+                {t(saveKey[saveState])}
               </small>
             </div>
           </>
@@ -219,12 +231,13 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
           <div>
             <b>{name}</b>
             <small className="save-state">
-              Shared room · read-only{updatedAt ? ` · updated ${new Date(updatedAt).toLocaleDateString("en-MY", { day: "numeric", month: "short" })}` : ""}
+              {t("ed.shared.readonly")}
+              {updatedAt ? t("ed.shared.updated", { date: new Date(updatedAt).toLocaleDateString(LOCALE_LABELS[locale].dateLocale, { day: "numeric", month: "short" }) }) : ""}
             </small>
           </div>
         )}
       </div>
-      <div className="workspace-modes" role="tablist" aria-label="View">
+      <div className="workspace-modes" role="tablist" aria-label={t("ed.view")}>
         {modes.map((m) => (
           <button
             key={m.id}
@@ -240,13 +253,13 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
       </div>
       <div className="workspace-tools">
         <button type="button" onClick={onFit}>
-          <Icon name="check" /> <span>Fit check</span>
+          <Icon name="check" /> <span>{t("ed.fit")}</span>
           {issues > 0 && <b>{issues}</b>}
         </button>
         {mode === "edit" ? (
           <>
             <button className="workspace-share" type="button" onClick={onShare}>
-              Share
+              {t("ed.share")}
             </button>
             <span className="app-avatar" title={user?.name}>
               {user?.initials}
@@ -254,7 +267,7 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
           </>
         ) : (
           <Link className="workspace-share editor-cta" href="/">
-            Try Muat
+            {t("ed.tryMuat")}
           </Link>
         )}
       </div>
@@ -262,15 +275,16 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
   );
 }
 
-const toolHints: Record<Tool, string> = {
-  select: "Drag items to move them · R to rotate · drag empty space to pan",
-  wall: "Click to start a wall, click again to place it · type a length + Enter · Alt for free angles · Esc to finish",
-  door: "Click on a wall to place an 80 cm door",
-  window: "Click on a wall to place a 120 cm window",
-  opening: "Click on a wall to place a 90 cm open passage",
-};
+const toolHints = {
+  select: "ed.hint.select",
+  wall: "ed.hint.wall",
+  door: "ed.hint.door",
+  window: "ed.hint.window",
+  opening: "ed.hint.opening",
+} as const satisfies Record<Tool, Parameters<Translate>[0]>;
 
 function Stage({ mode }: { mode: Mode }) {
+  const t = useT();
   const viewMode = useEditor((s) => s.viewMode);
   // Split view: the pane that W A S D move (the one last clicked into).
   const keyView = useViewEvents((s) => s.keyView);
@@ -288,14 +302,14 @@ function Stage({ mode }: { mode: Mode }) {
             {/* Capture phase: the scene stops some pointer events, but any click into a pane focuses it for W A S D. */}
             <div
               className={`editor-view ${keyView === "2d" ? "editor-view--keys" : ""}`}
-              data-label="2D plan"
+              data-label={t("ed.mode.2d")}
               onPointerDownCapture={() => viewEvents.getState().setKeyView("2d")}
             >
               <PlanCanvas mode="2d" interactive />
             </div>
             <div
               className={`editor-view ${keyView === "3d" ? "editor-view--keys" : ""}`}
-              data-label="3D"
+              data-label={t("ed.mode.3d")}
               onPointerDownCapture={() => viewEvents.getState().setKeyView("3d")}
             >
               <PlanCanvas mode="3d" interactive />
@@ -313,19 +327,19 @@ function Stage({ mode }: { mode: Mode }) {
       {viewMode !== "walk" && (
         <div className="canvas-bottom">
           <span>
-            <b>{stats.area.toFixed(1)} m²</b> room area
+            <b>{stats.area.toFixed(1)} m²</b> {t("ed.stat.area")}
           </span>
           <span>
-            <b>{plan.furniture.length}</b> items
+            <b>{plan.furniture.length}</b> {t("ed.stat.items")}
           </span>
           {stats.ceiling > 0 && (
             <span>
-              <b>{(stats.ceiling / 100).toFixed(2)} m</b> ceiling
+              <b>{(stats.ceiling / 100).toFixed(2)} m</b> {t("ed.stat.ceiling")}
             </span>
           )}
           {editable && (viewMode === "2d" || viewMode === "split" || tool === "select") && (
             <span className="canvas-hint">
-              {viewMode === "3d" ? "Arrows move the selected item · W A S D to move the camera · R to rotate" : toolHints[tool]}
+              {viewMode === "3d" ? t("ed.hint.3d") : t(toolHints[tool])}
             </span>
           )}
         </div>
@@ -336,14 +350,16 @@ function Stage({ mode }: { mode: Mode }) {
 
 /** Round button at the top right of a view: puts the camera back to its default framing of the room. */
 export function ResetViewButton() {
+  const t = useT();
   return (
-    <button type="button" className="view-reset" aria-label="Reset view" title="Reset view" onClick={() => viewEvents.getState().requestFit()}>
+    <button type="button" className="view-reset" aria-label={t("ed.resetView")} title={t("ed.resetView")} onClick={() => viewEvents.getState().requestFit()}>
       <Icon name="reset" size={18} />
     </button>
   );
 }
 
 function CanvasToolbar({ editable }: { editable: boolean }) {
+  const t = useT();
   const tool = useEditor((s) => s.tool);
   const viewMode = useEditor((s) => s.viewMode);
   const snap = useEditor((s) => s.snap);
@@ -352,59 +368,59 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
   const store = editorStore.getState();
   const drawing = viewMode === "2d" || viewMode === "split";
   const tools: { id: Tool; label: string; key: string; icon: React.ReactNode }[] = [
-    { id: "select", label: "Select and move", key: "V", icon: <Icon name="move" size={16} /> },
-    { id: "wall", label: "Draw walls", key: "L", icon: <span aria-hidden="true">▬</span> },
-    { id: "door", label: "Add door", key: "E", icon: <Icon name="door" size={16} /> },
-    { id: "window", label: "Add window", key: "N", icon: <span aria-hidden="true">▭</span> },
-    { id: "opening", label: "Add opening", key: "O", icon: <span aria-hidden="true">┊</span> },
+    { id: "select", label: t("ed.tool.select"), key: "V", icon: <Icon name="move" size={16} /> },
+    { id: "wall", label: t("ed.tool.wall"), key: "L", icon: <span aria-hidden="true">▬</span> },
+    { id: "door", label: t("ed.tool.door"), key: "E", icon: <Icon name="door" size={16} /> },
+    { id: "window", label: t("ed.tool.window"), key: "N", icon: <span aria-hidden="true">▭</span> },
+    { id: "opening", label: t("ed.tool.opening"), key: "O", icon: <span aria-hidden="true">┊</span> },
   ];
 
   return (
-    <div className="canvas-toolbar editor-toolbar" role="toolbar" aria-label="Editor tools">
+    <div className="canvas-toolbar editor-toolbar" role="toolbar" aria-label={t("ed.tools.aria")}>
       {editable && drawing &&
-        tools.map((t) => (
+        tools.map((item) => (
           <button
-            key={t.id}
+            key={item.id}
             type="button"
-            className={tool === t.id ? "active" : ""}
-            aria-pressed={tool === t.id}
-            title={`${t.label} (${t.key})`}
-            aria-label={t.label}
-            onClick={() => store.setTool(t.id)}
+            className={tool === item.id ? "active" : ""}
+            aria-pressed={tool === item.id}
+            title={`${item.label} (${item.key})`}
+            aria-label={item.label}
+            onClick={() => store.setTool(item.id)}
           >
-            {t.icon}
+            {item.icon}
           </button>
         ))}
       {editable && drawing && <span />}
       {editable && (
         <>
-          <button type="button" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!history.canUndo} onClick={history.undo}>
+          <button type="button" aria-label={t("ed.undo")} title={t("ed.undo.title")} disabled={!history.canUndo} onClick={history.undo}>
             ↶
           </button>
-          <button type="button" aria-label="Redo" title="Redo (Ctrl ⇧ Z)" disabled={!history.canRedo} onClick={history.redo}>
+          <button type="button" aria-label={t("ed.redo")} title={t("ed.redo.title")} disabled={!history.canRedo} onClick={history.redo}>
             ↷
           </button>
           <button
             type="button"
-            aria-label="Rotate selected 15°"
-            title="Rotate selected 15° (R)"
+            aria-label={t("ed.rotate")}
+            title={t("ed.rotate.title")}
             disabled={selection?.kind !== "furniture"}
             onClick={() => selection && store.rotateBy(selection.id, 15)}
           >
             ⟲
           </button>
-          <button type="button" aria-label="Delete selected" title="Delete (Del)" disabled={!selection} onClick={() => store.removeSelected()}>
+          <button type="button" aria-label={t("ed.delete")} title={t("ed.delete.title")} disabled={!selection} onClick={() => store.removeSelected()}>
             <Icon name="x" size={15} />
           </button>
           <span />
         </>
       )}
-      <button type="button" aria-label="Fit room in view" title="Fit room in view" onClick={() => viewEvents.getState().requestFit()}>
+      <button type="button" aria-label={t("ed.fitView")} title={t("ed.fitView")} onClick={() => viewEvents.getState().requestFit()}>
         <Icon name="scan" size={16} />
       </button>
       {editable && (
         <button type="button" className={`editor-toolbar__snap ${snap ? "active" : ""}`} aria-pressed={snap} onClick={() => store.setSnap(!snap)}>
-          Snap {snap ? "on" : "off"}
+          {snap ? t("ed.snap.on") : t("ed.snap.off")}
         </button>
       )}
     </div>
@@ -412,6 +428,7 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
 }
 
 function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoom: () => void; status: ServiceStatusDto | null }) {
+  const t = useT();
   const plan = usePlan();
   const selection = useEditor((s) => s.selection);
   const jobs = useEditor((s) => s.jobs);
@@ -430,12 +447,12 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
   return (
     <>
       <div className="workspace-left__head">
-        <span className="eyebrow">Room layers</span>
+        <span className="eyebrow">{t("ed.layers")}</span>
       </div>
       <div className="left-panel-body">
       {kind === "house" && (
-        <LayerGroup title="Rooms" count={rooms.length}>
-          {rooms.length === 0 && <p className="layer-empty">No rooms yet. Add the first one on the right.</p>}
+        <LayerGroup title={t("ed.layers.rooms")} count={rooms.length}>
+          {rooms.length === 0 && <p className="layer-empty">{t("ed.layers.noRooms")}</p>}
           {rooms.map((r) => {
             const b = roomInterior(plan, r);
             return (
@@ -467,23 +484,23 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
               onAddRoom();
             }}
           >
-            + Add room
+            {t("ed.layers.addRoom")}
           </button>
         </LayerGroup>
       )}
-      <LayerGroup title={kind === "house" ? "Walls and openings" : "Room shell"}>
+      <LayerGroup title={kind === "house" ? t("ed.layers.shellHouse") : t("ed.layers.shellRoom")}>
         <button type="button" onClick={() => plan.walls[0] && store.select({ kind: "wall", id: plan.walls[0].id })}>
-          Walls <small>{plan.walls.length}</small>
+          {t("ed.layers.walls")} <small>{plan.walls.length}</small>
         </button>
         <button type="button" onClick={() => doors[0] && store.select({ kind: "opening", id: doors[0].id })}>
-          Doors <small>{doors.length}</small>
+          {t("ed.layers.doors")} <small>{doors.length}</small>
         </button>
         <button type="button" onClick={() => windows[0] && store.select({ kind: "opening", id: windows[0].id })}>
-          Windows <small>{windows.length}</small>
+          {t("ed.layers.windows")} <small>{windows.length}</small>
         </button>
       </LayerGroup>
-      <LayerGroup title="Furniture" count={plan.furniture.length}>
-        {plan.furniture.length === 0 && <p className="layer-empty">No furniture yet.</p>}
+      <LayerGroup title={t("ed.layers.furniture")} count={plan.furniture.length}>
+        {plan.furniture.length === 0 && <p className="layer-empty">{t("ed.layers.noFurniture")}</p>}
         {plan.furniture.map((f) => {
           const sev = severity(f.id);
           const job = f.generationJobId ? jobs[f.generationJobId] : undefined;
@@ -512,36 +529,36 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
                   {genFailed
                     ? gen?.status === "error"
                       ? gen.reason
-                      : "Hi3D failed — select to retry"
+                      : t("ed.gen.failedSelect")
                     : generating
                       ? gen?.status === "starting"
-                        ? "Sending to Hi3D…"
+                        ? t("ed.gen.sending")
                         : job?.status === "pending" && job.step
                           ? job.step
-                          : "Generating 3D…"
+                          : t("ed.gen.working")
                       : formatDimensions(f.dims)}
                 </small>
               </div>
               {genFailed ? (
                 <Status type="fail">Hi3D</Status>
               ) : generating ? (
-                <span className="layer-spinner" role="img" aria-label="Generating" />
+                <span className="layer-spinner" role="img" aria-label={t("ed.gen.aria")} />
               ) : (
-                <Status type={sev}>{sev === "fits" ? "Fits" : sev === "tight" ? "Tight" : "Issue"}</Status>
+                <Status type={sev}>{sev === "fits" ? t("ed.sev.fits") : sev === "tight" ? t("ed.sev.tight") : t("ed.sev.issue")}</Status>
               )}
             </button>
           );
         })}
       </LayerGroup>
-      <button className="add-furniture" type="button" onClick={onAdd} disabled={plan.walls.length === 0} title={plan.walls.length ? undefined : "Add a room first"}>
-        <span>+</span> Add furniture
+      <button className="add-furniture" type="button" onClick={onAdd} disabled={plan.walls.length === 0} title={plan.walls.length ? undefined : t("ed.addRoomFirst")}>
+        <span>+</span> {t("ed.addFurniture")}
       </button>
       {status && (status.storage === "local" || !status.hi3d || !status.llm) && (
         <div className="service-note" role="note">
-          <b>Demo setup</b>
-          {status.storage === "local" && <span>Saving to this computer (Supabase not configured)</span>}
-          {!status.hi3d && <span>Hi3D API off: upload GLBs from Hi3D Agent</span>}
-          {!status.llm && <span>AI size reading off: type sizes in</span>}
+          <b>{t("ed.demo")}</b>
+          {status.storage === "local" && <span>{t("ed.demo.local")}</span>}
+          {!status.hi3d && <span>{t("ed.demo.hi3d")}</span>}
+          {!status.llm && <span>{t("ed.demo.llm")}</span>}
         </div>
       )}
       </div>
@@ -559,6 +576,7 @@ function LayerGroup({ title, count, children }: { title: string; count?: number;
 }
 
 function SharedItemsPanel() {
+  const { t, locale } = useI18n();
   const plan = usePlan();
   const fit = useFit();
   const total = plan.furniture.reduce((sum, f) => sum + (f.priceRM ?? 0), 0);
@@ -566,10 +584,10 @@ function SharedItemsPanel() {
   return (
     <>
       <div className="workspace-left__head">
-        <span className="eyebrow">In this room</span>
+        <span className="eyebrow">{t("ed.inRoom")}</span>
       </div>
       <div className="layer-group editor-layers">
-        {plan.furniture.length === 0 && <p className="layer-empty">No furniture placed yet.</p>}
+        {plan.furniture.length === 0 && <p className="layer-empty">{t("ed.noPlaced")}</p>}
         {plan.furniture.map((f) => {
           const flagged = fit.issues.some((i) => i.furnitureIds.includes(f.id));
           return (
@@ -584,18 +602,18 @@ function SharedItemsPanel() {
                 <b>{f.name}</b>
                 <small>
                   {formatDimensions(f.dims)}
-                  {f.priceRM !== null ? ` · RM ${f.priceRM.toLocaleString("en-MY")}` : ""}
+                  {f.priceRM !== null ? ` · RM ${f.priceRM.toLocaleString(LOCALE_LABELS[locale].dateLocale)}` : ""}
                 </small>
               </div>
-              <Status type={flagged ? "tight" : "fits"}>{flagged ? "Check" : "Fits"}</Status>
+              <Status type={flagged ? "tight" : "fits"}>{flagged ? t("ed.check") : t("ed.sev.fits")}</Status>
             </button>
           );
         })}
       </div>
       {total > 0 && (
         <div className="shared-total">
-          <span>Total</span>
-          <b>RM {total.toLocaleString("en-MY")}</b>
+          <span>{t("ed.total")}</span>
+          <b>RM {total.toLocaleString(LOCALE_LABELS[locale].dateLocale)}</b>
         </div>
       )}
     </>
@@ -603,18 +621,19 @@ function SharedItemsPanel() {
 }
 
 export function NoticeToast() {
+  const t = useT();
   const notice = useEditor((s) => s.notice);
   useEffect(() => {
     if (!notice) return;
-    const t = window.setTimeout(() => editorStore.getState().clearNotice(), notice.kind === "error" ? 6000 : 4500);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => editorStore.getState().clearNotice(), notice.kind === "error" ? 6000 : 4500);
+    return () => window.clearTimeout(timer);
   }, [notice]);
   if (!notice) return null;
   return (
     <div className={`editor-toast editor-toast--${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
       <span aria-hidden="true">{notice.kind === "error" ? "!" : "✓"}</span>
       <p>{notice.text}</p>
-      <button type="button" aria-label="Dismiss" onClick={() => editorStore.getState().clearNotice()}>
+      <button type="button" aria-label={t("ed.dismiss")} onClick={() => editorStore.getState().clearNotice()}>
         <Icon name="x" size={14} />
       </button>
     </div>

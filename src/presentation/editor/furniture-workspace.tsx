@@ -5,8 +5,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Furniture, Plan } from "@/domain/plan/plan";
 import { emptyPlan } from "@/domain/plan/plan-operations";
+import type { Translate } from "../i18n/translate";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { useCurrentUser } from "../auth/current-user";
+import { useT } from "../i18n/provider";
+import { categoryLabel } from "../i18n/labels";
 import { Icon } from "../ui/icon";
 import { AppLogo } from "../ui/primitives";
 import { catalogueApi, type PresetDto } from "../catalogue/catalogue-api";
@@ -19,8 +22,13 @@ import { NoticeToast, ResetViewButton, WorkspaceMessage } from "./workspace";
 
 const PlanCanvas = dynamic(() => import("./scene/plan-canvas").then((m) => m.PlanCanvas), {
   ssr: false,
-  loading: () => <div className="canvas-loading">Loading 3D view…</div>,
+  loading: () => <CanvasLoading />,
 });
+
+function CanvasLoading() {
+  const t = useT();
+  return <div className="canvas-loading">{t("ed.loading3d")}</div>;
+}
 
 /**
  * Where the item being edited comes from and goes back to: a placement in a room, or a catalogue
@@ -37,11 +45,11 @@ type Origin = {
 };
 
 /** Saves an edited item back into its room, reading the room fresh so edits made elsewhere are kept. */
-function saveIntoRoom(projectId: string) {
+function saveIntoRoom(projectId: string, t: Translate) {
   return async (edited: Furniture): Promise<Furniture> => {
     const project = await api.getProject(projectId);
     const current = project.plan.furniture.find((f) => f.id === edited.id);
-    if (!current) throw new Error("This furniture was removed from its room");
+    if (!current) throw new Error(t("fw.removed"));
     const merged: Furniture = {
       ...current,
       name: edited.name,
@@ -71,6 +79,7 @@ function soloPlan(item: Furniture): Plan {
  * and saves it back into the room it came from. Nothing is saved until Save is pressed.
  */
 export function FurnitureWorkspace({ projectId, furnitureId }: { projectId: string; furnitureId: string }) {
+  const t = useT();
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [error, setError] = useState<{ title: string; text: string } | null>(null);
 
@@ -82,7 +91,7 @@ export function FurnitureWorkspace({ projectId, furnitureId }: { projectId: stri
         if (!live) return;
         const item = p.plan.furniture.find((f) => f.id === furnitureId);
         if (!item) {
-          setError({ title: "We couldn't find this furniture", text: "It may have been deleted from its room." });
+          setError({ title: t("fw.notFound"), text: t("fw.notFoundBody") });
           return;
         }
         // projectId null: the room's autosave never sees this solo plan.
@@ -90,35 +99,35 @@ export function FurnitureWorkspace({ projectId, furnitureId }: { projectId: stri
         editorStore.setState({ selection: { kind: "furniture", id: item.id }, viewMode: "3d" });
         setOrigin({
           item,
-          subtitle: `In ${p.name}`,
-          back: { href: "/app", label: "Dashboard" },
-          open: { href: `/planner/${p.id}`, label: "Open in room" },
-          save: saveIntoRoom(p.id),
+          subtitle: t("fw.inRoom", { name: p.name }),
+          back: { href: "/app", label: t("fw.dashboard") },
+          open: { href: `/planner/${p.id}`, label: t("fw.openRoom") },
+          save: saveIntoRoom(p.id, t),
         });
       })
       .catch(
         (e) =>
           live &&
           setError({
-            title: e instanceof ApiError && e.status === 404 ? "We couldn't find this furniture" : "Something went wrong",
-            text: e instanceof ApiError ? e.message : "Couldn't open this furniture",
+            title: e instanceof ApiError && e.status === 404 ? t("fw.notFound") : t("ed.wrong"),
+            text: e instanceof ApiError ? e.message : t("fw.openFailed"),
           }),
       );
     return () => {
       live = false;
     };
-  }, [projectId, furnitureId]);
+  }, [projectId, furnitureId, t]);
 
   if (error) {
     return (
       <WorkspaceMessage title={error.title} text={error.text}>
         <Link className="app-button app-button--primary" href="/app">
-          Back to dashboard <Icon name="arrow" size={16} />
+          {t("fw.backDash")} <Icon name="arrow" size={16} />
         </Link>
       </WorkspaceMessage>
     );
   }
-  if (!origin) return <WorkspaceMessage title="Opening your furniture…" />;
+  if (!origin) return <WorkspaceMessage title={t("fw.opening")} />;
   return <FurnitureShell origin={origin} onSaved={(item) => setOrigin({ ...origin, item })} />;
 }
 
@@ -127,6 +136,7 @@ export function FurnitureWorkspace({ projectId, furnitureId }: { projectId: stri
  * room's furniture, saving name, size, price and model back to the catalogue.
  */
 export function PresetWorkspace({ presetId }: { presetId: string }) {
+  const t = useT();
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -137,14 +147,14 @@ export function PresetWorkspace({ presetId }: { presetId: string }) {
       .then((presets) => {
         if (!live) return;
         const preset = presets.find((p) => p.id === presetId);
-        if (!preset) return setError("It may have been removed from the catalogue.");
+        if (!preset) return setError(t("fw.preset.gone"));
         const item = presetItem(preset);
         editorStore.getState().load({ projectId: null, kind: "room", name: item.name, plan: soloPlan(item), readOnly: false });
         editorStore.setState({ selection: { kind: "furniture", id: item.id }, viewMode: "3d" });
         setOrigin({
           item,
-          subtitle: `Catalogue · ${preset.category}`,
-          back: { href: "/app/catalogue", label: "Catalogue" },
+          subtitle: t("fw.preset.sub", { category: categoryLabel(preset.category, t) }),
+          back: { href: "/app/catalogue", label: t("fw.catalogue") },
           open: null,
           save: async (edited) =>
             presetItem(
@@ -160,22 +170,22 @@ export function PresetWorkspace({ presetId }: { presetId: string }) {
             ),
         });
       })
-      .catch((e) => live && setError(e instanceof Error ? e.message : "Couldn't open this item"));
+      .catch((e) => live && setError(e instanceof Error ? e.message : t("fw.preset.openFailed")));
     return () => {
       live = false;
     };
-  }, [presetId]);
+  }, [presetId, t]);
 
   if (error) {
     return (
-      <WorkspaceMessage title="We couldn't find this catalogue item" text={error}>
+      <WorkspaceMessage title={t("fw.preset.notFound")} text={error}>
         <Link className="app-button app-button--primary" href="/app/catalogue">
-          Back to the catalogue <Icon name="arrow" size={16} />
+          {t("fw.backCat")} <Icon name="arrow" size={16} />
         </Link>
       </WorkspaceMessage>
     );
   }
-  if (!origin) return <WorkspaceMessage title="Opening the catalogue item…" />;
+  if (!origin) return <WorkspaceMessage title={t("fw.preset.opening")} />;
   return <FurnitureShell origin={origin} onSaved={(item) => setOrigin({ ...origin, item })} />;
 }
 
@@ -199,6 +209,7 @@ function presetItem(p: PresetDto): Furniture {
 }
 
 function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: Furniture) => void }) {
+  const t = useT();
   const user = useCurrentUser();
   const status = useServiceStatus();
   const plan = usePlan();
@@ -244,10 +255,10 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
       const store = editorStore.getState();
       if (store.plan.furniture[0] === edited) store.setSaveState("saved");
       else store.setSaveState("dirty");
-      store.notify("info", `Saved “${merged.name}” at ${formatDimensions(merged.dims)}`);
+      store.notify("info", t("fw.savedAt", { name: merged.name, dims: formatDimensions(merged.dims) }));
     } catch (e) {
       editorStore.getState().setSaveState("error");
-      editorStore.getState().notify("error", e instanceof ApiError ? `Couldn't save: ${e.message}` : e instanceof Error ? e.message : "Couldn't save");
+      editorStore.getState().notify("error", e instanceof ApiError ? t("fw.saveFailedApi", { error: e.message }) : e instanceof Error ? e.message : t("fw.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -255,7 +266,7 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
 
   const modes: { id: ViewMode; label: string }[] = [
     { id: "3d", label: "3D" },
-    { id: "2d", label: "Top view" },
+    { id: "2d", label: t("fw.top") },
   ];
 
   return (
@@ -270,11 +281,11 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
           <div>
             <b>{item?.name ?? origin.item.name}</b>
             <small className={`save-state save-state--${saveState}`} aria-live="polite">
-              {saveState === "saving" ? "Saving…" : dirty ? "Unsaved changes" : origin.subtitle}
+              {saveState === "saving" ? t("fw.saving") : dirty ? t("fw.unsaved") : origin.subtitle}
             </small>
           </div>
         </div>
-        <div className="workspace-modes" role="tablist" aria-label="View">
+        <div className="workspace-modes" role="tablist" aria-label={t("ed.view")}>
           {modes.map((m) => (
             <button
               key={m.id}
@@ -295,7 +306,7 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
             </Link>
           )}
           <button className="workspace-share" type="button" data-testid="furniture-save" disabled={!dirty || saving} onClick={save}>
-            {saving ? "Saving…" : dirty ? "Save" : "Saved"}
+            {saving ? t("fw.saving") : dirty ? t("fw.save") : t("fw.saved")}
           </button>
           <span className="app-avatar" title={user?.name}>
             {user?.initials}
@@ -303,16 +314,16 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
         </div>
       </header>
       <div className="workspace-layout editor-layout furniture-editor__layout">
-        <section className="workspace-canvas editor-stage" aria-label="Furniture view">
-          <div className="canvas-toolbar editor-toolbar" role="toolbar" aria-label="Editor tools">
-            <button type="button" aria-label="Undo" title="Undo" disabled={!history.canUndo} onClick={history.undo}>
+        <section className="workspace-canvas editor-stage" aria-label={t("fw.view")}>
+          <div className="canvas-toolbar editor-toolbar" role="toolbar" aria-label={t("ed.tools.aria")}>
+            <button type="button" aria-label={t("fw.undo")} title={t("fw.undo")} disabled={!history.canUndo} onClick={history.undo}>
               ↶
             </button>
-            <button type="button" aria-label="Redo" title="Redo" disabled={!history.canRedo} onClick={history.redo}>
+            <button type="button" aria-label={t("fw.redo")} title={t("fw.redo")} disabled={!history.canRedo} onClick={history.redo}>
               ↷
             </button>
             <span />
-            <button type="button" aria-label="Fit item in view" title="Fit item in view" onClick={() => viewEvents.getState().requestFit()}>
+            <button type="button" aria-label={t("fw.fitItem")} title={t("fw.fitItem")} onClick={() => viewEvents.getState().requestFit()}>
               <Icon name="scan" size={16} />
             </button>
           </div>
@@ -328,7 +339,7 @@ function FurnitureShell({ origin, onSaved }: { origin: Origin; onSaved: (item: F
               <span>
                 <b>{formatDimensions(item.dims)}</b> W × D × H
               </span>
-              <span className="canvas-hint">Drag to orbit · scroll to zoom · change the size on the right, then Save</span>
+              <span className="canvas-hint">{t("fw.hint")}</span>
             </div>
           )}
         </section>

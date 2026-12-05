@@ -3,19 +3,16 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { MAX_MESSAGE_CHARS, type ChatMessage } from "@/domain/imagine/chat";
 import { ProductSidebar } from "../app-home/product-sidebar";
+import { useT } from "../i18n/provider";
 import { Icon } from "../ui/icon";
 import { streamImagineReply } from "./imagine-api";
 
-const EXAMPLES = [
-  "A walnut mid-century armchair with a cream boucle seat",
-  "Sofa kayu jati 3 tempat duduk, kusyen kelabu",
-  "A slim white floating TV console, about 180 cm wide",
-  "A round rattan coffee table for a small balcony",
-];
+const EXAMPLES = ["imagine.ex1", "imagine.ex2", "imagine.ex3", "imagine.ex4"] as const;
 
 type Status = "idle" | "streaming" | "error";
 
 export function ImagineChat() {
+  const t = useT();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState<Status>("idle");
@@ -53,7 +50,7 @@ export function ImagineChat() {
     } catch (err) {
       // Drop the empty or partial reply; Retry sends the same history again.
       setMessages(history);
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      setError(err instanceof Error ? err.message : t("imagine.error"));
       setStatus("error");
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
@@ -109,12 +106,12 @@ export function ImagineChat() {
         <header className="imagine__head">
           <div>
             <span className="eyebrow">MuatImagine</span>
-            <h1>Imagine a piece of furniture</h1>
+            <h1>{t("imagine.title")}</h1>
           </div>
           {messages.length > 0 && (
             <button type="button" className="imagine__new" onClick={newChat} data-testid="imagine-new-chat">
               <Icon name="reset" size={16} />
-              New chat
+              {t("imagine.new")}
             </button>
           )}
         </header>
@@ -133,12 +130,12 @@ export function ImagineChat() {
               <span className="imagine__empty-icon">
                 <Icon name="spark" size={26} />
               </span>
-              <h2>Describe what you have in mind</h2>
-              <p>Chat about the style, materials, colours and size. MuatImagine helps you shape the design.</p>
+              <h2>{t("imagine.empty.title")}</h2>
+              <p>{t("imagine.empty.body")}</p>
               <div className="imagine__examples">
-                {EXAMPLES.map((example) => (
-                  <button key={example} type="button" onClick={() => send(example)}>
-                    {example}
+                {EXAMPLES.map((key) => (
+                  <button key={key} type="button" onClick={() => send(t(key))}>
+                    {t(key)}
                   </button>
                 ))}
               </div>
@@ -153,7 +150,7 @@ export function ImagineChat() {
                   data-testid={`imagine-message-${message.role}`}
                   aria-busy={pending || undefined}
                 >
-                  {message.content || (pending && <span className="imagine__typing" aria-label="MuatImagine is typing"><i /><i /><i /></span>)}
+                  {message.content || (pending && <span className="imagine__typing" aria-label={t("imagine.typing")}><i /><i /><i /></span>)}
                 </div>
               );
             })
@@ -162,7 +159,7 @@ export function ImagineChat() {
             <div className="imagine__error" role="alert" data-testid="imagine-error">
               <span>{error}</span>
               <button type="button" onClick={retry}>
-                Retry
+                {t("imagine.retry")}
               </button>
             </div>
           )}
@@ -174,19 +171,19 @@ export function ImagineChat() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Describe a furniture item…"
-            aria-label="Message MuatImagine"
+            placeholder={t("imagine.placeholder")}
+            aria-label={t("imagine.input.aria")}
             maxLength={MAX_MESSAGE_CHARS}
             rows={1}
             autoFocus
             data-testid="imagine-input"
           />
           {streaming ? (
-            <button type="button" onClick={stop} aria-label="Stop the reply" title="Stop" data-testid="imagine-stop">
+            <button type="button" onClick={stop} aria-label={t("imagine.stop")} title={t("imagine.stop.title")} data-testid="imagine-stop">
               <Icon name="x" size={18} />
             </button>
           ) : (
-            <button type="submit" disabled={!draft.trim()} aria-label="Send" title="Send (Enter)" data-testid="imagine-send">
+            <button type="submit" disabled={!draft.trim()} aria-label={t("imagine.send")} title={t("imagine.send.title")} data-testid="imagine-send">
               <Icon name="arrow" size={18} />
             </button>
           )}
