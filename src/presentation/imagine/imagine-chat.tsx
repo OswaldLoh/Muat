@@ -202,12 +202,15 @@ export function ImagineChat() {
                           {user?.initials ?? ""}
                         </span>
                       )}
-                      <div
-                        className={`imagine__msg imagine__msg--${message.role}`}
-                        data-testid={`imagine-message-${message.role}`}
-                        aria-busy={pending || undefined}
-                      >
-                        {message.content || <span className="imagine__typing" aria-label="MuatImagine is typing"><i /><i /><i /></span>}
+                      <div className="imagine__bubble">
+                        <span className="imagine__sender">{message.role === "assistant" ? "MuatImagine" : (user?.name ?? "You")}</span>
+                        <div
+                          className={`imagine__msg imagine__msg--${message.role}`}
+                          data-testid={`imagine-message-${message.role}`}
+                          aria-busy={pending || undefined}
+                        >
+                          {message.content || <span className="imagine__typing" aria-label="MuatImagine is typing"><i /><i /><i /></span>}
+                        </div>
                       </div>
                     </div>
                   )}

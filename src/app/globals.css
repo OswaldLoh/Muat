@@ -4686,7 +4686,10 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 .imagine__messages { flex: 1; overflow-y: auto; padding: 28px max(32px, calc((100% - 760px) / 2)); display: flex; flex-direction: column; gap: 14px; }
 .imagine__row { display: flex; align-items: flex-end; gap: 10px; animation: imagine-in-left 260ms cubic-bezier(.2, .8, .2, 1) both; }
 .imagine__row--user { flex-direction: row-reverse; animation-name: imagine-in-right; }
-.imagine__row > .imagine__msg { max-width: min(620px, calc(85% - 42px)); }
+.imagine__bubble { max-width: min(620px, calc(85% - 42px)); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.imagine__row--user .imagine__bubble { align-items: flex-end; }
+.imagine__bubble > .imagine__msg { max-width: 100%; }
+.imagine__sender { padding: 0 4px; color: var(--muted); font-size: var(--type-micro); font-weight: 600; }
 .imagine__row-card { margin-left: 42px; animation: imagine-in-left 260ms cubic-bezier(.2, .8, .2, 1) both; }
 .imagine__avatar { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 11px; font-weight: 700; letter-spacing: .3px; }
 .imagine__avatar--user { background: #dceaea; color: var(--app-primary); }
