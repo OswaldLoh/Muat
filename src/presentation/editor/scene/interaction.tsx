@@ -66,6 +66,8 @@ export function InteractionLayer({ plan, flat, interactive }: { plan: Plan; flat
   const [cursor, setCursor] = useState<Vec2 | null>(null);
   const [start, setStart] = useState<Vec2 | null>(null);
   const [chainStart, setChainStart] = useState<Vec2 | null>(null);
+  // Walls drawn in the current chain; closing the chain turns them into a room.
+  const chainWalls = useRef<string[]>([]);
   const [typed, setTyped] = useState("");
   const pan = useRef<{ x: number; y: number; camX: number; camZ: number; active: boolean } | null>(null);
   const altRef = useRef(false);
@@ -81,6 +83,7 @@ export function InteractionLayer({ plan, flat, interactive }: { plan: Plan; flat
           e.stopPropagation();
           setStart(null);
           setChainStart(null);
+          chainWalls.current = [];
           setTyped("");
         }
         return;
@@ -99,7 +102,11 @@ export function InteractionLayer({ plan, flat, interactive }: { plan: Plan; flat
         const dirSource = cursor && distance(cursor, start) > 1 ? sub(cursor, start) : { x: 1, y: 0 };
         const end = add(start, scale(normalize(dirSource), len));
         const rounded = { x: Math.round(end.x * 10) / 10, y: Math.round(end.y * 10) / 10 };
-        if (editorStore.getState().addWallSegment(start, rounded)) setStart(rounded);
+        const id = editorStore.getState().addWallSegment(start, rounded);
+        if (id) {
+          chainWalls.current.push(id);
+          setStart(rounded);
+        }
         setTyped("");
       }
     };
@@ -162,13 +169,29 @@ export function InteractionLayer({ plan, flat, interactive }: { plan: Plan; flat
       if (!start) {
         setStart(point);
         setChainStart(point);
+        chainWalls.current = [];
         return;
       }
       if (distance(point, start) < 10) return;
-      if (store.addWallSegment(start, point)) {
-        const closed = chainStart && distance(point, chainStart) < 1;
+      const closed = Boolean(chainStart && distance(point, chainStart) < 1);
+      // Back at the first point with at least two walls drawn: the loop becomes a room.
+      if (closed && chainWalls.current.length >= 2) {
+        if (store.closeWallChain(start, point, chainWalls.current)) {
+          setStart(null);
+          setChainStart(null);
+          chainWalls.current = [];
+          setTyped("");
+        }
+        return;
+      }
+      const id = store.addWallSegment(start, point);
+      if (id) {
+        chainWalls.current.push(id);
         setStart(closed ? null : point);
-        if (closed) setChainStart(null);
+        if (closed) {
+          setChainStart(null);
+          chainWalls.current = [];
+        }
         setTyped("");
       }
       return;
@@ -194,6 +217,7 @@ export function InteractionLayer({ plan, flat, interactive }: { plan: Plan; flat
     if (tool === "wall") {
       setStart(null);
       setChainStart(null);
+      chainWalls.current = [];
       setTyped("");
     }
   };

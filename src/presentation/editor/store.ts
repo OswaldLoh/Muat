@@ -6,6 +6,7 @@ import type { Furniture, Opening, Plan, Wall } from '@/domain/plan/plan'
 import {
   addFurniture,
   addOpening,
+  addRoomRecord,
   addWall,
   attachModel,
   emptyPlan,
@@ -78,6 +79,11 @@ export type EditorState = {
    */
   previewEdit: (op: (plan: Plan) => Plan) => void
   addWallSegment: (a: Vec2, b: Vec2) => string | null
+  /**
+   * Draws the wall that closes a chain back to its first point and turns the chain's walls into a
+   * named room, as one undo step. Selects the new room.
+   */
+  closeWallChain: (a: Vec2, b: Vec2, chainWallIds: readonly string[]) => boolean
   placeOpening: (kind: Opening['kind'], wallId: string, offset: number) => void
   changeWall: (wall: Wall) => void
   changeOpening: (opening: Opening) => void
@@ -228,6 +234,19 @@ export const editorStore = createStore<EditorState>()(
           const id = newId()
           const height = get().plan.walls[0]?.height ?? DEFAULT_WALL.height
           return apply(plan => addWall(plan, { id, a, b, thickness: DEFAULT_WALL.thickness, height })) ? id : null
+        },
+
+        closeWallChain: (a, b, chainWallIds) => {
+          const wallId = newId()
+          const roomId = newId()
+          const height = get().plan.walls[0]?.height ?? DEFAULT_WALL.height
+          const ok = apply(plan => {
+            const walled = addWall(plan, { id: wallId, a, b, thickness: DEFAULT_WALL.thickness, height })
+            const name = `Room ${(plan.rooms ?? []).length + 1}`
+            return addRoomRecord(walled, { id: roomId, name, wallIds: [...chainWallIds, wallId] })
+          })
+          if (ok) set({ selection: { kind: 'room', id: roomId }, tool: 'select' })
+          return ok
         },
 
         placeOpening: (kind, wallId, offset) => {

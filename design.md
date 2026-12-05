@@ -320,6 +320,8 @@ The header CTA (`.header__cta`) is the 44px compact version.
   the camera back to its default framing of the room.
 - Drawing and placing tools stay on after each use (several walls, doors or windows in a row). Esc or a
   right-click on the canvas goes back to select.
+- Drawing walls: closing a chain back on its first point (3+ walls) makes it a room ("Room N") and selects it.
+- A selected room colours all of its walls teal and tints its floor, so it never looks like a single wall.
 - Selecting: click selects a wall, item or opening; double-clicking a wall selects its whole room, and the
   room's Properties show its inside W × D × H (the top-left inside corner stays put on resize).
 - Moving furniture: drag the item in 2D; in 3D use the move gizmo on the selected item (red X, green Y,

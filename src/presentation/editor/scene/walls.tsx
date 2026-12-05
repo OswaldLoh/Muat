@@ -55,7 +55,10 @@ export function Walls({ plan, flat, interactive, cutaway = false }: { plan: Plan
     <group>
       {plan.walls.map((wall) => {
         const openings = plan.openings.filter((o) => o.wallId === wall.id);
-        const selected = selection?.kind === "wall" && selection.id === wall.id;
+        // A selected room colours all of its walls, so it reads as one selection, not a single wall.
+        const selected =
+          (selection?.kind === "wall" && selection.id === wall.id) ||
+          (selection?.kind === "room" && (plan.rooms ?? []).some((r) => r.id === selection.id && r.wallIds.includes(wall.id)));
         return (
           <WallMesh
             key={wall.id}

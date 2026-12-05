@@ -18,6 +18,20 @@ describe('editor store', () => {
     expect(state().plan.walls).toHaveLength(1)
   })
 
+  it('turns a closed wall chain into a selected room, undone in one step with its last wall', () => {
+    const a = { x: 0, y: 0 }, b = { x: 400, y: 0 }, c = { x: 400, y: 300 }, d = { x: 0, y: 300 }
+    const ids = [state().addWallSegment(a, b)!, state().addWallSegment(b, c)!, state().addWallSegment(c, d)!]
+    expect(state().closeWallChain(d, a, ids)).toBe(true)
+    const room = state().plan.rooms![0]
+    expect(state().plan.walls).toHaveLength(4)
+    expect(room.wallIds).toHaveLength(4)
+    expect(room.name).toBe('Room 1')
+    expect(state().selection).toEqual({ kind: 'room', id: room.id })
+    history().undo()
+    expect(state().plan.walls).toHaveLength(3)
+    expect(state().plan.rooms ?? []).toHaveLength(0)
+  })
+
   it('turns domain errors into a notice and leaves the plan unchanged', () => {
     state().addWallSegment({ x: 0, y: 0 }, { x: 0, y: 0 })
     expect(state().plan.walls).toHaveLength(0)
