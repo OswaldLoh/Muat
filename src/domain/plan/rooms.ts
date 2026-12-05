@@ -1,5 +1,5 @@
 import { NotFoundError, ValidationError } from '../shared/errors'
-import { type Vec2, add, dot, sub } from '../shared/vec2'
+import { type Vec2, add, dot, rotate, sub } from '../shared/vec2'
 import type { Plan, Room } from './plan'
 import { addRectangularRoom, type RectangularRoomInput } from './room-templates'
 import { addFurniture, addOpening, addRoomRecord, addWall, removeWall } from './plan-operations'
@@ -88,6 +88,33 @@ export function moveRoom(plan: Plan, roomId: string, delta: Vec2): Plan {
     ...plan,
     walls: plan.walls.map(w => (room.wallIds.includes(w.id) ? { ...w, a: move(w.a), b: move(w.b) } : w)),
     furniture: plan.furniture.map(f => (!f.locked && inside(f.position, interior) ? { ...f, position: move(f.position) } : f)),
+  }
+}
+
+/**
+ * Turns a room a quarter turn about its centre: +90 one way, -90 the other (the same sense as a
+ * furniture item's rotationDeg). Doors and windows ride along on their walls, and unlocked furniture
+ * standing inside turns with the room, so the layout is kept. Only quarter turns: rooms stay
+ * aligned to the axes, which their size, resize and snapping rely on.
+ */
+export function rotateRoom(plan: Plan, roomId: string, degrees: 90 | -90): Plan {
+  const room = findRoom(plan, roomId)
+  const interior = roomInterior(plan, room)
+  const outer = roomOuterBounds(plan, room)
+  const centre = { x: (outer.min.x + outer.max.x) / 2, y: (outer.min.y + outer.max.y) / 2 }
+  // Rounded to 0.1 cm so a quarter turn never leaves cos(90°) dust on wall ends.
+  const round = (v: number) => Math.round(v * 10) / 10
+  const turn = (p: Vec2): Vec2 => {
+    const r = add(centre, rotate(sub(p, centre), degrees))
+    return { x: round(r.x), y: round(r.y) }
+  }
+  const normalised = (deg: number) => ((deg % 360) + 360) % 360
+  return {
+    ...plan,
+    walls: plan.walls.map(w => (room.wallIds.includes(w.id) ? { ...w, a: turn(w.a), b: turn(w.b) } : w)),
+    furniture: plan.furniture.map(f =>
+      !f.locked && inside(f.position, interior) ? { ...f, position: turn(f.position), rotationDeg: normalised(f.rotationDeg + degrees) } : f,
+    ),
   }
 }
 

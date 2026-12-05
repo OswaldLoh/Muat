@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Furniture, Opening, Plan, Room, Wall } from "@/domain/plan/plan";
 import { moveFurniture, resizeFurniture, rotateFurniture, setFurnitureElevation, updateWall } from "@/domain/plan/plan-operations";
-import { moveRoom, resizeRoom, roomInterior, roomSize } from "@/domain/plan/rooms";
+import { moveRoom, resizeRoom, roomInterior, roomSize, rotateRoom } from "@/domain/plan/rooms";
 import { wallDirection, wallLength } from "@/domain/plan/plan-geometry";
 import { planBounds } from "@/domain/plan/snapping";
 import { formatDimensions } from "@/domain/shared/dimensions";
@@ -798,6 +798,19 @@ function RoomInspector({ plan, room, readOnly }: { plan: Plan; room: Room; readO
           <NumberField label="Y · cm" value={b.min.y} disabled={readOnly} live={(y) => (p) => moveRoom(p, room.id, { x: 0, y: y - b.min.y })} />
         </div>
         <p className="inspector-hint">Or drag the room in the plan; furniture inside moves with it. Double-click any wall to select its room.</p>
+        {!readOnly && (
+          <div className="rotate-buttons">
+            <span>Turn the room (R)</span>
+            <div>
+              <button type="button" onClick={() => editorStore.getState().apply((p) => rotateRoom(p, room.id, -90))} aria-label="Rotate room 90° clockwise">
+                ↻ 90°
+              </button>
+              <button type="button" onClick={() => editorStore.getState().apply((p) => rotateRoom(p, room.id, 90))} aria-label="Rotate room 90° anticlockwise">
+                ↺ 90°
+              </button>
+            </div>
+          </div>
+        )}
       </CollapsibleSection>
       {!readOnly && (
         <>
@@ -854,7 +867,7 @@ function RoomSummary({ plan, readOnly, compact = false }: { plan: Plan; readOnly
               <dt>Ctrl Z / Ctrl ⇧ Z</dt>
               <dd>Undo / redo</dd>
               <dt>R / ⇧ R</dt>
-              <dd>Rotate selected 15°</dd>
+              <dd>Rotate item 15° · room 90°</dd>
               <dt>Arrows</dt>
               <dd>Nudge 1 cm (⇧ 10 cm)</dd>
               <dt>Delete</dt>

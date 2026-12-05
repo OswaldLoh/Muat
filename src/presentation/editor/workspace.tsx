@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { Plan } from "@/domain/plan/plan";
-import { roomInterior } from "@/domain/plan/rooms";
+import { roomInterior, rotateRoom } from "@/domain/plan/rooms";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { DEMO_USER } from "../auth/demo-user";
 import { CollapsibleSection } from "../ui/collapsible";
@@ -486,10 +486,16 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
           </button>
           <button
             type="button"
-            aria-label="Rotate selected 15°"
-            title="Rotate selected 15° (R)"
-            disabled={selection?.kind !== "furniture"}
-            onClick={() => selection && store.rotateBy(selection.id, 15)}
+            aria-label={selection?.kind === "room" ? "Rotate room 90°" : "Rotate selected 15°"}
+            title={selection?.kind === "room" ? "Rotate room 90° (R)" : "Rotate selected 15° (R)"}
+            disabled={selection?.kind !== "furniture" && selection?.kind !== "room"}
+            onClick={() => {
+              if (selection?.kind === "furniture") store.rotateBy(selection.id, 15);
+              else if (selection?.kind === "room") {
+                const roomId = selection.id;
+                store.apply((plan) => rotateRoom(plan, roomId, 90));
+              }
+            }}
           >
             <Icon name="rotate" />
           </button>

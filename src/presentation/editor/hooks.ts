@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, ApiError, type ServiceStatusDto } from "./api";
+import { rotateRoom } from "@/domain/plan/rooms";
 import { editorStore, redo, undo } from "./store";
 
 const AUTOSAVE_MS = 800;
@@ -146,6 +147,11 @@ export function useEditorShortcuts() {
       } else if (key === "r" && item) {
         e.preventDefault();
         store.rotateBy(item.id, e.shiftKey ? -15 : 15);
+      } else if (key === "r" && sel?.kind === "room") {
+        // A whole room turns a quarter turn, with its doors, windows and the furniture inside.
+        e.preventDefault();
+        const roomId = sel.id;
+        store.apply((plan) => rotateRoom(plan, roomId, e.shiftKey ? -90 : 90));
       } else if (key.startsWith("arrow") && item && !item.locked) {
         e.preventDefault();
         const step = e.shiftKey ? 10 : 1;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { item } from '@/test/fixtures'
 import { checkFit } from '../fit-check/fit-check'
 import { addFurniture, assertValidPlan, emptyPlan, removeWall } from './plan-operations'
-import { addRoomToHouse, mergeRoomInto, moveRoom, removeRoom, renameRoom, resizeRoom, roomInterior, roomOuterBounds, roomSize, snapRoomDelta } from './rooms'
+import { addRoomToHouse, mergeRoomInto, moveRoom, removeRoom, renameRoom, resizeRoom, rotateRoom, roomInterior, roomOuterBounds, roomSize, snapRoomDelta } from './rooms'
 import { rectangularRoom } from './room-templates'
 import { planBounds } from './snapping'
 
@@ -33,6 +33,32 @@ describe('house rooms', () => {
     expect(roomInterior(moved, moved.rooms!.find(r => r.id === living)!).min).toEqual({ x: 0, y: 500 })
     expect(moved.furniture[0].position).toEqual({ x: 200, y: 700 })
     expect(moved.openings).toEqual(plan.openings)
+  })
+
+  it('turns a room a quarter turn about its centre, with its doors and the furniture inside', () => {
+    const { plan: base, living } = twoRooms()
+    const plan = addFurniture(base, item('sofa', { at: { x: 100, y: 100 } }))
+    const room = (p: typeof plan) => p.rooms!.find(r => r.id === living)!
+    const before = roomOuterBounds(plan, room(plan))
+    const turned = rotateRoom(plan, living, 90)
+
+    // 420 × 340 inside becomes 340 × 420, around the same centre.
+    expect(roomSize(turned, room(turned))).toMatchObject({ width: 340, depth: 420 })
+    const after = roomOuterBounds(turned, room(turned))
+    expect((after.min.x + after.max.x) / 2).toBeCloseTo((before.min.x + before.max.x) / 2)
+    expect((after.min.y + after.max.y) / 2).toBeCloseTo((before.min.y + before.max.y) / 2)
+    // The sofa stays inside the room and turns with it; the door stays on its wall.
+    expect(turned.furniture[0].rotationDeg).toBe(90)
+    const inner = roomInterior(turned, room(turned))
+    const p = turned.furniture[0].position
+    expect(p.x >= inner.min.x && p.x <= inner.max.x && p.y >= inner.min.y && p.y <= inner.max.y).toBe(true)
+    expect(turned.openings).toEqual(plan.openings)
+    expect(() => assertValidPlan(turned)).not.toThrow()
+
+    // Turning back restores the room exactly.
+    const back = rotateRoom(turned, living, -90)
+    expect(back.walls).toEqual(plan.walls)
+    expect(back.furniture[0]).toEqual({ ...plan.furniture[0], rotationDeg: 0 })
   })
 
   it('snaps a dragged room flush against a neighbour', () => {
