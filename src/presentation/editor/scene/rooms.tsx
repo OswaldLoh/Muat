@@ -7,7 +7,7 @@ import { Plane, Vector3 } from "three";
 import type { Plan, Room } from "@/domain/plan/plan";
 import { roomInterior, snapRoomDelta } from "@/domain/plan/rooms";
 import type { Vec2 } from "@/domain/shared/vec2";
-import { editorStore, previewRoomMove, useEditor } from "../store";
+import { editorStore, previewRoomMove, selectsByClick, useEditor } from "../store";
 import { isClick } from "./walls";
 import { COLORS, fromWorld, m } from "./units";
 
@@ -71,7 +71,9 @@ function RoomFloor({
   const w = b.max.x - b.min.x;
   const d = b.max.y - b.min.y;
   const area = (w * d) / 10000;
-  const active = interactive && tool === "select";
+  // Clicking selects the room with either select tool; only select-and-drag moves it.
+  const active = interactive && selectsByClick(tool);
+  const canDrag = interactive && tool === "select";
 
   const setControls = (enabled: boolean) => {
     const controls = getThree().controls as unknown as { enabled: boolean } | null;
@@ -79,7 +81,7 @@ function RoomFloor({
   };
 
   const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
-    if (!active || !selected || e.button !== 0 || editorStore.getState().readOnly) return;
+    if (!canDrag || !selected || e.button !== 0 || editorStore.getState().readOnly) return;
     if (!e.ray.intersectPlane(floorPlane, hit)) return;
     e.stopPropagation();
     drag.current = { start: fromWorld(hit.x, hit.z), pointerId: e.pointerId };

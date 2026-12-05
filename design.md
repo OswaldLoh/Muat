@@ -371,6 +371,10 @@ One design for every administrator report: the furniture catalogue (`/app/catalo
   teal frame.
 - Each 2D / 3D view has a round `.view-reset` button (looped-arrow `reset` icon) at its top right that puts
   the camera back to its default framing of the room.
+- Every editor toolbar (room, house, furniture item, new furniture, space builder) starts with **Select**
+  (cursor icon, V), and it is the tool that is on by default: click a wall, door, room or item to edit it in
+  Properties; nothing moves. **Select and drag** (hand, G) also drags items and rooms in 2D and shows the
+  move arrows in 3D. Esc and right-click leave a drawing tool for Select.
 - Drawing and placing tools stay on after each use (several walls, doors or windows in a row). Esc or a
   right-click on the canvas goes back to select.
 - Drawing walls: closing a chain back on its first point (3+ walls) makes it a room ("Room N") and selects it.

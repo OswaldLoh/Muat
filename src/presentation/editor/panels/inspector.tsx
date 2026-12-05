@@ -877,6 +877,8 @@ function RoomSummary({ plan, readOnly, compact = false }: { plan: Plan; readOnly
               <dd>Nudge 1 cm (⇧ 10 cm)</dd>
               <dt>Delete</dt>
               <dd>Remove selected</dd>
+              <dt>V · G</dt>
+              <dd>Select (nothing moves) · select and drag</dd>
               <dt>L · E · N · O</dt>
               <dd>Wall · door · window · opening tool</dd>
               <dt>W A S D</dt>

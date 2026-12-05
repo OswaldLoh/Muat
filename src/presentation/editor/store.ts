@@ -34,7 +34,14 @@ import { newId } from './ids'
  */
 
 export type Selection = { kind: 'wall' | 'opening' | 'furniture' | 'room'; id: string } | null
-export type Tool = 'select' | 'move' | 'resize' | 'wall' | 'door' | 'window' | 'opening'
+/**
+ * `pointer` only selects (click to show something in Properties; nothing ever moves). `select` is
+ * select-and-drag: it also drags items and rooms in 2D and shows the move arrows in 3D.
+ */
+export type Tool = 'pointer' | 'select' | 'move' | 'resize' | 'wall' | 'door' | 'window' | 'opening'
+
+/** Tools that pick things by clicking them (walls, doors, rooms, items). */
+export const selectsByClick = (tool: Tool) => tool === 'pointer' || tool === 'select'
 export type ViewMode = '2d' | '3d' | 'split' | 'walk'
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error'
 export type JobState = { status: 'pending'; step: string | null } | { status: 'ready' } | { status: 'failed'; reason: string }
@@ -182,7 +189,7 @@ export const editorStore = createStore<EditorState>()(
         preset: null,
         preview: null,
         selection: null,
-        tool: 'select',
+        tool: 'pointer',
         viewMode: '3d',
         snap: true,
         focus: null,
@@ -204,7 +211,7 @@ export const editorStore = createStore<EditorState>()(
             preset,
             preview: null,
             selection: null,
-            tool: 'select',
+            tool: 'pointer',
             viewMode: plan.walls.length === 0 && !readOnly ? '2d' : '3d',
             jobs: {},
             itemGen: {},
@@ -225,7 +232,7 @@ export const editorStore = createStore<EditorState>()(
           if (apply(plan => {
             const room = rectangularRoom({ name: get().name || 'Room', ...input }, newId)
             return { ...room, furniture: plan.furniture, scan: plan.scan }
-          })) set({ selection: null, tool: 'select' })
+          })) set({ selection: null, tool: 'pointer' })
         },
 
         addHouseRoom: input => {
@@ -235,7 +242,7 @@ export const editorStore = createStore<EditorState>()(
             roomId = added.roomId
             return added.plan
           })
-          if (ok && roomId) set({ selection: { kind: 'room', id: roomId }, tool: 'select' })
+          if (ok && roomId) set({ selection: { kind: 'room', id: roomId }, tool: 'pointer' })
         },
 
         addExistingRoom: (sourcePlan, name) => {
@@ -245,7 +252,7 @@ export const editorStore = createStore<EditorState>()(
             roomId = added.roomId
             return added.plan
           })
-          if (ok && roomId) set({ selection: { kind: 'room', id: roomId }, tool: 'select' })
+          if (ok && roomId) set({ selection: { kind: 'room', id: roomId }, tool: 'pointer' })
           return ok
         },
 
@@ -275,7 +282,7 @@ export const editorStore = createStore<EditorState>()(
             const name = `Room ${(plan.rooms ?? []).length + 1}`
             return addRoomRecord(walled, { id: roomId, name, wallIds: [...chainWallIds, wallId] })
           })
-          if (ok) set({ selection: { kind: 'room', id: roomId }, tool: 'select' })
+          if (ok) set({ selection: { kind: 'room', id: roomId }, tool: 'pointer' })
           return ok
         },
 
@@ -397,9 +404,14 @@ export const editorStore = createStore<EditorState>()(
         setTool: tool =>
           set({
             tool,
-            selection: tool === 'select' || tool === 'move' || tool === 'resize' ? get().selection : null,
+            selection: tool === 'pointer' || tool === 'select' || tool === 'move' || tool === 'resize' ? get().selection : null,
           }),
-        setViewMode: viewMode => set({ viewMode, tool: viewMode === '2d' || viewMode === 'split' ? get().tool : 'select' }),
+        // Drawing tools only work in 2D; leaving 2D keeps a select, move or stretch tool, else goes back to Select.
+        setViewMode: viewMode => {
+          const tool = get().tool
+          const keeps = viewMode === '2d' || viewMode === 'split' || tool === 'pointer' || tool === 'select' || tool === 'move' || tool === 'resize'
+          set({ viewMode, tool: keeps ? tool : 'pointer' })
+        },
         setSnap: snap => set({ snap }),
         focusOn: point => set({ focus: { point, id: ++focusId } }),
         notify: (kind, text) => set({ notice: { kind, text, id: ++noticeId } }),

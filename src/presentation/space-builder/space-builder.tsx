@@ -77,6 +77,8 @@ export function SpaceBuilder() {
   const [showAdd, setShowAdd] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [drag, setDrag] = useState<DragState>(null);
+  // Same two tools as the editors: Select (default) only selects; Select and drag also moves rooms.
+  const [tool, setTool] = useState<"pointer" | "drag">("pointer");
   const [snapOn, setSnapOn] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [opening, setOpening] = useState<number | null>(null);
@@ -136,14 +138,16 @@ export function SpaceBuilder() {
     return () => canvas.removeEventListener("wheel", onWheel);
   }, []);
 
-  // "R" opens the add-room dialog when focus is not in a field.
+  // "R" opens the add-room dialog, V picks Select and G Select and drag, when focus is not in a field.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      if (event.key.toLowerCase() !== "r" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (!["r", "v", "g"].includes(key) || event.metaKey || event.ctrlKey || event.altKey) return;
       if (target.closest("input, select, textarea, [contenteditable], [role=dialog]")) return;
       event.preventDefault();
-      setShowAdd(true);
+      if (key === "r") setShowAdd(true);
+      else setTool(key === "v" ? "pointer" : "drag");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -312,6 +316,27 @@ export function SpaceBuilder() {
           }}
         >
           <div className="plan-canvas__tools">
+            <button
+              type="button"
+              className={tool === "pointer" ? "active" : ""}
+              aria-pressed={tool === "pointer"}
+              aria-label="Select"
+              title="Select — click a room to edit it, nothing moves (V)"
+              onClick={() => setTool("pointer")}
+            >
+              <Icon name="cursor" size={16} />
+            </button>
+            <button
+              type="button"
+              className={tool === "drag" ? "active" : ""}
+              aria-pressed={tool === "drag"}
+              aria-label="Select and drag"
+              title="Select and drag — drag rooms to move them (G)"
+              onClick={() => setTool("drag")}
+            >
+              <Icon name="hand" size={16} />
+            </button>
+            <span />
             <button type="button" onClick={() => changeZoom(-ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label="Zoom out">
               −
             </button>
@@ -355,14 +380,14 @@ export function SpaceBuilder() {
                 for your space.
               </h1>
               <p>
-                Add your first room with exact dimensions. Every room you add can be dragged and will snap to adjoining
-                walls.
+                Add your first room with exact dimensions. With Select and drag (G), rooms can be dragged and will snap
+                to adjoining walls.
               </p>
               <button type="button" onClick={() => setShowAdd(true)}>
                 + Add your first room
               </button>
               <small>
-                <kbd>R</kbd> Add room <kbd>⌘ / Ctrl + wheel</kbd> Zoom
+                <kbd>R</kbd> Add room <kbd>G</kbd> Drag rooms <kbd>⌘ / Ctrl + wheel</kbd> Zoom
               </small>
             </div>
           ) : (
@@ -379,8 +404,9 @@ export function SpaceBuilder() {
                     style={{ left: room.x, top: room.y, width: size.width, height: size.height }}
                     onClick={() => setSelected(room.id)}
                     onPointerDown={(event) => {
-                      event.currentTarget.setPointerCapture(event.pointerId);
                       setSelected(room.id);
+                      if (tool !== "drag") return;
+                      event.currentTarget.setPointerCapture(event.pointerId);
                       setDrag({ id: room.id, startX: event.clientX, startY: event.clientY, roomX: room.x, roomY: room.y });
                     }}
                     onPointerMove={updateDrag}

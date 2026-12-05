@@ -8,7 +8,7 @@ import type { Opening, Plan, Wall } from "@/domain/plan/plan";
 import { wallDirection, wallLength } from "@/domain/plan/plan-geometry";
 import { closestPointOnSegment } from "@/domain/geometry/polygon";
 import { type Vec2, add, distance, dot, length, normalize, scale, sub } from "@/domain/shared/vec2";
-import { editorStore, useEditor } from "../store";
+import { editorStore, selectsByClick, useEditor } from "../store";
 import { isClick } from "./walls";
 import { COLORS, fromWorld, m, toWorld } from "./units";
 
@@ -146,11 +146,11 @@ export function InteractionLayer({ plan, flat, interactive }: { plan: Plan; flat
       return;
     }
     if (tool === "wall") setCursor(snapPoint(plan, p, start, snap, altRef.current || e.nativeEvent.altKey));
-    else if (tool !== "select") setCursor(p);
+    else if (!selectsByClick(tool)) setCursor(p);
   };
 
   const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
-    if (flat && tool === "select" && e.button === 0) {
+    if (flat && selectsByClick(tool) && e.button === 0) {
       const camera = getThree().camera;
       pan.current = { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, camX: camera.position.x, camZ: camera.position.z, active: false };
     }
@@ -160,7 +160,7 @@ export function InteractionLayer({ plan, flat, interactive }: { plan: Plan; flat
     if (!isClick(e)) return;
     const store = editorStore.getState();
     const p = floorPoint(e);
-    if (tool === "select") {
+    if (selectsByClick(tool)) {
       store.select(null);
       return;
     }
@@ -206,12 +206,12 @@ export function InteractionLayer({ plan, flat, interactive }: { plan: Plan; flat
     store.placeOpening(tool, wall.id, openingOffset(wall, p, OPENING_WIDTH[tool]));
   };
 
-  // Right-click leaves any drawing or placing tool and goes back to select.
+  // Right-click leaves any drawing or placing tool and goes back to Select.
   const onContextMenu = (e: ThreeEvent<MouseEvent>) => {
-    if (tool === "select") return;
+    if (selectsByClick(tool)) return;
     e.stopPropagation();
     e.nativeEvent.preventDefault();
-    editorStore.getState().setTool("select");
+    editorStore.getState().setTool("pointer");
   };
 
   const onDoubleClick = () => {

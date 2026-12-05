@@ -326,6 +326,7 @@ function TopBar({ mode, updatedAt, issues, onFit, onShare }: { mode: Mode; updat
 }
 
 const toolHints: Record<Tool, string> = {
+  pointer: "Click a wall, door, room or item to see and edit its properties · nothing moves · drag empty space to pan",
   select: "Drag items to move them · R to rotate · drag empty space to pan",
   move: "Drag the X / Y / Z arrows on the selected item to move it in 3D",
   resize: "Drag the X / Y / Z dots on the selected item to stretch its width, depth or height",
@@ -388,7 +389,7 @@ function Stage({ mode }: { mode: Mode }) {
               <b>{(stats.ceiling / 100).toFixed(2)} m</b> ceiling
             </span>
           )}
-          {editable && (viewMode === "2d" || viewMode === "split" || tool === "select") && (
+          {editable && (viewMode === "2d" || viewMode === "split" || tool === "select" || tool === "pointer") && (
             <span className="canvas-hint">
               {viewMode === "3d" ? "Arrows move the selected item · W A S D to move the camera · R to rotate" : toolHints[tool]}
             </span>
@@ -422,6 +423,26 @@ export function ResizeDotsIcon() {
   );
 }
 
+/**
+ * The plain Select tool (V): click anything to select it and edit it in Properties. Unlike
+ * "Select and drag", nothing moves. Shared by every editor toolbar, always as the first button.
+ */
+export function PointerToolButton() {
+  const tool = useEditor((s) => s.tool);
+  return (
+    <button
+      type="button"
+      className={tool === "pointer" ? "active" : ""}
+      aria-pressed={tool === "pointer"}
+      aria-label="Select"
+      title="Select — click to edit in Properties, nothing moves (V)"
+      onClick={() => editorStore.getState().setTool("pointer")}
+    >
+      <Icon name="cursor" />
+    </button>
+  );
+}
+
 function CanvasToolbar({ editable }: { editable: boolean }) {
   const tool = useEditor((s) => s.tool);
   const viewMode = useEditor((s) => s.viewMode);
@@ -431,7 +452,7 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
   const store = editorStore.getState();
   const drawing = viewMode === "2d" || viewMode === "split";
   const tools: { id: Tool; label: string; key: string; icon: React.ReactNode }[] = [
-    { id: "select", label: "Select", key: "V", icon: <Icon name="cursor" /> },
+    { id: "select", label: "Select and drag", key: "G", icon: <Icon name="hand" /> },
     { id: "wall", label: "Draw walls", key: "L", icon: <Icon name="wall" /> },
     { id: "door", label: "Add door", key: "E", icon: <Icon name="door" /> },
     { id: "window", label: "Add window", key: "N", icon: <Icon name="window" /> },
@@ -440,6 +461,8 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
 
   return (
     <div className="canvas-toolbar editor-toolbar" role="toolbar" aria-label="Editor tools">
+      {/* First in every toolbar: the plain Select tool, to pick things and edit them in Properties. */}
+      {editable && <PointerToolButton />}
       {editable && drawing &&
         tools.map((t) => (
           <button
@@ -463,7 +486,7 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
             aria-pressed={tool === "move"}
             aria-label="Move selected item (X / Y / Z gizmo)"
             title="Move selected item — X / Y / Z gizmo (M)"
-            onClick={() => store.setTool(tool === "move" ? "select" : "move")}
+            onClick={() => store.setTool(tool === "move" ? "pointer" : "move")}
           >
             <Icon name="move" />
           </button>
@@ -473,7 +496,7 @@ function CanvasToolbar({ editable }: { editable: boolean }) {
             aria-pressed={tool === "resize"}
             aria-label="Stretch selected item along X / Y / Z"
             title="Stretch selected item — X / Y / Z dots (S)"
-            onClick={() => store.setTool(tool === "resize" ? "select" : "resize")}
+            onClick={() => store.setTool(tool === "resize" ? "pointer" : "resize")}
           >
             <ResizeDotsIcon />
           </button>
@@ -569,7 +592,7 @@ function LayersPanel({ onAdd, onAddRoom, status }: { onAdd: () => void; onAddRoo
             className="layer-add"
             onClick={() => {
               store.select(null);
-              store.setTool("select");
+              store.setTool("pointer");
               onAddRoom();
             }}
           >
