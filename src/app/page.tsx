@@ -19,8 +19,8 @@ export default function LandingPage() {
         <Hero />
         <LogoCloud />
         <Features />
-        <SellerProcess />
         <Testimonials />
+        <SellerProcess />
         <Pricing />
         <FAQ />
         <Closing />

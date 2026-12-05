@@ -55,7 +55,7 @@ export const ms: Record<TranslationKey, string> = {
   'feature3.p2': 'Banding pilihan secara bersebelahan',
   'feature3.p3': 'Kongsi dengan penjual untuk pengesahan',
 
-  'sellers.index': '03 / UNTUK PENJUAL',
+  'sellers.index': '04 / UNTUK PENJUAL',
   'sellers.title': 'Kurang pemulangan dalam\ntiga langkah mudah.',
   'sellers.intro': 'Tukar foto produk kepada bilik pameran interaktif. Beri pembeli keyakinan untuk berkata ya.',
   'sellers.cta': 'Terokai Muat untuk penjual',
@@ -66,7 +66,7 @@ export const ms: Record<TranslationKey, string> = {
   'sellers.step3.title': 'Letakkan tag QR di kedai',
   'sellers.step3.body': 'Pembeli mencuba barang yang sama di rumah dan menghantar gambar bilik kepada anda.',
 
-  'stories.index': '04 / KISAH PENGGUNA',
+  'stories.index': '03 / KISAH PENGGUNA',
   'stories.main': 'Saya tersalah ukur dinding kondo saya sebanyak 15 cm. Muat menangkapnya sebelum saya bayar untuk sofa itu — itu RM 1,300 yang saya tidak perlu bertegang urat untuk mendapatkan bayaran balik.',
   'stories.main.role': 'Pemilik rumah, Cheras',
   'stories.q2': '“Saya rancang seluruh bilik sewa saya di Bukit Jalil melalui telefon. Meja dan almari muat pada percubaan pertama.”',
@@ -999,4 +999,7 @@ export const ms: Record<TranslationKey, string> = {
   'adm.menu.edit': 'Sunting',
   'adm.menu.delete': 'Padam',
   'adm.menu.note': 'Ditambah oleh pengguna: sunting dalam bilik mereka.',
+
+  // Landing step label
+  'sellers.stepLabel': 'LANGKAH {n}',
 }

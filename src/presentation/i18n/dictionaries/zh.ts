@@ -55,7 +55,7 @@ export const zh: Record<TranslationKey, string> = {
   'feature3.p2': '并排比较不同选择',
   'feature3.p3': '分享给商家确认',
 
-  'sellers.index': '03 / 商家专区',
+  'sellers.index': '04 / 商家专区',
   'sellers.title': '三个简单步骤，\n减少退货。',
   'sellers.intro': '把商品照片变成可互动的展厅，让买家有信心说“要”。',
   'sellers.cta': '了解商家方案',
@@ -66,7 +66,7 @@ export const zh: Record<TranslationKey, string> = {
   'sellers.step3.title': '在店里放二维码标签',
   'sellers.step3.body': '买家在家试放同一件商品，并把房间截图发给您。',
 
-  'stories.index': '04 / 用户故事',
+  'stories.index': '03 / 用户故事',
   'stories.main': '我把公寓的墙量错了 15 厘米。Muat 在我付款买沙发之前就发现了——省下了 RM 1,300，也不用为退款费劲争取。',
   'stories.main.role': '屋主，蕉赖',
   'stories.q2': '“我用手机规划了满家岭租房的全部布置，书桌和衣柜一次就放得下。”',
@@ -999,4 +999,7 @@ export const zh: Record<TranslationKey, string> = {
   'adm.menu.edit': '编辑',
   'adm.menu.delete': '删除',
   'adm.menu.note': '由用户添加：请在其房间中编辑。',
+
+  // Landing step label
+  'sellers.stepLabel': '第 {n} 步',
 }

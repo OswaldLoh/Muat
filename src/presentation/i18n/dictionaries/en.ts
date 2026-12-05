@@ -59,7 +59,7 @@ export const en = {
   'feature3.p3': 'Share with the seller to confirm',
 
   // Sellers
-  'sellers.index': '03 / FOR SELLERS',
+  'sellers.index': '04 / FOR SELLERS',
   'sellers.title': 'Fewer returns in\nthree simple steps.',
   'sellers.intro': 'Turn product photos into an interactive showroom. Give buyers the confidence to say yes.',
   'sellers.cta': 'Explore Muat for sellers',
@@ -71,7 +71,7 @@ export const en = {
   'sellers.step3.body': 'Buyers try the exact item at home and send you a room snapshot.',
 
   // Stories
-  'stories.index': '04 / STORIES',
+  'stories.index': '03 / STORIES',
   'stories.main': "I measured my condo wall wrong by 15 cm. Muat caught it before I paid for the sofa — that's RM 1,300 I didn't have to fight to refund.",
   'stories.main.role': 'Homeowner, Cheras',
   'stories.q2': '“Planned my whole rented room in Bukit Jalil on my phone. The desk and wardrobe fit on the first try.”',
@@ -1001,6 +1001,8 @@ export const en = {
   'adm.menu.edit': 'Edit',
   'adm.menu.delete': 'Delete',
   'adm.menu.note': 'Added by a user: edit it in their room.',
+  // Landing step label
+  'sellers.stepLabel': 'STEP {n}',
 } as const
 
 export type TranslationKey = keyof typeof en

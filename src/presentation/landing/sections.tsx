@@ -177,7 +177,7 @@ export async function SellerProcess() {
           {steps.map((step, i) => (
             <Reveal key={step.n} delay={i * 110}>
               <article>
-                <span>{step.n}</span>
+                <span>{t("sellers.stepLabel", { n: Number(step.n) })}</span>
                 <div className="step-icon">
                   <Icon name={step.icon} size={28} />
                 </div>

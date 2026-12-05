@@ -4805,3 +4805,15 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
   .plan-card, .seller-steps article, .quote-grid article, .button, .header__cta, .plan-card__button { transition: none; }
   .plan-card:hover, .seller-steps article:hover, .quote-grid article:hover, .button:hover { transform: none; }
 }
+
+/* Landing: reliable clicks and a calmer 03 to 05 flow.
+   - No hover movement: a lifting card or button slides out from under the pointer and the click is lost.
+   - Anchors stop below the sticky header instead of behind it. */
+html { scroll-padding-top: 88px; }
+.plan-card:hover, .seller-steps article:hover, .quote-grid article:hover, .button:hover, .header__cta:hover, .plan-card__button:hover { transform: none; }
+.button:hover, .header__cta:hover, .plan-card__button:hover { box-shadow: 0 6px 18px -8px rgb(20 40 34 / 45%); }
+.reveal--shown { transform: none; }
+.seller-steps article { min-height: 300px; }
+.seller-steps article > span { color: #a9b3b0; font-size: 12px; letter-spacing: .08em; }
+.step-icon { margin-top: 48px; }
+.plan-card__button, .button { min-height: 44px; }
