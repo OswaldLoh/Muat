@@ -1,8 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useParams, useSearchParams } from "next/navigation";
 import { FurnitureWorkspace, NewFurnitureWorkspace, PresetWorkspace } from "./furniture-workspace";
-import { EditorWorkspace, SharedRoomViewer } from "./workspace";
+import { EditorWorkspace, SharedRoomViewer, WorkspaceMessage } from "./workspace";
 
 export function PlannerRoute() {
   const { id } = useParams<{ id: string }>();
@@ -27,6 +28,12 @@ export function PresetRoute() {
   return <PresetWorkspace key={presetId} presetId={presetId} />;
 }
 
+// Client only: the empty draft gets a random id, which Next.js refuses during prerendering.
+const NewFurnitureClient = dynamic(() => import("./furniture-workspace").then((m) => m.NewFurnitureWorkspace), {
+  ssr: false,
+  loading: () => <WorkspaceMessage title="Opening a new item…" />,
+});
+
 export function NewFurnitureRoute() {
-  return <NewFurnitureWorkspace />;
+  return <NewFurnitureClient />;
 }
