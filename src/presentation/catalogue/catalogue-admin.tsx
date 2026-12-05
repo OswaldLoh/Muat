@@ -7,6 +7,7 @@ import {
 } from "@/domain/furniture/preset";
 import { ProductSidebar } from "../app-home/product-sidebar";
 import { api } from "../editor/api";
+import { FileDrop } from "../ui/file-drop";
 import { Icon } from "../ui/icon";
 import { Status } from "../ui/primitives";
 import styles from "./catalogue-admin.module.css";
@@ -573,22 +574,24 @@ function AddPresetDialog({
               placeholder="https://"
             />
           </label>
-          <label>
-            <span>Photo (optional): JPG, PNG or WebP</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-            />
-          </label>
-          <label>
-            <span>3D model (optional): .glb, up to 100 MB</span>
-            <input
-              type="file"
-              accept=".glb,model/gltf-binary"
-              onChange={(e) => setModel(e.target.files?.[0] ?? null)}
-            />
-          </label>
+          <FileDrop
+            label="Photo (optional)"
+            hint="JPG, PNG or WebP, up to 10 MB"
+            accept="image/jpeg,image/png,image/webp"
+            icon="scan"
+            file={photo}
+            onFile={setPhoto}
+            disabled={Boolean(busy)}
+          />
+          <FileDrop
+            label="3D model (optional)"
+            hint=".glb from Hi3D Agent or the seller, up to 100 MB"
+            accept=".glb,model/gltf-binary"
+            icon="spark"
+            file={model}
+            onFile={setModel}
+            disabled={Boolean(busy)}
+          />
           <p className={`inspector-hint ${styles.wide}`}>
             Without a model the item is placed as a true-size box.
           </p>

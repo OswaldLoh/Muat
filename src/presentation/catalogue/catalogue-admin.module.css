@@ -43,7 +43,7 @@
 }
 
 .filters label > span,
-.form label > span,
+.form > label > span,
 .dims > span {
   display: block;
   margin-bottom: 5px;
