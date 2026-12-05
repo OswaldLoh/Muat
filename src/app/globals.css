@@ -4394,7 +4394,7 @@
   .share-body, .glb-step, .reading-step { grid-template-columns: 1fr; }
 }
 
-/* Sign in (mock, single demo account) */
+/* Sign in and sign up (login-form.tsx, signup-form.tsx) */
 .login { min-height: 100vh; display: grid; grid-template-columns: minmax(360px, 46%) 1fr; background: #eef1f0; }
 .login__aside { padding: 40px; position: relative; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: var(--inverse); color: var(--white); }
 .login__aside .brand { color: var(--white); }
