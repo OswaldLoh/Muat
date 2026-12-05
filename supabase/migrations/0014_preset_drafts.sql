@@ -2,7 +2,7 @@
 -- users' Suggested section once an administrator presses Save in the planner (published_at set).
 -- Once published, a preset stays published: later saves keep the first published_at.
 --
--- Run after 0011 and 0012.
+-- Run after 0012_preset_projects and 0013_save_project_preset_guard.
 
 alter table public.projects
   add column if not exists published_at timestamptz;
