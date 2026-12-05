@@ -1,3 +1,4 @@
+import type { ChatModel } from '@/application/ports/chat-model'
 import type { ConceptBrief, ConceptBriefWriter } from '@/application/ports/concept-brief-writer'
 import type { GeneratedImage, ImageGenerator } from '@/application/ports/image-generator'
 import { ServiceUnavailableError } from '@/application/errors'
@@ -14,5 +15,12 @@ export class UnavailableConceptBriefWriter implements ConceptBriefWriter {
 export class UnavailableImageGenerator implements ImageGenerator {
   async generate(): Promise<GeneratedImage> {
     throw new ServiceUnavailableError(MESSAGE)
+  }
+}
+
+/** MuatImagine chat without a Gemini key: the chat route answers 503 with this message. */
+export class UnavailableChatModel implements ChatModel {
+  async *stream(): AsyncIterable<string> {
+    throw new ServiceUnavailableError('MuatImagine is not configured on this server (set GEMINI_API_KEY).')
   }
 }

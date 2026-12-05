@@ -29,11 +29,11 @@ import { UploadImage } from '@/application/use-cases/upload-image'
 import { ChatWithImagine } from '@/application/use-cases/imagine-chat'
 import type { ChatModel } from '@/application/ports/chat-model'
 import { GeminiConceptBriefWriter } from './gemini/gemini-concept-brief-writer'
+import { GeminiChatModel } from './gemini/gemini-chat-model'
 import { GeminiImageGenerator } from './gemini/gemini-image-generator'
-import { UnavailableConceptBriefWriter, UnavailableImageGenerator } from './gemini/unavailable'
+import { UnavailableChatModel, UnavailableConceptBriefWriter, UnavailableImageGenerator } from './gemini/unavailable'
 import { GltfTransformModelProcessor } from './gltf/gltf-transform-model-processor'
 import { Hi3DAssetGenerator, hi3dQuality, UnavailableAssetGenerator } from './hi3d/hi3d-asset-generator'
-import { ClaudeChatModel, UnavailableChatModel } from './llm/claude-chat-model'
 import { UnavailableListingExtractor, VisionListingExtractor } from './llm/vision-listing-extractor'
 import { LocalConceptRepository, LocalFileStorage, LocalFurnitureLibrary, LocalGenerationJobRepository, LocalProjectRepository } from './local/local-store'
 import { LocalPresetCatalogue } from './local/local-presets'
@@ -119,13 +119,14 @@ function buildContainer() {
       : new UnavailableAssetGenerator()
   const extractor: ListingExtractor = llmKey ? new VisionListingExtractor(llmKey) : new UnavailableListingExtractor()
   const processor = new GltfTransformModelProcessor()
-  const chatModel: ChatModel = llmKey ? new ClaudeChatModel(llmKey) : new UnavailableChatModel()
 
   // Text to 3D: a Gemini text model reads the description, Nano Banana draws it, Hi3D builds it.
   const geminiKey = env('GEMINI_API_KEY')
   const gemini = geminiKey ? new GoogleGenAI({ apiKey: geminiKey }) : null
   const briefWriter: ConceptBriefWriter = gemini ? new GeminiConceptBriefWriter(gemini, env('GEMINI_TEXT_MODEL')) : new UnavailableConceptBriefWriter()
   const imageGenerator: ImageGenerator = gemini ? new GeminiImageGenerator(gemini, env('GEMINI_IMAGE_MODEL')) : new UnavailableImageGenerator()
+  // MuatImagine chat: Gemini only (GEMINI_API_KEY from Google AI Studio).
+  const chatModel: ChatModel = gemini ? new GeminiChatModel(gemini, env('GEMINI_CHAT_MODEL')) : new UnavailableChatModel()
 
   return {
     storage,
