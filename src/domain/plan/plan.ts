@@ -30,6 +30,12 @@ export type Opening = Readonly<{
   swing?: DoorSwing
 }>
 
+/** Where an item stands: on the floor, or hung on a wall (clock, picture, wall shelf). Plans saved before this existed mean 'floor'. */
+export type Placement = 'floor' | 'wall'
+
+/** What a wall item is, which sets its default mounting height. */
+export type MountKind = 'clock' | 'picture' | 'mirror' | 'shelf' | 'tv' | 'light' | 'other'
+
 export type Furniture = Readonly<{
   id: string
   name: string
@@ -48,6 +54,12 @@ export type Furniture = Readonly<{
   sourceImageUrl: string | null
   priceRM: number | null
   sellerUrl: string | null
+  /** Optional so plans saved before wall items existed still load. */
+  placement?: Placement
+  /** Only meaningful for wall items. */
+  mountKind?: MountKind | null
+  /** The furniture-library entry this item came from, if any. */
+  libraryId?: string | null
 }>
 
 /** A named room made of some of the plan's walls (houses hold several). */

@@ -8,7 +8,7 @@ import { api } from "../editor/api";
 import { Icon } from "../ui/icon";
 import { Brand } from "../ui/primitives";
 
-export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses" }) {
+export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses" | "settings" }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -37,6 +37,10 @@ export function ProductSidebar({ active }: { active: "home" | "rooms" | "houses"
         <Link href="/app#furniture">
           <Icon name="move" size={18} />
           Furniture
+        </Link>
+        <Link className={active === "settings" ? "active" : ""} href="/app/settings">
+          <Icon name="gear" size={18} />
+          Settings
         </Link>
       </nav>
       <div className="product-sidebar__bottom">

@@ -4465,3 +4465,35 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 /* ⋯ menu trigger: no background, grey dots. */
 .card-menu__trigger { background: transparent; box-shadow: none; color: var(--muted); font-size: 14px; }
 .card-menu__trigger:hover, .card-menu__trigger[aria-expanded="true"] { background: rgb(32 31 32 / 6%); box-shadow: none; color: var(--ink); }
+
+/* Settings page (desktop key storage) */
+.settings { display: grid; gap: 16px; max-width: 640px; }
+.settings h1 { margin: 0; font: 500 clamp(36px, 4vw, 52px)/1 var(--display); letter-spacing: -2px; }
+.settings__lead { margin: 0; color: var(--text); line-height: 1.6; }
+.settings__card { display: grid; gap: 16px; padding: 24px; border: 1px solid var(--line); border-radius: var(--app-radius-lg); background: var(--paper); }
+.settings__card p { margin: 0; color: var(--text); line-height: 1.6; }
+.settings__card label > span { display: block; margin-bottom: 6px; color: var(--muted); font-size: var(--type-micro); font-weight: 600; letter-spacing: .8px; text-transform: uppercase; }
+.settings__card input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #d9dedc; border-radius: var(--app-radius-sm); background: #f7f9f8; font: inherit; font-size: var(--type-caption); }
+.settings__card input:focus { border-color: var(--teal); background: var(--paper); }
+.settings__status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--type-caption); color: var(--text); }
+.settings__dot { width: 8px; height: 8px; border-radius: 50%; background: #b8c2be; }
+.settings__dot--on { background: var(--fits); }
+.settings__hint { font-size: var(--type-caption); color: var(--muted); }
+.settings__saved { display: flex; align-items: center; gap: 6px; color: var(--fits); font-size: var(--type-caption); }
+.settings__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.placement-picker { display: grid; gap: 8px; }
+.placement-picker > span { font-size: 0.8rem; font-weight: 600; }
+.placement-picker__toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border: 1px solid var(--line, #d7e0dc); border-radius: 10px; background: #fff; }
+.placement-picker__toggle button { padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.placement-picker__toggle button[aria-pressed="true"] { background: #0f766e; color: #fff; }
+.placement-picker__toggle button:disabled { opacity: 0.5; cursor: not-allowed; }
+.placement-picker label { display: grid; gap: 4px; }
+.placement-picker select { padding: 8px; border: 1px solid var(--line, #d7e0dc); border-radius: 8px; font: inherit; background: #fff; }
+.placement-picker__hint { color: #5b6b66; }
+.library-card { position: relative; display: grid; }
+.library-card > button:first-child { width: 100%; }
+.library-delete { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: #5b6b66; cursor: pointer; }
+.library-delete:hover { background: #fee2e2; color: #b91c1c; }
+.settings__card select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #d9dedc; border-radius: var(--app-radius-sm); background: #f7f9f8; font: inherit; font-size: var(--type-caption); }
+.settings__card label > small { display: block; margin-top: 6px; }

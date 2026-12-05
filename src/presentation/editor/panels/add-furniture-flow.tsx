@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import type { Furniture } from "@/domain/plan/plan";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import type { Furniture, MountKind, Placement } from "@/domain/plan/plan";
+import { MOUNT_PRESETS } from "@/domain/plan/wall-mount";
+import { newId } from "../ids";
+import { PlacementPicker } from "./placement-picker";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { Icon } from "../../ui/icon";
 import { PoweredByHi3D, Status } from "../../ui/primitives";
-import { api, ApiError, type ServiceStatusDto } from "../api";
+import { api, ApiError, type LibraryItemDto, type ServiceStatusDto } from "../api";
 import { ModelPreview } from "../scene/model-preview";
 import { editorStore, useEditor, type ItemGen } from "../store";
 
@@ -23,8 +26,8 @@ const titles: Record<Step, string> = {
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-type Form = { name: string; price: string; w: string; d: string; h: string };
-const emptyForm: Form = { name: "", price: "", w: "", d: "", h: "" };
+type Form = { name: string; price: string; w: string; d: string; h: string; placement: Placement; mountKind: MountKind };
+const emptyForm: Form = { name: "", price: "", w: "", d: "", h: "", placement: "floor", mountKind: "picture" };
 
 const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
@@ -84,6 +87,7 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
         const details = await api.extractListing(url);
         // Only fill fields the user hasn't typed into while we were reading.
         setForm((f) => ({
+          ...f,
           name: f.name || details.name || "",
           price: f.price || (details.priceRM !== null ? String(details.priceRM) : ""),
           w: f.w || (details.dims.w !== null ? String(details.dims.w) : ""),
@@ -151,6 +155,9 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
       dims,
       priceRM: Number.isFinite(price) && price >= 0 ? price : null,
       sourceImageUrl: url,
+      placement: form.placement,
+      mountKind: form.placement === "wall" ? form.mountKind : null,
+      libraryId: newId(),
     });
     if (!id) return;
     setPlacedId(id);
@@ -223,7 +230,7 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
                 <Icon name="layers" size={25} />
               </span>
               <b>My furniture</b>
-              <small>Reuse items and models from your other rooms.</small>
+              <small>Everything you add is saved here to reuse in any room.</small>
               <Icon name="arrow" />
             </button>
           </div>
@@ -321,6 +328,7 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
                   </label>
                 </div>
               </div>
+              <PlacementPicker placement={form.placement} kind={form.mountKind} onChange={(placement, mountKind) => setForm((f) => ({ ...f, placement, mountKind }))} />
               {error && <p className="form-error">{error}</p>}
               <button className="flow-primary" type="submit" disabled={busy}>
                 {busy ? "Finishing upload…" : preview && note?.kind !== "error" && status?.hi3d ? "Place it and build the 3D model" : "Place true-size box"}{" "}
@@ -511,7 +519,15 @@ function GlbStep({ attachTo, initial, onDone }: { attachTo: Furniture | null; in
       if (attachTo) store.attachItemModel(attachTo.id, modelUrl);
       else {
         const price = num(form.price);
-        store.addItem({ name: form.name || file.name.replace(/\.glb$/i, ""), dims, modelUrl, priceRM: Number.isFinite(price) ? price : null });
+        store.addItem({
+          name: form.name || file.name.replace(/\.glb$/i, ""),
+          dims,
+          modelUrl,
+          priceRM: Number.isFinite(price) ? price : null,
+          placement: form.placement,
+          mountKind: form.placement === "wall" ? form.mountKind : null,
+          libraryId: newId(),
+        });
       }
       store.notify("info", "3D model placed at its real size");
       onDone();
@@ -566,6 +582,7 @@ function GlbStep({ attachTo, initial, onDone }: { attachTo: Furniture | null; in
                 </label>
               </div>
             </div>
+            <PlacementPicker placement={form.placement} kind={form.mountKind} onChange={(placement, mountKind) => setForm((f) => ({ ...f, placement, mountKind }))} />
           </>
         )}
         {error && <p className="form-error">{error}</p>}
@@ -577,64 +594,99 @@ function GlbStep({ attachTo, initial, onDone }: { attachTo: Furniture | null; in
   );
 }
 
-type LibraryItem = Pick<Furniture, "name" | "dims" | "modelUrl" | "sourceImageUrl" | "priceRM"> & { key: string; room: string };
-
-/** Furniture from all of the user's rooms, de-duplicated, ready to reuse. */
+/** "My furniture": every item the user has generated, uploaded or typed in, saved automatically. */
 function LibraryStep({ onDone }: { onDone: () => void }) {
-  const [items, setItems] = useState<LibraryItem[] | null>(null);
+  const [items, setItems] = useState<LibraryItemDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef(false);
 
   useEffect(() => {
     if (loaded.current) return;
     loaded.current = true;
-    api
-      .listProjects()
-      .then((projects) => {
-        const seen = new Map<string, LibraryItem>();
-        for (const p of projects) {
-          for (const f of p.plan.furniture) {
-            const key = f.modelUrl ?? `${f.name}|${f.dims.w}|${f.dims.d}|${f.dims.h}`;
-            if (!seen.has(key)) seen.set(key, { key, room: p.name, name: f.name, dims: f.dims, modelUrl: f.modelUrl, sourceImageUrl: f.sourceImageUrl, priceRM: f.priceRM });
-          }
-        }
-        setItems([...seen.values()].sort((a, b) => Number(Boolean(b.modelUrl)) - Number(Boolean(a.modelUrl))));
-      })
-      .catch((e) => setError(message(e, "Couldn't load your furniture")));
+    (async () => {
+      let list = await api.listLibrary();
+      if (list.length === 0) list = await importFromProjects();
+      setItems(list);
+    })().catch((e) => setError(message(e, "Couldn't load your furniture")));
   }, []);
 
-  const sorted = useMemo(() => items ?? [], [items]);
+  const remove = async (item: LibraryItemDto) => {
+    setError(null);
+    try {
+      await api.deleteLibraryItem(item.id);
+      setItems((list) => (list ? list.filter((i) => i.id !== item.id) : list));
+    } catch (e) {
+      setError(message(e, "Couldn't delete that item"));
+    }
+  };
 
   return (
     <div className="library-step">
       {error && <p className="form-error">{error}</p>}
       {!items && !error && <p className="flow-hint">Loading your furniture…</p>}
-      {items && items.length === 0 && <p className="flow-hint">No furniture yet. Add your first item from a photo.</p>}
+      {items && items.length === 0 && <p className="flow-hint">No furniture yet. Every item you add is saved here automatically.</p>}
       <div className="library-grid">
-        {sorted.map((item) => (
-          <button
-            type="button"
-            key={item.key}
-            onClick={() => {
-              editorStore.getState().addItem({ ...item });
-              onDone();
-            }}
-          >
-            <div className="library-thumb">
-              {item.sourceImageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.sourceImageUrl} alt="" />
-              ) : (
-                <Icon name="layers" size={22} />
-              )}
-            </div>
-            <b>{item.name}</b>
-            <small>{formatDimensions(item.dims)}</small>
-            <Status type={item.modelUrl ? "fits" : "tight"}>{item.modelUrl ? "3D model" : "Box only"}</Status>
-            <small className="library-room">From {item.room}</small>
-          </button>
+        {(items ?? []).map((item) => (
+          <div className="library-card" key={item.id}>
+            <button
+              type="button"
+              onClick={() => {
+                editorStore.getState().addItem({ ...item, libraryId: item.id });
+                onDone();
+              }}
+            >
+              <div className="library-thumb">
+                {item.sourceImageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={item.sourceImageUrl} alt="" />
+                ) : (
+                  <Icon name="layers" size={22} />
+                )}
+              </div>
+              <b>{item.name}</b>
+              <small>{formatDimensions(item.dims)}</small>
+              <Status type={item.modelUrl ? "fits" : "tight"}>{item.modelUrl ? "3D model" : "Box only"}</Status>
+              <small className="library-room">{item.placement === "wall" ? `Wall · ${MOUNT_PRESETS[item.mountKind ?? "other"].label}` : "Ground"}</small>
+            </button>
+            <button type="button" className="library-delete" onClick={() => void remove(item)} aria-label={`Delete ${item.name} from My furniture`}>
+              <Icon name="x" size={14} />
+            </button>
+          </div>
         ))}
       </div>
     </div>
   );
+}
+
+/** One-time: the first time My furniture opens empty, seed it from furniture already in the user's rooms. */
+async function importFromProjects(): Promise<LibraryItemDto[]> {
+  const projects = await api.listProjects();
+  const seen = new Map<string, Furniture>();
+  for (const p of projects) {
+    for (const f of p.plan.furniture) {
+      const key = f.libraryId ?? f.modelUrl ?? `${f.name}|${f.dims.w}|${f.dims.d}|${f.dims.h}`;
+      if (!seen.has(key)) seen.set(key, f);
+    }
+  }
+  const saved: LibraryItemDto[] = [];
+  for (const f of seen.values()) {
+    const placement = f.placement ?? "floor";
+    try {
+      saved.push(
+        await api.saveLibraryItem(f.libraryId ?? newId(), {
+          name: f.name,
+          dims: f.dims,
+          modelUrl: f.modelUrl,
+          sourceImageUrl: f.sourceImageUrl,
+          priceRM: f.priceRM,
+          sellerUrl: f.sellerUrl,
+          placement,
+          mountKind: placement === "wall" ? (f.mountKind ?? "other") : null,
+        }),
+      );
+    } catch {
+      // A bad old item must not block the rest.
+    }
+  }
+  return saved.sort((a, b) => Number(Boolean(b.modelUrl)) - Number(Boolean(a.modelUrl)));
 }

@@ -11,6 +11,7 @@ const ruleTitle: Record<FitRule, string> = {
   "door-swing": "Blocks a door",
   doorway: "Won't fit through the door",
   walkway: "Tight walkway",
+  mount: "Covers a door or window",
 };
 
 /** Live fit check: deterministic geometry from the domain, recomputed on every plan change. */

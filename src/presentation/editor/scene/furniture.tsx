@@ -15,6 +15,14 @@ import { COLORS, fromWorld, m, toWorld, yawOf } from "./units";
 
 const floorPlane = new Plane(new Vector3(0, 1, 0), 0);
 const hit = new Vector3();
+const wallPlane = new Plane(new Vector3(0, 1, 0), 0);
+
+/** A wall item is grabbed on a horizontal plane through its centre, so the cursor stays on the item as it slides along walls. */
+function dragPlane(item: Furniture) {
+  if (item.placement !== "wall") return floorPlane;
+  wallPlane.constant = -m(item.elevation + item.dims.h / 2);
+  return wallPlane;
+}
 
 type Severity = FitIssue["severity"] | null;
 
@@ -92,9 +100,10 @@ const FurnitureItem = memo(function FurnitureItem({
     const store = editorStore.getState();
     store.select({ kind: "furniture", id: item.id });
     if (readOnly || item.locked || e.button !== 0) return;
-    if (!e.ray.intersectPlane(floorPlane, hit)) return;
+    if (!e.ray.intersectPlane(dragPlane(item), hit)) return;
     const p = fromWorld(hit.x, hit.z);
-    grab.current = { dx: item.position.x - p.x, dy: item.position.y - p.y, pointerId: e.pointerId };
+    const onWall = item.placement === "wall";
+    grab.current = { dx: onWall ? 0 : item.position.x - p.x, dy: onWall ? 0 : item.position.y - p.y, pointerId: e.pointerId };
     (e.target as unknown as Element).setPointerCapture(e.pointerId);
     setControls(false);
     store.setDragging(true);
@@ -104,11 +113,12 @@ const FurnitureItem = memo(function FurnitureItem({
     const g = grab.current;
     if (!g || g.pointerId !== e.pointerId) return;
     e.stopPropagation();
-    if (!e.ray.intersectPlane(floorPlane, hit)) return;
+    if (!e.ray.intersectPlane(dragPlane(item), hit)) return;
     const p = fromWorld(hit.x, hit.z);
     const store = editorStore.getState();
     let position = { x: Math.round(p.x + g.dx), y: Math.round(p.y + g.dy) };
-    if (store.snap) position = snapToWalls(store.plan, { ...item, position });
+    // Wall items always sit flush on a wall, so wall snapping would only fight them.
+    if (store.snap && item.placement !== "wall") position = snapToWalls(store.plan, { ...item, position });
     store.setPreview(moveFurniture(store.plan, item.id, position));
   };
 

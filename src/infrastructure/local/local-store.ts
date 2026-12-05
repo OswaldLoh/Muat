@@ -2,9 +2,11 @@ import 'server-only'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { FileStorage, StorageBucket, StoredFile } from '@/application/ports/file-storage'
+import type { FurnitureLibraryRepository } from '@/application/ports/furniture-library-repository'
 import type { GenerationJobRepository } from '@/application/ports/generation-job-repository'
 import type { ProjectRepository } from '@/application/ports/project-repository'
 import type { GenerationJob } from '@/domain/generation/generation-job'
+import type { LibraryItem } from '@/domain/library/library-item'
 import type { Project } from '@/domain/project/project'
 import { NotFoundError, ValidationError } from '@/domain/shared/errors'
 
@@ -171,5 +173,41 @@ export class LocalFileStorage implements FileStorage {
   private resolve(bucket: string, name: string): string {
     if (!buckets.includes(bucket as StorageBucket)) throw new NotFoundError('Unknown bucket')
     return path.join(this.dir, bucket, safeId(name))
+  }
+}
+
+type StoredLibraryItem = Omit<LibraryItem, 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string }
+
+const fromStoredLibraryItem = (i: StoredLibraryItem): LibraryItem => ({
+  ...i,
+  createdAt: new Date(i.createdAt),
+  updatedAt: new Date(i.updatedAt),
+})
+
+export class LocalFurnitureLibraryRepository implements FurnitureLibraryRepository {
+  private readonly dir = path.join(LOCAL_DATA_DIR, 'library')
+
+  async list(): Promise<LibraryItem[]> {
+    return (await listJson<StoredLibraryItem>(this.dir))
+      .map(fromStoredLibraryItem)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+  }
+
+  async find(id: string): Promise<LibraryItem | null> {
+    const stored = await readJson<StoredLibraryItem>(path.join(this.dir, `${safeId(id)}.json`))
+    return stored ? fromStoredLibraryItem(stored) : null
+  }
+
+  async save(item: LibraryItem): Promise<void> {
+    await writeJson(path.join(this.dir, `${safeId(item.id)}.json`), {
+      ...item,
+      createdAt: item.createdAt.toISOString(),
+      updatedAt: item.updatedAt.toISOString(),
+    })
+  }
+
+  async delete(id: string): Promise<void> {
+    if (!(await this.find(id))) throw new NotFoundError(`Library item ${id} not found`)
+    await rm(path.join(this.dir, `${safeId(id)}.json`))
   }
 }

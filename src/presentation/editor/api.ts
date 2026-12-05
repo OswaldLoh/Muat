@@ -1,4 +1,4 @@
-import type { Plan } from '@/domain/plan/plan'
+import type { MountKind, Placement, Plan } from '@/domain/plan/plan'
 import type { Dimensions } from '@/domain/shared/dimensions'
 
 /** Thin typed client for the Muat API. Every failure throws ApiError with the server's message. */
@@ -28,6 +28,22 @@ export type GenerationJobDto =
   | { id: string; status: 'pending'; step: string | null }
   | { id: string; status: 'ready'; modelUrl: string; nativeSize: Dimensions }
   | { id: string; status: 'failed'; reason: string }
+
+export type LibraryItemDto = {
+  id: string
+  name: string
+  dims: Dimensions
+  modelUrl: string | null
+  sourceImageUrl: string | null
+  priceRM: number | null
+  sellerUrl: string | null
+  placement: Placement
+  mountKind: MountKind | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type LibraryItemInputDto = Omit<LibraryItemDto, 'id' | 'createdAt' | 'updatedAt'>
 
 export type ServiceStatusDto = { storage: 'supabase' | 'local'; hi3d: boolean; llm: boolean }
 
@@ -90,6 +106,10 @@ export const api = {
     request<GenerationJobDto>('/api/generations', json('POST', { projectId, imageUrls })),
   getGeneration: (id: string) => request<GenerationJobDto>(`/api/generations/${encodeURIComponent(id)}`),
   uploadModel: (file: File) => request<{ modelUrl: string; nativeSize: Dimensions }>('/api/models', upload(file)),
+  listLibrary: () => request<LibraryItemDto[]>('/api/library'),
+  saveLibraryItem: (id: string, item: LibraryItemInputDto) =>
+    request<LibraryItemDto>(`/api/library/${encodeURIComponent(id)}`, json('PUT', item)),
+  deleteLibraryItem: (id: string) => request<void>(`/api/library/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   login: (email: string, password: string) => request<{ ok: true }>('/api/auth/login', json('POST', { email, password })),
   logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
 }

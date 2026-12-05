@@ -21,6 +21,9 @@ const opening = z.object({
   swing: z.object({ side: z.enum(['in', 'out']), hinge: z.enum(['start', 'end']) }).optional(),
 })
 
+const placement = z.enum(['floor', 'wall'])
+const mountKind = z.enum(['clock', 'picture', 'mirror', 'shelf', 'tv', 'light', 'other'])
+
 const furniture = z.object({
   id: z.string(),
   name: z.string().min(1),
@@ -34,6 +37,9 @@ const furniture = z.object({
   sourceImageUrl: fileUrl.nullable(),
   priceRM: z.number().nonnegative().nullable(),
   sellerUrl: z.url().nullable(),
+  placement: placement.optional(),
+  mountKind: mountKind.nullable().optional(),
+  libraryId: z.string().nullable().optional(),
 })
 
 const room = z.object({ id: z.string(), name: z.string(), wallIds: z.array(z.string()) })
@@ -52,6 +58,17 @@ export const extractListingSchema = z.object({ imageUrl: fileUrl })
 export const requestGenerationSchema = z.object({
   projectId: z.uuid(),
   imageUrls: z.array(fileUrl).min(1).max(4),
+})
+
+export const libraryItemSchema = z.object({
+  name: z.string(),
+  dims,
+  modelUrl: fileUrl.nullable(),
+  sourceImageUrl: fileUrl.nullable(),
+  priceRM: z.number().nonnegative().nullable(),
+  sellerUrl: z.url().nullable(),
+  placement,
+  mountKind: mountKind.nullable(),
 })
 
 export const loginSchema = z.object({ email: z.string().trim().toLowerCase(), password: z.string() })

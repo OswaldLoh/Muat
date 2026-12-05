@@ -9,6 +9,7 @@ import { planBounds } from "@/domain/plan/snapping";
 import { formatDimensions } from "@/domain/shared/dimensions";
 import { add, scale } from "@/domain/shared/vec2";
 import { Icon } from "../../ui/icon";
+import { PlacementPicker } from "./placement-picker";
 import { Status } from "../../ui/primitives";
 import { api, ApiError, type ServiceStatusDto } from "../api";
 import { innerLength } from "../scene/labels";
@@ -124,6 +125,7 @@ function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readO
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const locked = item.locked || readOnly;
+  const wallItem = item.placement === "wall";
 
   const attachGlb = async (file: File | undefined) => {
     if (!file) return;
@@ -235,6 +237,8 @@ function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readO
         </div>
       )}
 
+      <PlacementSection item={item} locked={locked} readOnly={readOnly} />
+
       <div className="property-section">
         <b>Dimensions</b>
         <div className="property-grid">
@@ -251,7 +255,12 @@ function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readO
           <NumberField label="Y · cm" value={item.position.y} disabled={locked} live={(y) => (p) => moveFurniture(p, item.id, { ...item.position, y })} />
           <NumberField label="Z · cm" value={item.elevation} min={0} disabled={locked} live={(z) => (p) => setFurnitureElevation(p, item.id, z)} />
         </div>
-        <p className="inspector-hint">Z is the height of the item&apos;s base above the floor: shelves, wall-mounted TVs, items stacked on others.</p>
+        <p className="inspector-hint">
+          {wallItem
+            ? "Sits flush on the wall. Drag it along the wall, or change Z to raise or lower it."
+            : "Z is the height of the item's base above the floor: shelves, items stacked on others."}
+        </p>
+        {!wallItem && (
         <div className="property-grid property-grid--two">
           <NumberField label="Rotate °" value={item.rotationDeg} step={15} disabled={locked} live={(r) => (p) => rotateFurniture(p, item.id, r)} />
           {!readOnly && (
@@ -268,7 +277,8 @@ function FurnitureInspector({ item, readOnly, status }: { item: Furniture; readO
             </div>
           )}
         </div>
-        {!readOnly && <SnapToggle />}
+        )}
+        {!readOnly && !wallItem && <SnapToggle />}
       </div>
 
       {!readOnly && (
@@ -295,6 +305,24 @@ function SnapToggle() {
       <input type="checkbox" checked={snap} onChange={(e) => editorStore.getState().setSnap(e.target.checked)} />
       <span>Snap to walls and grid</span>
     </label>
+  );
+}
+
+function PlacementSection({ item, locked, readOnly }: { item: Furniture; locked: boolean; readOnly: boolean }) {
+  const placement = item.placement ?? "floor";
+  return (
+    <div className="property-section">
+      <b>Placement</b>
+      <PlacementPicker
+        placement={placement}
+        kind={item.mountKind ?? "other"}
+        disabled={locked || readOnly}
+        onChange={(next, kind) => {
+          if (next === placement && next === "floor") return;
+          editorStore.getState().setPlacement(item.id, next, kind);
+        }}
+      />
+    </div>
   );
 }
 

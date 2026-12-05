@@ -2,7 +2,7 @@ import { temporal } from 'zundo'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import { checkFit, type FitReport } from '@/domain/fit-check/fit-check'
-import type { Furniture, Opening, Plan, Wall } from '@/domain/plan/plan'
+import type { Furniture, MountKind, Opening, Placement, Plan, Wall } from '@/domain/plan/plan'
 import {
   addFurniture,
   addOpening,
@@ -16,6 +16,7 @@ import {
   rotateFurniture,
   moveFurniture,
   setFurnitureElevation,
+  setFurniturePlacement,
   setFurnitureLocked,
   updateOpening,
   updateWall,
@@ -27,7 +28,9 @@ import { findFreeSpot, snapAngle } from '@/domain/plan/snapping'
 import type { Dimensions } from '@/domain/shared/dimensions'
 import { DomainError } from '@/domain/shared/errors'
 import type { Vec2 } from '@/domain/shared/vec2'
+import { defaultMountElevation, findWallSpot } from '@/domain/plan/wall-mount'
 import { newId } from './ids'
+import { syncLibraryItem } from './library-sync'
 
 /**
  * Editor state. The plan is the single source of truth and every edit goes through a pure
@@ -88,6 +91,7 @@ export type EditorState = {
   rotateBy: (id: string, deltaDeg: number) => void
   resizeItem: (id: string, dims: Dimensions) => void
   setElevation: (id: string, elevation: number) => void
+  setPlacement: (id: string, placement: Placement, kind?: MountKind) => void
   toggleLock: (id: string) => void
   renameItem: (id: string, patch: Partial<Pick<Furniture, 'name' | 'priceRM'>>) => void
   attachItemModel: (id: string, modelUrl: string) => void
@@ -118,6 +122,11 @@ export type NewFurniture = {
   generationJobId?: string | null
   position?: Vec2
   rotationDeg?: number
+  placement?: Placement
+  mountKind?: MountKind | null
+  /** Height of the base above the floor; wall items default to their kind's usual height. */
+  elevation?: number
+  libraryId?: string | null
 }
 
 const DEFAULT_WALL = { thickness: 10, height: 270 }
@@ -253,24 +262,39 @@ export const editorStore = createStore<EditorState>()(
 
         addItem: input => {
           const id = newId()
-          const ok = apply(plan =>
-            addFurniture(plan, {
+          const wall = input.placement === 'wall'
+          const ok = apply(plan => {
+            const kind = wall ? (input.mountKind ?? 'other') : null
+            const elevation = wall ? (input.elevation ?? defaultMountElevation(kind!, input.dims.h, Math.max(0, ...plan.walls.map(w => w.height)) || 270)) : (input.elevation ?? 0)
+            let position = input.position
+            let rotationDeg = input.rotationDeg ?? 0
+            if (wall && !position) {
+              const pose = findWallSpot(plan, input.dims, elevation)
+              if (!pose) throw new DomainErrorLike('Draw the walls first, then hang this item on one')
+              position = pose.position
+              rotationDeg = pose.rotationDeg
+            }
+            return addFurniture(plan, {
               id,
               name: input.name.trim() || 'Furniture',
               dims: input.dims,
-              position: input.position ?? findFreeSpot(plan, input.dims),
-              rotationDeg: input.rotationDeg ?? 0,
-              elevation: 0,
+              position: position ?? findFreeSpot(plan, input.dims),
+              rotationDeg,
+              elevation,
               locked: false,
               modelUrl: input.modelUrl ?? null,
               generationJobId: input.generationJobId ?? null,
               sourceImageUrl: input.sourceImageUrl ?? null,
               priceRM: input.priceRM ?? null,
               sellerUrl: input.sellerUrl ?? null,
-            }),
-          )
+              placement: wall ? 'wall' : 'floor',
+              mountKind: kind,
+              libraryId: input.libraryId ?? null,
+            })
+          })
           if (!ok) return null
           set({ selection: { kind: 'furniture', id } })
+          syncLibraryItem(get().plan.furniture.find(f => f.id === id))
           return id
         },
 
@@ -280,7 +304,8 @@ export const editorStore = createStore<EditorState>()(
           get().addItem({
             ...item,
             name: item.name,
-            position: { x: item.position.x + 20, y: item.position.y + 20 },
+            // A wall item finds its own free spot on a wall; a floor item shifts aside.
+            position: item.placement === 'wall' ? undefined : { x: item.position.x + 20, y: item.position.y + 20 },
           })
         },
 
@@ -291,6 +316,10 @@ export const editorStore = createStore<EditorState>()(
           if (item) get().rotateItem(id, snapAngle(item.rotationDeg + delta, Math.abs(delta)))
         },
         resizeItem: (id, dims) => void apply(plan => resizeFurniture(plan, id, dims)),
+        setPlacement: (id, placement, kind) => {
+          void apply(plan => setFurniturePlacement(plan, id, placement, { kind }))
+          syncLibraryItem(furniture(id))
+        },
         setElevation: (id, elevation) => void apply(plan => setFurnitureElevation(plan, id, elevation)),
         toggleLock: id => {
           const item = furniture(id)
@@ -309,6 +338,7 @@ export const editorStore = createStore<EditorState>()(
         attachItemModel: (id, modelUrl) => {
           // Allowed on shared/read-only plans too would be wrong; normal apply keeps that rule.
           void apply(plan => (plan.furniture.some(f => f.id === id) ? attachModel(plan, id, modelUrl) : plan))
+          syncLibraryItem(furniture(id))
         },
         setItemJob: (id, generationJobId) =>
           void apply(plan => ({

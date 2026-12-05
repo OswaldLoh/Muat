@@ -1,8 +1,9 @@
 import { type Dimensions, dimensions } from '../shared/dimensions'
 import { InvalidStateError, NotFoundError, ValidationError } from '../shared/errors'
 import type { Vec2 } from '../shared/vec2'
-import type { Furniture, Opening, Plan, Room, ScanReference, Wall } from './plan'
+import type { Furniture, MountKind, Opening, Placement, Plan, Room, ScanReference, Wall } from './plan'
 import { wallLength } from './plan-geometry'
+import { defaultMountElevation, findWallSpot, isWallMounted, poseOnWall } from './wall-mount'
 
 /**
  * Pure plan edits. Every function returns a new Plan and never mutates its input,
@@ -125,12 +126,20 @@ export function addFurniture(plan: Plan, item: Furniture): Plan {
   assertUniqueId(plan, item.id)
   dimensions(item.dims.w, item.dims.d, item.dims.h)
   if (!nonNegative(item.elevation)) throw new ValidationError(`Furniture ${item.id} has a negative elevation`)
+  if (item.placement !== undefined && item.placement !== 'floor' && item.placement !== 'wall') {
+    throw new ValidationError(`Furniture ${item.id} has an unknown placement`)
+  }
   return { ...plan, furniture: [...plan.furniture, item] }
 }
 
+/** Floor items go where asked. Wall items hang on the wall nearest the point, flush and facing into the room. */
 export function moveFurniture(plan: Plan, id: string, position: Vec2): Plan {
   return replaceFurniture(plan, id, f => {
     assertUnlocked(f)
+    if (isWallMounted(f)) {
+      const pose = poseOnWall(plan, f.dims, position)
+      return pose ? { ...f, position: pose.position, rotationDeg: pose.rotationDeg } : f
+    }
     return { ...f, position }
   })
 }
@@ -138,6 +147,7 @@ export function moveFurniture(plan: Plan, id: string, position: Vec2): Plan {
 export function rotateFurniture(plan: Plan, id: string, rotationDeg: number): Plan {
   return replaceFurniture(plan, id, f => {
     assertUnlocked(f)
+    if (isWallMounted(f)) throw new ValidationError('Wall items always face into the room; move one to another wall to turn it')
     return { ...f, rotationDeg: ((rotationDeg % 360) + 360) % 360 }
   })
 }
@@ -145,7 +155,38 @@ export function rotateFurniture(plan: Plan, id: string, rotationDeg: number): Pl
 export function resizeFurniture(plan: Plan, id: string, dims: Dimensions): Plan {
   return replaceFurniture(plan, id, f => {
     assertUnlocked(f)
-    return { ...f, dims: dimensions(dims.w, dims.d, dims.h) }
+    const next = dimensions(dims.w, dims.d, dims.h)
+    if (isWallMounted(f)) {
+      // A new depth or width changes where the item's centre must be to stay flush.
+      const pose = poseOnWall(plan, next, f.position)
+      return pose ? { ...f, dims: next, position: pose.position, rotationDeg: pose.rotationDeg } : { ...f, dims: next }
+    }
+    return { ...f, dims: next }
+  })
+}
+
+/**
+ * Switches an item between standing on the floor and hanging on a wall. Hanging picks a free spot
+ * on a wall at the kind's usual height; standing puts the base back on the floor.
+ */
+export function setFurniturePlacement(
+  plan: Plan,
+  id: string,
+  placement: Placement,
+  options: { kind?: MountKind; elevation?: number } = {},
+): Plan {
+  return replaceFurniture(plan, id, f => {
+    assertUnlocked(f)
+    if (placement === 'floor') return { ...f, placement: 'floor', mountKind: null, elevation: 0 }
+    if (plan.walls.length === 0) throw new ValidationError('Add walls before hanging an item on one')
+    const kind = options.kind ?? f.mountKind ?? 'other'
+    const tallest = Math.max(...plan.walls.map(w => w.height))
+    const elevation = options.elevation ?? defaultMountElevation(kind, f.dims.h, tallest)
+    if (!nonNegative(elevation)) throw new ValidationError('Elevation cannot be negative')
+    const others = { ...plan, furniture: plan.furniture.filter(o => o.id !== id) }
+    const pose = findWallSpot(others, f.dims, elevation)
+    if (!pose) throw new ValidationError('Add walls before hanging an item on one')
+    return { ...f, placement: 'wall', mountKind: kind, elevation, position: pose.position, rotationDeg: pose.rotationDeg }
   })
 }
 

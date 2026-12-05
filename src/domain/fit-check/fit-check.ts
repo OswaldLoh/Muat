@@ -1,8 +1,10 @@
 import { centroid, polygonDistance, polygonsOverlap } from '../geometry/polygon'
 import type { Vec2 } from '../shared/vec2'
 import type { Furniture, Plan } from '../plan/plan'
+import { isWallMounted } from '../plan/wall-mount'
 import {
   doorSwingPolygon,
+  wallDirection,
   furnitureFootprint,
   solidWallPolygons,
   verticalRange,
@@ -11,7 +13,7 @@ import {
 
 export type FitSeverity = 'fits' | 'tight' | 'doesnt-fit'
 
-export type FitRule = 'overlap' | 'wall' | 'door-swing' | 'walkway' | 'doorway'
+export type FitRule = 'overlap' | 'wall' | 'door-swing' | 'walkway' | 'doorway' | 'mount'
 
 export type FitIssue = Readonly<{
   rule: FitRule
@@ -85,7 +87,7 @@ function doorSwingIssues(plan: Plan): FitIssue[] {
 }
 
 function walkwayIssues(plan: Plan, options: FitCheckOptions): FitIssue[] {
-  const floorItems = plan.furniture.filter(f => f.elevation === 0)
+  const floorItems = plan.furniture.filter(f => f.elevation === 0 && !isWallMounted(f))
   return pairs(floorItems).flatMap(([a, b]) => {
     const gap = polygonDistance(furnitureFootprint(a), furnitureFootprint(b))
     if (gap < options.adjacentToleranceCm || gap >= options.walkwayMinCm) return []
@@ -98,6 +100,40 @@ function walkwayIssues(plan: Plan, options: FitCheckOptions): FitIssue[] {
         location: centroid([a.position, b.position]),
       },
     ]
+  })
+}
+
+/** Wall items must not hang over a door, window or opening in the wall they are on. */
+function mountIssues(plan: Plan): FitIssue[] {
+  return plan.furniture.filter(isWallMounted).flatMap(f => {
+    const footprint = furnitureFootprint(f)
+    const range = verticalRange(f)
+    return plan.openings.flatMap(o => {
+      const wall = plan.walls.find(w => w.id === o.wallId)
+      if (!wall || !verticallyOverlap(range, [o.sill, o.sill + o.height])) return []
+      // The opening's footprint reaches a little past both wall faces, so an item flush to the face still touches it.
+      const u = wallDirection(wall)
+      const n = { x: -u.y, y: u.x }
+      const reach = wall.thickness / 2 + 2
+      const from = { x: wall.a.x + u.x * o.offset, y: wall.a.y + u.y * o.offset }
+      const to = { x: from.x + u.x * o.width, y: from.y + u.y * o.width }
+      const zone = [
+        { x: from.x + n.x * reach, y: from.y + n.y * reach },
+        { x: to.x + n.x * reach, y: to.y + n.y * reach },
+        { x: to.x - n.x * reach, y: to.y - n.y * reach },
+        { x: from.x - n.x * reach, y: from.y - n.y * reach },
+      ]
+      if (!polygonsOverlap(footprint, zone)) return []
+      return [
+        {
+          rule: 'mount' as const,
+          severity: o.kind === 'window' ? ('tight' as const) : ('doesnt-fit' as const),
+          furnitureIds: [f.id],
+          message: `${f.name} covers a ${o.kind === 'opening' ? 'wall opening' : o.kind}`,
+          location: f.position,
+        },
+      ]
+    })
   })
 }
 
@@ -130,6 +166,7 @@ export function checkFit(plan: Plan, options: FitCheckOptions = defaultFitCheckO
     ...wallIssues(plan),
     ...overlapIssues(plan),
     ...doorSwingIssues(plan),
+    ...mountIssues(plan),
     ...doorwayIssues(plan),
     ...walkwayIssues(plan, options),
   ]
