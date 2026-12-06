@@ -127,7 +127,7 @@ export function FurnitureWorkspace({ projectId, furnitureId }: { projectId: stri
       </WorkspaceMessage>
     );
   }
-  if (!origin) return <WorkspaceMessage title="Opening your furniture…" />;
+  if (!origin) return <WorkspaceMessage loading="Opening your furniture" />;
   return <FurnitureShell origin={origin} onSaved={(item) => setOrigin({ ...origin, item })} />;
 }
 
@@ -185,7 +185,7 @@ export function PresetWorkspace({ presetId }: { presetId: string }) {
       </WorkspaceMessage>
     );
   }
-  if (!origin) return <WorkspaceMessage title="Opening the catalogue item…" />;
+  if (!origin) return <WorkspaceMessage loading="Opening catalogue item" />;
   return <FurnitureShell origin={origin} onSaved={(item) => setOrigin({ ...origin, item })} />;
 }
 
@@ -242,7 +242,7 @@ export function LibraryItemWorkspace({ itemId }: { itemId: string }) {
       </WorkspaceMessage>
     );
   }
-  if (!origin) return <WorkspaceMessage title="Opening your furniture…" />;
+  if (!origin) return <WorkspaceMessage loading="Opening your furniture" />;
   return <FurnitureShell origin={origin} onSaved={(item) => setOrigin({ ...origin, item })} />;
 }
 

@@ -9,7 +9,7 @@ import { formatDimensions } from "@/domain/shared/dimensions";
 import { UserAvatar } from "../ui/user-avatar";
 import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
-import { AppLogo, Brand, Status } from "../ui/primitives";
+import { Brand, Status } from "../ui/primitives";
 import { api, ApiError, type ServiceStatusDto } from "./api";
 import { useAutosave, useEditorShortcuts, useGenerationPoller, useServiceStatus } from "./hooks";
 import { FurnitureThumb } from "../ui/furniture-thumb";
@@ -63,7 +63,7 @@ export function EditorWorkspace({ projectId, openAdd = false }: { projectId: str
     };
   }, [projectId]);
 
-  if (state === "loading") return <WorkspaceMessage title="Opening your room…" />;
+  if (state === "loading") return <WorkspaceMessage loading="Opening your room" />;
   if (state !== "ready") {
     return (
       <WorkspaceMessage title={state.notFound ? "We couldn't find this room" : "Something went wrong"} text={state.error}>
@@ -96,7 +96,7 @@ export function SharedRoomViewer({ token }: { token: string }) {
     };
   }, [token]);
 
-  if (state === "loading") return <WorkspaceMessage title="Opening shared room…" />;
+  if (state === "loading") return <WorkspaceMessage loading="Opening shared room" />;
   if (state !== "ready") {
     return (
       <WorkspaceMessage title="This link doesn't work" text={`${state.error}. Ask the buyer to share the room again.`}>
@@ -109,12 +109,26 @@ export function SharedRoomViewer({ token }: { token: string }) {
   return <EditorShell mode="shared" updatedAt={updatedAt} />;
 }
 
-export function WorkspaceMessage({ title, text, children }: { title: string; text?: string; children?: React.ReactNode }) {
+/** Full-screen card for loading and error states. Pass only `loading` for the animated loading view. */
+export function WorkspaceMessage({ title, text, loading, children }: { title?: string; text?: string; loading?: string; children?: React.ReactNode }) {
+  if (loading) {
+    return (
+      <main className="workspace workspace--message">
+        <div className="workspace-loading" role="status" aria-live="polite">
+          <span className="brand workspace-loading__brand" aria-hidden="true">
+            Muat<span className="brand__dot">.</span>
+          </span>
+          <span className="workspace-loading__bar" aria-hidden="true" />
+          <p>{loading}</p>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="workspace workspace--message">
       <div className="workspace-message">
-        <AppLogo />
-        <h1>{title}</h1>
+        <Brand href="/app" />
+        {title && <h1>{title}</h1>}
         {text && <p>{text}</p>}
         {children}
       </div>
