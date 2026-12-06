@@ -31,7 +31,7 @@ export function PresetRoute() {
 // Client only: the empty draft gets a random id, which Next.js refuses during prerendering.
 const NewFurnitureClient = dynamic(() => import("./furniture-workspace").then((m) => m.NewFurnitureWorkspace), {
   ssr: false,
-  loading: () => <WorkspaceMessage title="Opening a new item…" />,
+  loading: () => <WorkspaceMessage loading="Setting up a new item" />,
 });
 
 export function LibraryItemRoute() {
