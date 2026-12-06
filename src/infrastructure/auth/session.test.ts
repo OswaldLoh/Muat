@@ -15,7 +15,9 @@ describe('signed session cookie', () => {
     forged.role = 'admin'
     const edited = btoa(JSON.stringify(forged)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
     expect(await verifySession(`${edited}.${signature}`)).toBeNull()
-    expect(await verifySession(`${payload}.x${signature.slice(1)}`)).toBeNull()
+    // Swap the first character for a different one (a fixed 'x' is a no-op when the signature starts with 'x').
+    const other = signature[0] === 'A' ? 'B' : 'A'
+    expect(await verifySession(`${payload}.${other}${signature.slice(1)}`)).toBeNull()
   })
 
   it('rejects missing, malformed and expired sessions', async () => {
