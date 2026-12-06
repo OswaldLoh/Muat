@@ -51,6 +51,10 @@ export function PresetProjectsAdmin({ config }: { config: Config }) {
     }
   };
 
+  // The page stays alive in a hidden <Activity> after router.push (cacheComponents); clear the
+  // busy state when it is hidden so Back doesn't find the New button stuck disabled.
+  useEffect(() => () => setCreating(false), []);
+
   const noun = `preset ${config.kind}`;
   const replace = (next: PresetProjectDto) => setPresets((list) => (list ?? []).map((p) => (p.id === next.id ? next : p)));
   const message = (e: unknown, fallback: string) => (e instanceof ApiError ? `${fallback}: ${e.message}` : fallback);

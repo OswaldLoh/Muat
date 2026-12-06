@@ -76,6 +76,10 @@ export function SignedInHome() {
       setCreating(false);
     }
   };
+  // cacheComponents keeps this page alive (hidden in an <Activity>) after router.push, so Back
+  // reveals the same instance. Effect cleanups run when it is hidden: clear "Creating…" there,
+  // or the New room/house buttons come back disabled for good.
+  useEffect(() => () => setCreating(false), []);
   const createRoom = () => create("room");
   const createHouse = () => create("house");
 
