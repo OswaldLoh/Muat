@@ -14,8 +14,8 @@ const DRAW_FAILED = "Pollinations couldn't draw the image right now. Try again."
 export const DEFAULT_POLLINATIONS_IMAGE_MODEL = 'z-image-turbo'
 export const DEFAULT_POLLINATIONS_IMAGE_SIZE = 1536
 
-/** Leaves room inside the concepts route's 120 s for the brief and the upload. */
-const REQUEST_TIMEOUT_MS = 100_000
+/** The concepts route has 120 s: up to 20 s for the brief, this for the images, the rest for the upload. */
+const REQUEST_TIMEOUT_MS = 90_000
 
 type ErrorBody = { error?: { code?: string; message?: string } }
 
