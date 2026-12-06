@@ -4699,7 +4699,15 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 .imagine__new:hover { border-color: var(--ink); }
 .imagine__title-row { margin-top: 4px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 .imagine__title-row h1 { margin: 0; }
-/* Video demonstration modal (imagine/video-demo-dialog.tsx). */
+/* Video demonstration button + modal (ui/video-demo.tsx). The button is the MuatImagine "New chat" look. */
+.video-demo-button { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; border: 1px solid var(--line); border-radius: var(--app-radius-sm); background: var(--paper); color: var(--ink); font-size: var(--type-caption); white-space: nowrap; cursor: pointer; }
+.video-demo-button:hover { border-color: var(--ink); }
+.flow-overlay.video-demo-overlay { z-index: 110; }
+.video-demo-button--block { width: 100%; }
+.new-item-photo .video-demo-button--block { margin-top: 10px; }
+.feature__copy .feature__video { margin-top: 20px; align-self: flex-start; }
+.flow-panel__title-row { margin-top: 6px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.flow-panel__title-row h2 { margin: 0; }
 .flow-panel.video-demo-panel { width: min(1100px, 100%); }
 .video-demo-panel__error { margin: 0; padding: 32px 24px; }
 .video-demo-panel__video { display: block; width: 100%; max-height: calc(100vh - 180px); background: #000; }

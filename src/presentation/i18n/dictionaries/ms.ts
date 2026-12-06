@@ -43,6 +43,8 @@ export const ms: Record<TranslationKey, string> = {
   'feature2.p1': 'Shopee, Lazada, IKEA dan banyak lagi',
   'feature2.p2': 'Ukuran diisi AI yang boleh anda semak',
   'feature2.p3': 'Tekstur dan warna yang tepat',
+  'feature2.video': 'Demonstrasi Video',
+  'feature2.videoEyebrow': 'Foto ke 3D',
   'feature3.eyebrow': 'Tahu sebelum bayar',
   'feature3.title': 'Semakan muat sebelum anda bayar.',
   'feature3.body': 'Muat menyemak lebih daripada dinding. Lihat lorong sempit, pintu yang terhalang, perabot yang bertindih dan laluan penghantaran sebelum wang bertukar tangan.',

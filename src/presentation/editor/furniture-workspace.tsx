@@ -12,6 +12,7 @@ import { CollapsibleSection } from "../ui/collapsible";
 import { Icon } from "../ui/icon";
 import { Brand } from "../ui/primitives";
 import { BusyLabel, Spinner } from "../ui/spinner";
+import { DEMO_VIDEOS, VideoDemoButton } from "../ui/video-demo";
 import { catalogueApi, type PresetDto } from "../catalogue/catalogue-api";
 import { api, ApiError, type ConceptDto, type LibraryItemDto, type ServiceStatusDto } from "./api";
 import { newId } from "./ids";
@@ -789,6 +790,7 @@ function NewFurnitureInspector({ item, status }: { item: Furniture; status: Serv
             <p>{status?.llm ? "AI reads the name, price and size" : "JPEG, PNG or WebP"}</p>
           </div>
         </label>
+        {status?.hi3d && <VideoDemoButton src={DEMO_VIDEOS.imageTo3d} eyebrow="Photo to 3D" className="video-demo-button--block" />}
         {note && (
           <div className={`ai-note ai-note--${note.kind}`} aria-live="polite">
             {note.kind === "pending" ? (

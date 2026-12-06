@@ -46,6 +46,8 @@ export const en = {
   'feature2.p1': 'Shopee, Lazada, IKEA and more',
   'feature2.p2': 'AI-filled dimensions you can verify',
   'feature2.p3': 'Accurate texture and colour',
+  'feature2.video': 'Video Demonstration',
+  'feature2.videoEyebrow': 'Photo to 3D',
   'feature3.eyebrow': 'Know before checkout',
   'feature3.title': 'Fit check before you pay.',
   'feature3.body': 'Muat checks more than the wall. See tight walkways, blocked door swings, furniture overlaps and delivery access before money changes hands.',
