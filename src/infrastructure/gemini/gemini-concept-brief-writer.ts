@@ -1,13 +1,22 @@
 import 'server-only'
 import type { GoogleGenAI } from '@google/genai'
 import { z } from 'zod'
+import { ServiceUnavailableError } from '@/application/errors'
 import type { ConceptBrief, ConceptBriefWriter } from '@/application/ports/concept-brief-writer'
 import { toAppError } from './gemini-errors'
 
 const READ_FAILED = "Google couldn't read the description right now. Try again."
 
-/** Most capable Flash text model: fast enough for an interactive step. Override with GEMINI_TEXT_MODEL. */
-export const DEFAULT_GEMINI_TEXT_MODEL = 'gemini-3.8-flash'
+/**
+ * Flash-Lite answers this short structured request in about a second; gemini-3.8-flash took 54–93 s,
+ * which with the image step ran past the concepts route's 120 s and Vercel answered 504.
+ * Override with GEMINI_TEXT_MODEL.
+ */
+export const DEFAULT_GEMINI_TEXT_MODEL = 'gemini-3.5-flash-lite'
+
+/** The brief's share of the concepts route's 120 s; the images get most of the rest. */
+export const BRIEF_TIMEOUT_MS = 20_000
+const TOO_SLOW = 'Google is taking too long to read the description. Try again in a minute.'
 
 const SYSTEM = `You prepare furniture descriptions for a Malaysian room-planning app. A shopper describes a furniture item in their own words (English, Malay or a mix). An image model will draw that item as a studio product photo, and the app needs its name and size.
 
@@ -50,16 +59,29 @@ export class GeminiConceptBriefWriter implements ConceptBriefWriter {
 
   async write(input: { text: string }): Promise<ConceptBrief> {
     let interaction
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // Our own deadline as well as the SDK's, so a slow answer (or SDK retries) can't outlast the route.
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new ServiceUnavailableError(TOO_SLOW)), BRIEF_TIMEOUT_MS)
+    })
     try {
-      interaction = await this.client.interactions.create({
-        model: this.model,
-        system_instruction: SYSTEM,
-        input: input.text,
-        response_format: { type: 'text', mime_type: 'application/json', schema },
-        store: false,
-      })
+      interaction = await Promise.race([
+        this.client.interactions.create(
+          {
+            model: this.model,
+            system_instruction: SYSTEM,
+            input: input.text,
+            response_format: { type: 'text', mime_type: 'application/json', schema },
+            store: false,
+          },
+          { timeout_ms: BRIEF_TIMEOUT_MS },
+        ),
+        deadline,
+      ])
     } catch (error) {
       throw toAppError(error, READ_FAILED)
+    } finally {
+      clearTimeout(timer)
     }
     let brief
     try {
