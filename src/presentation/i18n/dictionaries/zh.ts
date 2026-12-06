@@ -43,6 +43,8 @@ export const zh: Record<TranslationKey, string> = {
   'feature2.p1': '支持 Shopee、Lazada、IKEA 等',
   'feature2.p2': 'AI 填写尺寸，可自行核对',
   'feature2.p3': '材质和颜色准确',
+  'feature2.video': '视频演示',
+  'feature2.videoEyebrow': '照片转 3D',
   'feature3.eyebrow': '结账前就知道',
   'feature3.title': '付款前先检查是否放得下。',
   'feature3.body': 'Muat 检查的不只是墙面。付款前就能看到过道太窄、门被挡住、家具重叠以及搬运通道的问题。',

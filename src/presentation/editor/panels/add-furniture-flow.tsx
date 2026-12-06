@@ -13,6 +13,7 @@ import { catalogueApi } from "../../catalogue/catalogue-api";
 import adminStyles from "../../catalogue/catalogue-admin.module.css";
 import { emptyFurnitureForm, FurnitureFormFields, readFurnitureForm, type FurnitureForm } from "../../catalogue/furniture-form";
 import { FileDrop } from "../../ui/file-drop";
+import { DEMO_VIDEOS, VideoDemoButton } from "../../ui/video-demo";
 import { editorStore, useEditor, type ItemGen } from "../store";
 
 type Step = "methods" | "upload" | "describe" | "details" | "glb" | "generating" | "review";
@@ -212,7 +213,14 @@ export function AddFurnitureFlow({ status, onClose }: { status: ServiceStatusDto
         <header className="flow-panel__header">
           <div>
             <span className="eyebrow">Add to your room</span>
-            <h2>{titles[step]}</h2>
+            {step === "upload" ? (
+              <div className="flow-panel__title-row">
+                <h2>{titles[step]}</h2>
+                <VideoDemoButton src={DEMO_VIDEOS.imageTo3d} eyebrow="Photo to 3D" />
+              </div>
+            ) : (
+              <h2>{titles[step]}</h2>
+            )}
           </div>
           <button type="button" onClick={onClose} aria-label="Close">
             <Icon name="x" />

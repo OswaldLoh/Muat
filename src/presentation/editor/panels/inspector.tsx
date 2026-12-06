@@ -14,6 +14,7 @@ import { OpeningModelPicker } from "./opening-model-picker";
 import { Icon } from "../../ui/icon";
 import { PoweredByHi3D, Status } from "../../ui/primitives";
 import { BusyLabel, Spinner } from "../../ui/spinner";
+import { DEMO_VIDEOS, VideoDemoButton } from "../../ui/video-demo";
 import { catalogueApi } from "../../catalogue/catalogue-api";
 import { api, ApiError, type ProjectDto, type ServiceStatusDto } from "../api";
 import { innerLength } from "../scene/labels";
@@ -277,6 +278,7 @@ export function FurnitureInspector({
             <button className="app-button app-button--secondary" type="button" disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
               <BusyLabel busy={busy === "Uploading model…" && busy}>Upload 3D model (.glb)</BusyLabel>
             </button>
+            {status?.hi3d && <VideoDemoButton src={DEMO_VIDEOS.imageTo3d} eyebrow="Photo to 3D" className="video-demo-button--block" />}
             {status?.hi3d && <PoweredByHi3D className="flow-powered" size={14} />}
           </div>
         )}

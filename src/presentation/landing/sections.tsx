@@ -5,6 +5,7 @@ import { Icon } from "../ui/icon";
 import { Brand, Button, PoweredByHi3D } from "../ui/primitives";
 import { FitDiagram, ModelDiagram, RoomDiagram } from "./diagrams";
 import { Reveal } from "./reveal";
+import { DEMO_VIDEOS, VideoDemoButton } from "../ui/video-demo";
 import { RoomEditorPreview } from "./room-editor-preview";
 
 export async function Hero() {
@@ -125,6 +126,14 @@ export async function Features() {
                       </li>
                     ))}
                   </ul>
+                  {feature.key === "feature2" && (
+                    <VideoDemoButton
+                      src={DEMO_VIDEOS.imageTo3d}
+                      eyebrow={t("feature2.videoEyebrow")}
+                      label={t("feature2.video")}
+                      className="feature__video"
+                    />
+                  )}
                 </div>
               </article>
             </Reveal>
