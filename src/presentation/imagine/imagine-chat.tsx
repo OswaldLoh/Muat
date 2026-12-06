@@ -1,11 +1,12 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { MAX_MESSAGE_CHARS } from "@/domain/imagine/chat";
 import { ProductSidebar } from "../app-home/product-sidebar";
 import { useCurrentUser } from "../auth/current-user";
 import { Icon } from "../ui/icon";
 import { streamImagineReply } from "./imagine-api";
+import { VideoDemoDialog } from "./video-demo-dialog";
 import { latestOffer, newMessageId, toModelHistory, WorkflowCard, type CardState, type ImagineMessage } from "./imagine-workflow";
 
 const EXAMPLES = [
@@ -27,6 +28,8 @@ export function ImagineChat() {
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [videoOpen, setVideoOpen] = useState(false);
+  const closeVideo = useCallback(() => setVideoOpen(false), []);
 
   // Follow the reply as it streams, unless the user scrolled up to read.
   useEffect(() => {
@@ -150,7 +153,12 @@ export function ImagineChat() {
         <header className="imagine__head">
           <div>
             <span className="eyebrow">MuatImagine</span>
-            <h1>Imagine a piece of furniture</h1>
+            <div className="imagine__title-row">
+              <h1>Imagine a piece of furniture</h1>
+              <button type="button" className="imagine__new" onClick={() => setVideoOpen(true)} data-testid="imagine-video-demo">
+                Video Demonstration
+              </button>
+            </div>
           </div>
           {messages.length > 0 && (
             <button type="button" className="imagine__new" onClick={newChat} data-testid="imagine-new-chat">
@@ -257,6 +265,7 @@ export function ImagineChat() {
           )}
         </form>
       </section>
+      {videoOpen && <VideoDemoDialog onClose={closeVideo} />}
     </main>
   );
 }

@@ -4697,6 +4697,12 @@ button.home-action:disabled, button.room-card:disabled { opacity: .6; cursor: pr
 .imagine__head h1 { margin: 4px 0 0; font: 500 26px var(--display); color: var(--ink); }
 .imagine__new { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--app-radius-sm); background: var(--paper); color: var(--ink); font-size: var(--type-caption); cursor: pointer; }
 .imagine__new:hover { border-color: var(--ink); }
+.imagine__title-row { margin-top: 4px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.imagine__title-row h1 { margin: 0; }
+/* Video demonstration modal (imagine/video-demo-dialog.tsx). */
+.flow-panel.video-demo-panel { width: min(1100px, 100%); }
+.video-demo-panel__error { margin: 0; padding: 32px 24px; }
+.video-demo-panel__video { display: block; width: 100%; max-height: calc(100vh - 180px); background: #000; }
 .imagine__messages { flex: 1; overflow-y: auto; padding: 28px max(32px, calc((100% - 760px) / 2)); display: flex; flex-direction: column; gap: 14px; }
 .imagine__row { display: flex; align-items: flex-end; gap: 10px; animation: imagine-in-left 260ms cubic-bezier(.2, .8, .2, 1) both; }
 .imagine__row--user { flex-direction: row-reverse; animation-name: imagine-in-right; }
